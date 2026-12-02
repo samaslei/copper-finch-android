@@ -1,0 +1,57 @@
+[
+  {
+    "id": "spec_worked_example_3",
+    "description": "Midterm 2.50, target 2.25, 50/50 -> needed final-term grade 2.00",
+    "midterm": "2.50",
+    "target": "2.25",
+    "midterm_weight": "50.00",
+    "final_weight": "50.00",
+    "passing_grade": "3.00",
+    "expected_needed_grade": "2.00",
+    "expected_status": "reachable"
+  },
+  {
+    "id": "target_any_passing_grade",
+    "description": "Midterm 2.50, target 3.00 (passing target), 50/50 -> any passing grade reaches it",
+    "midterm": "2.50",
+    "target": "3.00",
+    "midterm_weight": "50.00",
+    "final_weight": "50.00",
+    "passing_grade": "3.00",
+    "expected_needed_grade": "3.00",
+    "expected_status": "any_passing_grade"
+  },
+  {
+    "id": "target_not_reachable",
+    "description": "Midterm 3.00, target 1.50, 50/50 -> even 1.00 yields 2.00 which is > 1.50",
+    "midterm": "3.00",
+    "target": "1.50",
+    "midterm_weight": "50.00",
+    "final_weight": "50.00",
+    "passing_grade": "3.00",
+    "expected_needed_grade": null,
+    "expected_status": "not_reachable"
+  },
+  {
+    "id": "target_midterm_275_target_250",
+    "description": "Midterm 2.75, target 2.50, 50/50 -> needed 2.25",
+    "midterm": "2.75",
+    "target": "2.50",
+    "midterm_weight": "50.00",
+    "final_weight": "50.00",
+    "passing_grade": "3.00",
+    "expected_needed_grade": "2.25",
+    "expected_status": "reachable"
+  },
+  {
+    "id": "target_asymmetric_weights_40_60",
+    "description": "Midterm 2.00, target 1.75, 40/60 weights -> largest 2-decimal g is 1.59",
+    "midterm": "2.00",
+    "target": "1.75",
+    "midterm_weight": "40.00",
+    "final_weight": "60.00",
+    "passing_grade": "3.00",
+    "expected_needed_grade": "1.59",
+    "expected_status": "reachable"
+  }
+]
