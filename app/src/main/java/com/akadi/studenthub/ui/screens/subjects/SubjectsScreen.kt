@@ -1,0 +1,172 @@
+package com.akadi.studenthub.ui.screens.subjects
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.akadi.studenthub.data.AkadiState
+import com.akadi.studenthub.data.SampleData
+import com.akadi.studenthub.data.Subject
+import com.akadi.studenthub.data.SubjectState
+import com.akadi.studenthub.grading.Standing
+import com.akadi.studenthub.ui.components.MetaTag
+import com.akadi.studenthub.ui.components.MorphChip
+import com.akadi.studenthub.ui.components.gradeText
+import com.akadi.studenthub.ui.shapes.ShapeBadge
+import com.akadi.studenthub.ui.theme.AkColor
+import com.akadi.studenthub.ui.theme.AkadiTheme
+
+private enum class Filter(val label: String, val matches: (Subject) -> Boolean) {
+    All("All", { true }),
+    Passing("Passing", { it.standing is Standing.Passing && !it.dropped }),
+    InProgress("In progress", { it.status == SubjectState.MidtermOnly || it.status == SubjectState.Ungraded }),
+    Inc("INC", { it.status == SubjectState.Inc }),
+    Dropped("Dropped", { it.status == SubjectState.Dropped }),
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SubjectsScreen(state: AkadiState, onOpenSubject: (String) -> Unit, modifier: Modifier = Modifier) {
+    val term = state.current
+    var filter by rememberSaveable { mutableStateOf(Filter.All) }
+    val rows = term.subjects.filter(filter.matches)
+
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text("Subjects", style = MaterialTheme.typography.displayMedium, modifier = Modifier.semantics { heading() })
+                MetaTag(term.label)
+            }
+        }
+        item {
+            FlowRow(
+                Modifier.padding(top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Filter.entries.forEach { f ->
+                    val label = if (f == Filter.All) "All ${term.subjects.size}" else f.label
+                    MorphChip(label, selected = f == filter, onClick = { filter = f }, minHeight = 44.dp)
+                }
+            }
+        }
+        items(rows, key = { it.id }) { SubjectRow(it, onClick = { onOpenSubject(it.id) }) }
+        if (rows.isEmpty()) {
+            item {
+                Text(
+                    "Nothing here. Nice.",
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AkColor.Muted,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        item {
+            Text(
+                "Each subject keeps its shape everywhere in the app, so you can spot it without reading.",
+                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = AkColor.Muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
+    val (badge, note, noteColor) = rowText(subject)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().alpha(if (subject.dropped) 0.6f else 1f),
+        shape = RoundedCornerShape(24.dp),
+        color = AkColor.SurfaceLow,
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ShapeBadge(subject.shape, 64.dp) {
+                Text(badge, style = MaterialTheme.typography.titleMedium, color = subject.shape.onFill)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(subject.name, style = MaterialTheme.typography.titleMedium)
+                val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
+                Text("${subject.code} · ${subject.units} units$extra", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = AkColor.Muted)
+        }
+    }
+}
+
+private data class RowText(val badge: String, val note: String, val color: Color)
+
+private fun rowText(s: Subject): RowText {
+    if (s.dropped) return RowText("DRP", "Dropped · not in GWA", AkColor.Muted)
+    return when (val st = s.standing) {
+        is Standing.Passing -> {
+            val note = if (st.nextMilestone != null && st.gapToMilestone != null) {
+                "${st.gapToMilestone.gradeText()} from ${st.nextMilestone.gradeText()}"
+            } else {
+                "Top mark"
+            }
+            RowText(st.current.gradeText(), note, AkColor.Success)
+        }
+        is Standing.Failing -> RowText(st.current.gradeText(), "${st.gapToPassing.gradeText()} below passing", AkColor.Error)
+        is Standing.MidtermOnly -> {
+            val need = st.neededForNextMilestone
+            val note = if (need != null && st.nextMilestone != null) {
+                "Needs ${need.gradeText()} on the final for ${st.nextMilestone.gradeText()}"
+            } else {
+                "Waiting for the final"
+            }
+            RowText(st.midterm.gradeText(), note, AkColor.Primary)
+        }
+        Standing.IncCurrent, Standing.IncLapsed -> RowText("INC", "Pending · not in GWA", AkColor.IncText)
+        Standing.Ungraded -> RowText("—", "No grades yet", AkColor.Muted)
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFF8F5, widthDp = 390, heightDp = 844)
+@Composable
+private fun SubjectsPreview() {
+    AkadiTheme { SubjectsScreen(AkadiState(SampleData.terms), {}) }
+}
