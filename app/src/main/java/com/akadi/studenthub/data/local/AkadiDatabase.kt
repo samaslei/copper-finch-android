@@ -1,0 +1,26 @@
+package com.akadi.studenthub.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+/**
+ * Guest data on this device. Version 1 is the first shipped schema; every later
+ * change needs a Migration and a migration test against `app/schemas/`.
+ */
+@Database(
+    entities = [TermEntity::class, SubjectEntity::class, SubjectGradeEntity::class],
+    version = 1,
+    exportSchema = true,
+)
+abstract class AkadiDatabase : RoomDatabase() {
+    abstract fun dao(): AkadiDao
+
+    companion object {
+        const val NAME = "akadi.db"
+
+        fun create(context: Context): AkadiDatabase =
+            Room.databaseBuilder(context.applicationContext, AkadiDatabase::class.java, NAME).build()
+    }
+}

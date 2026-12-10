@@ -6,11 +6,23 @@ import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.grading.Weights
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 
 /** The sample data must show the same numbers as the approved B3 mockup. */
 class AkadiStateTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private val repo = FakeAkadiRepository()
+    private val vm by lazy { AkadiViewModel(repo) }
+
+    /** The latest loaded state, with the ids sample data uses. */
+    private fun state(): AkadiState = AkadiState(repo.terms.value)
     private fun assertGrade(expected: String, actual: BigDecimal?) =
         assertEquals(0, BigDecimal(expected).compareTo(actual), "expected $expected, was $actual")
 
@@ -41,35 +53,82 @@ class AkadiStateTest {
 
     @Test
     fun resolvingIncMovesPhysicsIntoGwa() {
-        val vm = AkadiViewModel()
         vm.resolveInc("phys", PeriodGrade.Value(BigDecimal("2.00")))
-        val s = vm.state.value
+        val s = state()
         assertEquals(SubjectState.Graded, s.subject("phys")!!.status)
         assertGrade("10", s.current.gwa.gradedUnits)
     }
 
     @Test
     fun droppingRemovesFromGwaAndUndoRestores() {
-        val vm = AkadiViewModel()
         vm.setDropped("ds", true)
-        assertGrade("2.15", vm.state.value.current.gwa.gwa)
+        assertGrade("2.15", state().current.gwa.gwa)
         vm.setDropped("ds", false)
-        assertGrade("1.88", vm.state.value.current.gwa.gwa)
+        assertGrade("1.88", state().current.gwa.gwa)
     }
 
     @Test
     fun weightsChangeTheGrade() {
-        val vm = AkadiViewModel()
         vm.setWeights("ds", Weights(BigDecimal(50), BigDecimal(50)))
-        assertGrade("1.63", vm.state.value.subject("ds")!!.result.finalGrade)
+        assertGrade("1.63", state().subject("ds")!!.result.finalGrade)
     }
 
     @Test
     fun archivedTermsAreNotEdited() {
-        val vm = AkadiViewModel()
         vm.setFinal("prog2", null)
-        val archived = vm.state.value.terms.first { it.archived }
+        val archived = state().terms.first { it.archived }
         assertGrade("1.25", archived.subjects.first { it.id == "prog2" }.result.finalGrade)
-        assertNull(vm.state.value.subject("prog2"))
+        assertNull(state().subject("prog2"))
+    }
+}
+
+class AkadiViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test
+    fun startsLoadingThenShowsRecords() = runTest(main.dispatcher) {
+        val vm = AkadiViewModel(FakeAkadiRepository())
+        org.junit.Assert.assertEquals(AkadiUiState.Loading, vm.state.value)
+        val ready = vm.state.filterIsInstance<AkadiUiState.Ready>().first()
+        org.junit.Assert.assertEquals("1st Sem 2026–27", ready.data.current.label)
+    }
+
+    @Test
+    fun emptyRepositoryHasNoCurrentTerm() = runTest(main.dispatcher) {
+        val vm = AkadiViewModel(FakeAkadiRepository(emptyList()))
+        val ready = vm.state.filterIsInstance<AkadiUiState.Ready>().first()
+        assertNull(ready.data.currentOrNull)
+    }
+
+    @Test
+    fun refusedEditShowsTheRule() = runTest(main.dispatcher) {
+        val vm = AkadiViewModel(FakeAkadiRepository())
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        vm.setFinal("prog2", null)
+        org.junit.Assert.assertEquals(listOf("This semester is archived, so its grades are locked."), messages)
+    }
+
+    @Test
+    fun failedWriteAsksToRetry() = runTest(main.dispatcher) {
+        val repo = FakeAkadiRepository().apply { failWrites = true }
+        val vm = AkadiViewModel(repo)
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        vm.setMidterm("ds", null)
+        org.junit.Assert.assertEquals(listOf(AkadiViewModel.SAVE_FAILED), messages)
+    }
+
+    @Test
+    fun createTermThenAddSubject() = runTest(main.dispatcher) {
+        val repo = FakeAkadiRepository(emptyList())
+        val vm = AkadiViewModel(repo)
+        var created = false
+        vm.createTerm(com.akadi.studenthub.grading.TermKey(2026, com.akadi.studenthub.grading.Semester.SECOND)) { created = true }
+        org.junit.Assert.assertTrue(created)
+        val term = AkadiState(repo.terms.value).current
+        var added: String? = null
+        vm.addSubject(term.id, NewSubject("Data Structures", "CS 211", 3)) { added = it }
+        org.junit.Assert.assertEquals("Data Structures", AkadiState(repo.terms.value).subject(added!!)!!.name)
     }
 }

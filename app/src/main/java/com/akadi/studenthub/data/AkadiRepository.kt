@@ -1,0 +1,47 @@
+package com.akadi.studenthub.data
+
+import com.akadi.studenthub.grading.PeriodGrade
+import com.akadi.studenthub.grading.TermKey
+import com.akadi.studenthub.grading.Weights
+import com.akadi.studenthub.ui.shapes.SubjectShape
+import kotlinx.coroutines.flow.Flow
+
+/** What a student types to add a subject. Validated by [validate] before saving. */
+data class NewSubject(
+    val name: String,
+    val code: String = "",
+    val units: Int = 3,
+    val shape: SubjectShape = SubjectShape.Cookie,
+    val weights: Weights = Weights.DEFAULT,
+)
+
+/** Guest academic records. Every write stamps `updated_at` so rows can sync later. */
+interface AkadiRepository {
+    /** Live terms with their subjects, newest first. */
+    val terms: Flow<List<Term>>
+
+    /** Creates a term, makes it the current one, and returns its id. */
+    suspend fun createTerm(key: TermKey): String
+
+    /** Adds a subject at the end of [termId] and returns its id. */
+    suspend fun addSubject(termId: String, subject: NewSubject): String
+
+    /** Applies [change] to a subject in an active term. */
+    suspend fun editSubject(id: String, change: (Subject) -> Subject)
+
+    /** Records the released grade for a subject's INC period. */
+    suspend fun resolveInc(id: String, grade: PeriodGrade.Value)
+
+    /** Inserts the B3 sample semesters (debug builds only). */
+    suspend fun loadSample()
+}
+
+/** Thrown for an edit the rules refuse; the message is safe to show. */
+class RecordRuleException(message: String) : IllegalStateException(message)
+
+object SubjectEdits {
+    fun setMidterm(grade: PeriodGrade?): (Subject) -> Subject = { it.copy(midterm = grade) }
+    fun setFinal(grade: PeriodGrade?): (Subject) -> Subject = { it.copy(final = grade) }
+    fun setWeights(weights: Weights): (Subject) -> Subject = { it.copy(weights = weights) }
+    fun setDropped(dropped: Boolean): (Subject) -> Subject = { it.copy(dropped = dropped) }
+}

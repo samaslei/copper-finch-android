@@ -7,8 +7,8 @@ import com.akadi.studenthub.ui.shapes.SubjectShape
 import java.math.BigDecimal
 
 /**
- * Guest sample data matching the approved B3 mockup. Replaced by the
- * on-device database once it lands.
+ * Sample data matching the approved B3 mockup, for previews, tests and the
+ * debug-only "Load sample semesters" action. Guests start with no data.
  */
 object SampleData {
     private fun g(value: String) = PeriodGrade.Value(BigDecimal(value))
@@ -19,6 +19,8 @@ object SampleData {
 
     val terms: List<Term> = listOf(
         Term(
+            id = "term-2026-1",
+            isCurrent = true,
             key = TermKey(2026, Semester.FIRST),
             label = "1st Sem 2026–27",
             archived = false,
@@ -31,6 +33,7 @@ object SampleData {
             ),
         ),
         Term(
+            id = "term-2025-2",
             key = TermKey(2025, Semester.SECOND),
             label = "2nd Sem 2025–26",
             archived = true,
@@ -42,6 +45,7 @@ object SampleData {
             ),
         ),
         Term(
+            id = "term-2025-1",
             key = TermKey(2025, Semester.FIRST),
             label = "1st Sem 2025–26",
             archived = true,
