@@ -65,6 +65,21 @@ or `AKADI_SUPABASE_URL` / `AKADI_SUPABASE_KEY`. Without them the app stays guest
 session is encrypted with an Android Keystore key (`data/auth/Account.kt`) and refreshed before it expires;
 app backups are off, so it never leaves the device. Email OTP must be turned on in the Supabase dashboard.
 
+## Versioning
+
+Builds follow the specs git guidelines (`Deployment/git-guidelines.md`, Part 2): `ACN.0X.Y.00Z`.
+The parts live at the top of `app/build.gradle.kts`.
+
+- `00Z` (Patch) is the weekly build. It goes up by one for each ISO week with commits, counted from
+  the week of the first commit (2026-W46 = `001`). Raise it in the first commit of a new week.
+- `Y` (Minor) opens a maintenance lifecycle after a production release and resets `00Z` to `001`.
+- `0X` (Major) starts a new approved requirements cycle and resets `Y` and `00Z`.
+- `versionCode` is `0X × 10000 + Y × 1000 + 00Z`, so it always increases.
+- Release-testing candidates add a label: `./gradlew bundleRelease -Pacn.label=rc` gives
+  `ACN.01.0.003rc`. Use `a`, `b` or `rc`, then `a2`, `rc2` … for corrected candidates.
+- Weekly tags (`ACN.01.0.001` …) mark the last commit of each finished ISO week. They're cut on
+  Friday from 5:00 PM and never moved.
+
 ## Release
 
 `./gradlew bundleRelease` signs with the team's upload key when one is configured, and builds

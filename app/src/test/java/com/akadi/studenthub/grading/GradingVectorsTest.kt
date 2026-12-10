@@ -15,8 +15,10 @@ import org.junit.Test
 import java.math.BigDecimal
 
 /**
- * Runs the shared grading vectors (the same files the Python API is tested
- * against) through the Kotlin engine. The vectors assume INC lapsing is
+ * Runs the shared grading vectors through the Kotlin engine. subject_grades,
+ * needed_grades and gwa_calculations are copies of copper-finch-specs
+ * Testing/grading-vectors, which the API also runs; update them there first.
+ * standing and term_ordering are app-only. The vectors assume INC lapsing is
  * switched on, so lapse is enabled here; the app default is covered in
  * [GradingEngineTest].
  */
@@ -45,7 +47,7 @@ class GradingVectorsTest {
             weights = weights(v),
             passingGrade = v.dec("passing_grade")!!,
         )
-        assertDec("needed_grade", v.dec("expected_needed_grade"), result.neededGrade)
+        assertDec("required_grade", v.dec("expected_required_grade"), result.releasable)
         assertEquals("status", v.str("expected_status"), result.status.name.lowercase())
     }
 
