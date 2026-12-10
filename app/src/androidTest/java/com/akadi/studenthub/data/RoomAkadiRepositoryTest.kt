@@ -137,4 +137,20 @@ class RoomAkadiRepositoryTest {
         assertEquals(0, BigDecimal("1.88").compareTo(s.current.gwa.gwa))
         assertEquals(0, BigDecimal("1.75").compareTo(cumulativeGwa(s.terms).gwa))
     }
+
+    @Test
+    fun finishingATermLocksItButAllowsInc() = runTest {
+        val termId = repo.createTerm(TermKey(2026, Semester.FIRST))
+        val phys = repo.addSubject(termId, NewSubject("Physics", units = 4))
+        repo.editSubject(phys) { it.copy(midterm = g("2.00"), final = PeriodGrade.Inc) }
+
+        repo.finishTerm(termId)
+        val s = state()
+        assertEquals(null, s.currentOrNull)
+        assertTrue(s.termOf(phys)!!.archived)
+        expectRefusal { repo.editSubject(phys, SubjectEdits.setMidterm(g("1.00"))) }
+
+        repo.resolveInc(phys, g("1.75"))
+        assertEquals(g("1.75"), state().subject(phys)!!.final)
+    }
 }
