@@ -1,0 +1,29 @@
+package com.akadi.studenthub.data.local
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AkadiDatabase::class.java)
+
+    @Test
+    fun version1TermsSurviveAddingWorkItems() {
+        helper.createDatabase("m.db", 1).use {
+            it.execSQL(
+                "INSERT INTO terms (term_uuid, setup_uuid, name, state, is_current, created_at, updated_at) " +
+                    "VALUES ('t1', 's', '1st Sem 2026–27', 'active', 1, 'x', 'x')",
+            )
+        }
+        helper.runMigrationsAndValidate("m.db", 2, true).use { db ->
+            db.query("SELECT COUNT(*) FROM terms").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+            db.query("SELECT COUNT(*) FROM work_items").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+    }
+}

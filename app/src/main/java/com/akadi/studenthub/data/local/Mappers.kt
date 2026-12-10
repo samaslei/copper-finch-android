@@ -2,6 +2,8 @@ package com.akadi.studenthub.data.local
 
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.Term
+import com.akadi.studenthub.data.WorkItem
+import com.akadi.studenthub.data.WorkType
 import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.grading.Semester
 import com.akadi.studenthub.grading.TermKey
@@ -9,6 +11,8 @@ import com.akadi.studenthub.grading.Weights
 import com.akadi.studenthub.ui.shapes.SubjectShape
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Instant
+import java.time.LocalDate
 
 /*
  * Row <-> app model rules, following the server's subject_grades columns:
@@ -125,4 +129,21 @@ fun Subject.toGradeEntity(previous: SubjectGradeEntity?, gradeUuid: String, now:
         updatedAt = now,
         archivedAt = null,
     )
+}
+
+fun WorkItemEntity.toWorkItem() = WorkItem(
+    id = workUuid,
+    type = WorkType.entries.firstOrNull { it.column == itemType } ?: WorkType.Task,
+    title = title,
+    subjectId = subjectUuid,
+    dueDate = dueDate?.let(LocalDate::parse),
+    dueAt = dueAt?.let(Instant::parse),
+    completedAt = completedAt?.let(Instant::parse),
+)
+
+/** Server status for a type: events are `scheduled`, to-dos `pending`, either `completed`. */
+fun workStatus(type: WorkType, done: Boolean) = when {
+    done -> "completed"
+    type.isEvent -> "scheduled"
+    else -> "pending"
 }

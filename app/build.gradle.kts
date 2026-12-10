@@ -46,6 +46,8 @@ room {
 }
 
 dependencies {
+    // room-testing's schema reader needs 1.8.x; the app otherwise resolves 1.7.3 and tests share its classpath.
+    constraints { implementation(libs.kotlinx.serialization.core) }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

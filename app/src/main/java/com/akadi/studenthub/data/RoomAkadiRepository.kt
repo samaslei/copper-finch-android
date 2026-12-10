@@ -6,6 +6,9 @@ import com.akadi.studenthub.data.local.SubjectEntity
 import com.akadi.studenthub.data.local.SubjectGradeEntity
 import com.akadi.studenthub.data.local.SubjectWithGrades
 import com.akadi.studenthub.data.local.TermEntity
+import com.akadi.studenthub.data.local.WorkItemEntity
+import com.akadi.studenthub.data.local.toWorkItem
+import com.akadi.studenthub.data.local.workStatus
 import com.akadi.studenthub.data.local.gradeColumn
 import com.akadi.studenthub.data.local.toGradeEntity
 import com.akadi.studenthub.data.local.toSubject
@@ -15,6 +18,7 @@ import com.akadi.studenthub.grading.TermKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 /** Setup `PH_STANDARD_1_5` seeded by copper-finch-specs db-schema v1.0.0. */
@@ -23,6 +27,7 @@ const val PH_STANDARD_SETUP_UUID = "10000000-0000-4000-8000-000000000001"
 class RoomAkadiRepository(
     private val db: AkadiDatabase,
     private val clock: () -> Instant = Instant::now,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : AkadiRepository {
 
@@ -33,6 +38,59 @@ class RoomAkadiRepository(
     }
 
     private fun now() = clock().toString()
+
+    override val workItems: Flow<List<WorkItem>> = dao.observeWorkItems().map { rows ->
+        rows.map { it.toWorkItem() }.sortedBy { it.dueInstant(zone()) }
+    }
+
+    override suspend fun saveWorkItem(id: String?, input: WorkInput): String {
+        input.titleError()?.let { throw RecordRuleException(it) }
+        val previous = id?.let { dao.workItem(it) ?: throw RecordRuleException("That item no longer exists.") }
+        val dueAt = input.dueMinutes?.let { input.dueDate.atStartOfDay(zone()).plusMinutes(it.toLong()).toInstant() }
+        val now = now()
+        val uuid = previous?.workUuid ?: newId()
+        val dueDate = if (dueAt == null) input.dueDate else null
+        // An edit keeps "done" only if the item could have been done then (server check constraint).
+        val completedAt = previous?.completedAt?.takeIf {
+            WorkItem(uuid, input.type, input.title, dueDate = dueDate, dueAt = dueAt).canComplete(Instant.parse(it))
+        }
+        val done = completedAt != null
+        dao.upsertWorkItem(
+            WorkItemEntity(
+                workUuid = uuid,
+                subjectUuid = input.subjectId,
+                itemType = input.type.column,
+                title = input.title.trim(),
+                dueDate = dueDate?.toString(),
+                dueAt = dueAt?.toString(),
+                status = workStatus(input.type, done),
+                completedAt = completedAt,
+                createdAt = previous?.createdAt ?: now,
+                updatedAt = now,
+            ),
+        )
+        return uuid
+    }
+
+    override suspend fun setWorkDone(id: String, done: Boolean) {
+        val row = dao.workItem(id) ?: throw RecordRuleException("That item no longer exists.")
+        val item = row.toWorkItem()
+        val now = clock()
+        if (done && !item.canComplete(now)) throw RecordRuleException("You can tick this off once it starts.")
+        dao.upsertWorkItem(
+            row.copy(
+                status = workStatus(item.type, done),
+                completedAt = if (done) now.toString() else null,
+                updatedAt = now.toString(),
+            ),
+        )
+    }
+
+    override suspend fun deleteWorkItem(id: String) {
+        val row = dao.workItem(id) ?: return
+        val now = now()
+        dao.upsertWorkItem(row.copy(archivedAt = now, updatedAt = now))
+    }
 
     override suspend fun createTerm(key: TermKey): String {
         val existing = dao.liveTerms()

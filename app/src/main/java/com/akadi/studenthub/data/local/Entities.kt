@@ -109,6 +109,25 @@ data class SubjectGradeEntity(
     }
 }
 
+@Entity(tableName = "work_items", indices = [Index("subject_uuid")])
+data class WorkItemEntity(
+    @PrimaryKey @ColumnInfo(name = "work_uuid") val workUuid: String,
+    @ColumnInfo(name = "subject_uuid") val subjectUuid: String? = null,
+    /** `task`, `deadline`, `exam` or `quiz`. */
+    @ColumnInfo(name = "item_type") val itemType: String,
+    val title: String,
+    val description: String? = null,
+    /** ISO date ("2026-12-12") for date-only entries. */
+    @ColumnInfo(name = "due_date") val dueDate: String? = null,
+    @ColumnInfo(name = "due_at") val dueAt: String? = null,
+    /** `pending` / `scheduled` (events), `completed` or `cancelled`. */
+    val status: String,
+    @ColumnInfo(name = "completed_at") val completedAt: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+    @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
+)
+
 data class SubjectWithGrades(
     @Embedded val subject: SubjectEntity,
     @Relation(parentColumn = "subject_uuid", entityColumn = "subject_uuid")

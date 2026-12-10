@@ -172,4 +172,18 @@ class RoomAkadiRepositoryTest {
         assertEquals(null, state().subject(id))
         assertEquals(null, state().current.gwa.gwa)
     }
+
+    @Test
+    fun examCantBeTickedBeforeItStarts() = runTest {
+        val day = java.time.LocalDate.now().plusDays(2)
+        val exam = repo.saveWorkItem(null, WorkInput(WorkType.Exam, "Calculus II final", null, day, dueMinutes = 8 * 60))
+        expectRefusal { repo.setWorkDone(exam, true) }
+
+        val lab = repo.saveWorkItem(null, WorkInput(WorkType.Deadline, "Lab 4", null, day))
+        repo.setWorkDone(lab, true)
+        assertTrue(repo.workItems.first().first { it.id == lab }.done)
+
+        repo.deleteWorkItem(lab)
+        assertEquals(listOf(exam), repo.workItems.first().map { it.id })
+    }
 }
