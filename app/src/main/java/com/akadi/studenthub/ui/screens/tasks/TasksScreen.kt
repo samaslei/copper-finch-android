@@ -86,6 +86,18 @@ internal fun dueLabel(item: WorkItem, zone: ZoneId, today: LocalDate): String {
     return "$date · $time"
 }
 
+/** The earliest open item due today or later, and a line for Home such as "Exam · 8:00 AM · and Lab 4 due tomorrow". */
+internal fun nextUp(items: List<WorkItem>, zone: ZoneId, today: LocalDate): Pair<WorkItem, String>? {
+    val open = items.filter { !it.done && !it.dueDay(zone).isBefore(today) }.sortedBy { it.dueInstant(zone) }
+    val first = open.firstOrNull() ?: return null
+    val time = first.dueAt?.atZone(zone)?.toLocalTime()?.format(TIME)
+    val then = open.getOrNull(1)?.let { n ->
+        val day = dueLabel(n, zone, today).substringBefore(" · ")
+        "and ${n.title} due ${if (day == "Today" || day == "Tomorrow") day.lowercase() else day}"
+    }
+    return first to listOfNotNull(first.type.label, time ?: dueLabel(first, zone, today).substringBefore(" · "), then).joinToString(" · ")
+}
+
 data class TaskActions(
     val toggle: (String, Boolean) -> Unit = { _, _ -> },
     val save: (String?, WorkInput, () -> Unit) -> Unit = { _, _, _ -> },
