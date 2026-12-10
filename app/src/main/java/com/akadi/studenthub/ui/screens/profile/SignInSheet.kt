@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import com.akadi.studenthub.ui.components.shake
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.LocalSfx
 import com.akadi.studenthub.data.legal.Consent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -68,6 +71,14 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
         }
     }
 
+    var fails by rememberSaveable { mutableIntStateOf(0) }
+    val sfx = LocalSfx.current
+    fun fail(message: String?) {
+        error = message
+        fails++
+        sfx(Sfx.Error)
+    }
+
     fun run(action: suspend () -> Unit) {
         busy = true
         error = null
@@ -75,7 +86,7 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
             try {
                 action()
             } catch (e: AuthException) {
-                error = e.message
+                fail(e.message)
             } finally {
                 busy = false
             }
@@ -84,11 +95,11 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
 
     fun send() {
         if (!validEmail(email)) {
-            error = "Enter a valid email address."
+            fail("Enter a valid email address.")
             return
         }
         if (!consent.complete) {
-            error = "Tick all three boxes to create or use an account."
+            fail("Tick all three boxes to create or use an account.")
             return
         }
         run {
@@ -133,6 +144,7 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
                 "Email", email, { email = it; error = null }, error,
                 KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
                 KeyboardActions(onSend = { send() }),
+                fails,
             )
             PrimaryButton(if (busy) "Sending…" else "Send code", enabled = !busy) { send() }
             TextButton(onClick = { agreed = false; error = null }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -144,6 +156,7 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
                 "Code", code, { v -> code = v.filter(Char::isDigit).take(10); error = null }, error,
                 KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 KeyboardActions(onDone = { if (validCode(code)) run { account.verify(email, code); onDismiss() } }),
+                fails,
             )
             PrimaryButton(if (busy) "Checking…" else "Verify", enabled = !busy && validCode(code)) {
                 run {
@@ -172,6 +185,7 @@ private fun AuthField(
     error: String?,
     keyboard: KeyboardOptions,
     actions: KeyboardActions,
+    fails: Int,
 ) {
     OutlinedTextField(
         value = value,
@@ -184,7 +198,7 @@ private fun AuthField(
         keyboardActions = actions,
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AkColor.Primary, focusedLabelColor = AkColor.Primary, cursorColor = AkColor.Primary),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().shake(if (error != null) fails else 0),
     )
 }
 

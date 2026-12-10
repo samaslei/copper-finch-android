@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Switch
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
 import com.akadi.studenthub.data.sync.FeedbackReport
@@ -149,6 +153,21 @@ fun ProfileScreen(
             onLess = { settings.breakMinutes = b - 1; coach(CoachEvent.SettingChanged) }, onMore = { settings.breakMinutes = b + 1; coach(CoachEvent.SettingChanged) },
             note = "Used by sessions you start from now on.",
         )
+
+        Section("Sound")
+        Card {
+            val on = settings.sound == 1
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { settings.sound = if (it) 1 else 0 },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sounds", style = MaterialTheme.typography.bodyLarge)
+                    Text("Short sounds for ticks, grades and focus. Off when your phone is on silent.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                }
+                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+            }
+        }
 
         Section("Help and feedback")
         Card {

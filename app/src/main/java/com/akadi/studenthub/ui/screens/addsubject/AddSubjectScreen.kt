@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.addsubject
 
+import com.akadi.studenthub.ui.components.shake
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.LocalSfx
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +87,8 @@ fun AddSubjectScreen(
     val shape = SubjectShape.entries[shapeIndex]
     val input = NewSubject(name, code, units, shape, Weights(BigDecimal(midterm), BigDecimal(100 - midterm)))
     val errors = if (tried) input.validate() else SubjectErrors()
+    var fails by rememberSaveable { mutableIntStateOf(0) }
+    val sfx = LocalSfx.current
 
     Column(
         modifier
@@ -116,8 +121,8 @@ fun AddSubjectScreen(
             }
         }
 
-        Field("Subject name", name, { name = it.take(Limits.NAME_MAX + 10) }, errors.name, KeyboardCapitalization.Words)
-        Field("Course code (optional)", code, { code = it.take(Limits.CODE_MAX + 10) }, errors.code, KeyboardCapitalization.Characters)
+        Field("Subject name", name, { name = it.take(Limits.NAME_MAX + 10) }, errors.name, KeyboardCapitalization.Words, fails)
+        Field("Course code (optional)", code, { code = it.take(Limits.CODE_MAX + 10) }, errors.code, KeyboardCapitalization.Characters, fails)
 
         Counter(
             title = "Units",
@@ -149,7 +154,7 @@ fun AddSubjectScreen(
         Button(
             onClick = {
                 tried = true
-                if (input.validate().isEmpty) onAdd(input)
+                if (input.validate().isEmpty) onAdd(input) else { fails++; sfx(Sfx.Error) }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
@@ -158,7 +163,7 @@ fun AddSubjectScreen(
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, error: String?, caps: KeyboardCapitalization) {
+private fun Field(label: String, value: String, onChange: (String) -> Unit, error: String?, caps: KeyboardCapitalization, fails: Int) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -169,7 +174,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, erro
         keyboardOptions = KeyboardOptions(capitalization = caps, imeAction = ImeAction.Next),
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AkColor.Primary, focusedLabelColor = AkColor.Primary, cursorColor = AkColor.Primary),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().shake(if (error != null) fails else 0),
     )
 }
 

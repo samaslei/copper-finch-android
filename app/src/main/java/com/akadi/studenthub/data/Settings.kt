@@ -23,6 +23,9 @@ class Settings(private val prefs: SharedPreferences) {
     /** 0 while the guide's welcome is showing, else the 1-based guide step the student is on. */
     var tourStep by pref("tour_step", 0)
 
+    /** 1 plays the app's short sounds; they're still skipped when the phone is on silent or vibrate. */
+    var sound by pref("sound", 1)
+
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))
 
     fun reset() {

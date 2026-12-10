@@ -1,5 +1,19 @@
 package com.akadi.studenthub.ui.screens.focus
 
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.LocalSfx
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -114,12 +128,37 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             active.phase(now) == FocusPhase.Break -> "Break · back to work after this"
             else -> "Focus · break after this"
         }
+        val phase = active?.phase(now)
+        val sfx = LocalSfx.current
+        var lastPhase by remember { mutableStateOf(phase) }
+        LaunchedEffect(phase) {
+            if (lastPhase == FocusPhase.Work && phase == FocusPhase.Break) sfx(Sfx.Chime)
+            lastPhase = phase
+        }
+        // How far through the current Pomodoro phase; a stopwatch has no end, so no ring.
+        val ringTarget = active?.remaining(now)?.let { left ->
+            val length = if (phase == FocusPhase.Break) active.breakSeconds else active.workSeconds
+            if (length == null || length == 0) 0f else 1f - left.toFloat() / length
+        } ?: 0f
+        val ring by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
+        val ringColor by animateColorAsState(if (phase == FocusPhase.Break) AkColor.Tertiary else AkColor.Primary, label = "ringColor")
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val shape = shownSubject?.shape ?: SubjectShape.Arch
-            ShapeBadge(shape, 240.dp) {
-                Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
+            Box(contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(276.dp)) {
+                    val stroke = 8.dp.toPx()
+                    val box = Size(size.width - stroke, size.height - stroke)
+                    val at = Offset(stroke / 2, stroke / 2)
+                    drawArc(AkColor.Surface, 0f, 360f, false, at, box, style = Stroke(stroke))
+                    drawArc(ringColor, -90f, 360f * ring, false, at, box, style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+                ShapeBadge(shape, 240.dp) {
+                    Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
+                }
             }
-            Text(caption, style = MaterialTheme.typography.titleMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Crossfade(caption, animationSpec = tween(300), label = "caption") {
+                Text(it, style = MaterialTheme.typography.titleMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

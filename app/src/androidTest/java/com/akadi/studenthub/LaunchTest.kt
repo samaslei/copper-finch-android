@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,12 +12,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
+import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.junit.runner.RunWith
 
-/** Starts every test from a clean install: no guest database and default settings, so the tour shows. */
+/** Starts every test from a clean install: signed out, no guest database and default settings, so the tour shows. */
 class CleanDatabase : TestRule {
     override fun apply(base: Statement, description: Description) = object : Statement() {
         override fun evaluate() {
@@ -25,6 +27,8 @@ class CleanDatabase : TestRule {
             val container = (context.applicationContext as AkadiApplication).container
             container.database.clearAllTables()
             container.settings.reset()
+            // A clean install is signed out too; a build with Supabase may have a session from manual testing.
+            runBlocking { runCatching { container.account.signOut() } }
             base.evaluate()
         }
     }
@@ -84,11 +88,24 @@ class LaunchTest {
         compose.runOnUiThread { settings.tourStep = com.akadi.studenthub.ui.screens.start.COACH_STEPS.size }
         compose.onNodeWithText("Skip step").performClick()
         compose.onNodeWithText("You've seen it all").assertIsDisplayed()
-        // Debug builds have no Supabase project, so the screen says so and only offers Finish.
-        compose.onNodeWithText("Accounts aren't set up in this build yet.").assertIsDisplayed()
-        compose.onNodeWithText("Finish").performClick()
+        // A build without a Supabase project says so and offers Finish; one with a project offers Not now.
+        val configured = (compose.activity.application as AkadiApplication).container.account.configured
+        if (!configured) compose.onNodeWithText("Accounts aren't set up in this build yet.").assertIsDisplayed()
+        compose.onNodeWithText(if (configured) "Not now" else "Finish").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Start your semester") > 0 }
         assertEquals(1, settings.tourDone)
+    }
+
+    @Test
+    fun theSoundsSwitchTurnsSoundsOffAndOn() {
+        compose.onNodeWithText("Skip, I'll explore").performClick()
+        compose.onNodeWithText("Profile").performClick()
+        val settings = (compose.activity.application as AkadiApplication).container.settings
+        assertEquals(1, settings.sound)
+        compose.onNodeWithText("Sounds").performScrollTo().performClick()
+        compose.waitUntil(5_000) { settings.sound == 0 }
+        compose.onNodeWithText("Sounds").performClick()
+        compose.waitUntil(5_000) { settings.sound == 1 }
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextCount(text: String, substring: Boolean = false) =
