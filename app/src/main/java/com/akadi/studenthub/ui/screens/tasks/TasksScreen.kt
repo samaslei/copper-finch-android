@@ -1,5 +1,11 @@
 package com.akadi.studenthub.ui.screens.tasks
 
+import androidx.compose.runtime.mutableIntStateOf
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.LocalSfx
+import com.akadi.studenthub.ui.components.shake
+import com.akadi.studenthub.ui.components.pop
+import com.akadi.studenthub.ui.components.StrikeText
 import com.akadi.studenthub.ui.components.AkFab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +55,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.Subject
@@ -211,7 +216,7 @@ private fun ExamRow(e: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(e.title, style = MaterialTheme.typography.titleMedium, textDecoration = if (e.done) TextDecoration.LineThrough else null)
+                StrikeText(e.title, e.done, MaterialTheme.typography.titleMedium, AkColor.Ink)
                 Text(
                     if (e.done) "Taken" else "${e.type.label} · ${dueLabel(e, zone, today)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -222,7 +227,7 @@ private fun ExamRow(e: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
                 Checkbox(
                     checked = e.done,
                     onCheckedChange = { actions.toggle(e.id, it) },
-                    modifier = Modifier.semantics { contentDescription = "Mark ${e.title} ${if (e.done) "not taken" else "taken"}" },
+                    modifier = Modifier.pop(e.done).semantics { contentDescription = "Mark ${e.title} ${if (e.done) "not taken" else "taken"}" },
                     colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse),
                 )
             } else {
@@ -249,16 +254,11 @@ private fun TodoRow(d: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
             Checkbox(
                 checked = d.done,
                 onCheckedChange = { actions.toggle(d.id, it) },
-                modifier = Modifier.semantics { contentDescription = "Mark ${d.title} ${if (d.done) "not done" else "done"}" },
+                modifier = Modifier.pop(d.done).semantics { contentDescription = "Mark ${d.title} ${if (d.done) "not done" else "done"}" },
                 colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse),
             )
             Column(Modifier.weight(1f)) {
-                Text(
-                    d.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (d.done) AkColor.Faint else AkColor.Ink,
-                    textDecoration = if (d.done) TextDecoration.LineThrough else null,
-                )
+                StrikeText(d.title, d.done, MaterialTheme.typography.titleMedium, if (d.done) AkColor.Faint else AkColor.Ink)
                 Text(
                     listOfNotNull(subject?.name, if (d.done) "Done" else dueLabel(d, zone, today)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -292,6 +292,8 @@ private fun WorkSheet(
     val due = LocalDate.ofEpochDay(dueEpochDay)
     val input = WorkInput(type, title, subjectId, due, minutes)
     val error = if (tried) input.titleError() else null
+    var fails by rememberSaveable { mutableIntStateOf(0) }
+    val sfx = LocalSfx.current
 
     AkSheet(if (initial == null) "New task" else "Edit ${type.label.lowercase()}", onDismiss) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -308,7 +310,7 @@ private fun WorkSheet(
             supportingText = error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AkColor.Primary, focusedLabelColor = AkColor.Primary, cursorColor = AkColor.Primary),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().shake(if (error != null) fails else 0),
         )
         if (subjects.isNotEmpty()) {
             Text("Subject", style = MaterialTheme.typography.titleSmall)
@@ -339,7 +341,7 @@ private fun WorkSheet(
         Button(
             onClick = {
                 tried = true
-                if (input.titleError() == null) onSave(input)
+                if (input.titleError() == null) onSave(input) else { fails++; sfx(Sfx.Error) }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),

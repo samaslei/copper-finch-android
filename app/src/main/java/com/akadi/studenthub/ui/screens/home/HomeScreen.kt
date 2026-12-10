@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
 import com.akadi.studenthub.ui.components.AkFab
@@ -165,7 +166,7 @@ private fun GwaPill(
                 Text(if (showAll) allNote else termNote, style = MaterialTheme.typography.labelSmall, color = AkColor.InverseMuted, modifier = Modifier.padding(start = 8.dp))
             }
             Surface(shape = RoundedCornerShape(50), color = AkColor.Primary, contentColor = AkColor.OnPrimary) {
-                Text(
+                RollingText(
                     if (showAll) allGwa else termGwa,
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier

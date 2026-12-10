@@ -1,5 +1,24 @@
 package com.akadi.studenthub.ui.screens.focus
 
+import kotlin.math.abs
+import com.akadi.studenthub.ui.shapes.toComposeShape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.Path
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.LocalSfx
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -114,12 +133,41 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             active.phase(now) == FocusPhase.Break -> "Break · back to work after this"
             else -> "Focus · break after this"
         }
+        val phase = active?.phase(now)
+        val sfx = LocalSfx.current
+        var lastPhase by remember { mutableStateOf(phase) }
+        LaunchedEffect(phase) {
+            if (lastPhase == FocusPhase.Work && phase == FocusPhase.Break) sfx(Sfx.Chime)
+            lastPhase = phase
+        }
+        // How far through the current Pomodoro phase; a stopwatch has no end, so no ring.
+        val ringTarget = active?.remaining(now)?.let { left ->
+            val length = if (phase == FocusPhase.Break) active.breakSeconds else active.workSeconds
+            if (length == null || length == 0) 0f else 1f - left.toFloat() / length
+        } ?: 0f
+        val ring by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
+        val ringColor by animateColorAsState(if (phase == FocusPhase.Break) AkColor.Tertiary else AkColor.Primary, label = "ringColor")
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val shape = shownSubject?.shape ?: SubjectShape.Arch
-            ShapeBadge(shape, 240.dp) {
-                Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
+            Box(contentAlignment = Alignment.Center) {
+                // The ring follows the badge's own shape, a little larger, so no corner crosses it.
+                val outline = shape.toComposeShape()
+                Canvas(Modifier.size(276.dp)) {
+                    val stroke = 8.dp.toPx()
+                    val path = Path().apply {
+                        addOutline(outline.createOutline(Size(size.width - stroke, size.height - stroke), layoutDirection, this@Canvas))
+                        translate(Offset(stroke / 2, stroke / 2))
+                    }
+                    drawPath(path, AkColor.Surface, style = Stroke(stroke))
+                    if (ring > 0f) drawPath(ringPart(path, ring, size.width / 2), ringColor, style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+                ShapeBadge(shape, 240.dp) {
+                    Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
+                }
             }
-            Text(caption, style = MaterialTheme.typography.titleMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Crossfade(caption, animationSpec = tween(300), label = "caption") {
+                Text(it, style = MaterialTheme.typography.titleMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -161,6 +209,22 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         }
 
         TodayLog(todays.filter { !it.active }.reversed(), todaySeconds, state, now, zone)
+    }
+}
+
+/** The part of [outline] a fraction [part] long, clockwise from its top middle, as the timer fills. */
+private fun ringPart(outline: Path, part: Float, middleX: Float): Path {
+    val measure = PathMeasure().apply { setPath(outline, false) }
+    val total = measure.length
+    // Find where the outline crosses the top middle by sampling along it.
+    val start = (0 until 120).map { it * total / 120 }.minBy { d ->
+        val p = measure.getPosition(d)
+        abs(p.x - middleX) + p.y
+    }
+    val end = start + total * part.coerceIn(0f, 1f)
+    return Path().apply {
+        measure.getSegment(start, minOf(end, total), this, true)
+        if (end > total) measure.getSegment(0f, end - total, this, true)
     }
 }
 

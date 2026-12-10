@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.subject
 
+import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
 import androidx.compose.foundation.BorderStroke
@@ -324,7 +325,7 @@ private fun Hero(subject: Subject, target: BigDecimal) {
             ShapeBadge(subject.shape, 112.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (h.kicker != null) Text(h.kicker, style = MaterialTheme.typography.labelSmall, color = subject.shape.onFill)
-                    Text(h.value, style = MaterialTheme.typography.headlineMedium, color = subject.shape.onFill)
+                    RollingText(h.value, MaterialTheme.typography.headlineMedium, color = subject.shape.onFill)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

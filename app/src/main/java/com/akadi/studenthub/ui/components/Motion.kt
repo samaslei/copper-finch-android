@@ -1,0 +1,153 @@
+package com.akadi.studenthub.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import com.akadi.studenthub.ui.theme.AkColor
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
+
+// Every animation here runs on Compose's clock, so the phone's "Remove animations" setting turns them off.
+
+/** Shakes sideways each time [trigger] changes to a value above 0, as after a failed save. */
+fun Modifier.shake(trigger: Int): Modifier = composed {
+    val x = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        if (trigger > 0) for (to in listOf(-8f, 7f, -4f, 2f, 0f)) x.animateTo(to, tween(70))
+    }
+    graphicsLayer { translationX = x.value * density }
+}
+
+/** Pops in with a small overshoot when [on] turns true; never on first show. */
+fun Modifier.pop(on: Boolean): Modifier = composed {
+    val scale = remember { Animatable(1f) }
+    var seen by remember { mutableStateOf(on) }
+    LaunchedEffect(on) {
+        if (on && !seen) {
+            scale.snapTo(0.6f)
+            scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 600f))
+        }
+        seen = on
+    }
+    graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+/** Text whose new value rolls up from below, like the GWA after a grade is saved. */
+@Composable
+fun RollingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    AnimatedContent(
+        targetState = text,
+        transitionSpec = {
+            (slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it * 7 / 10 } + fadeIn(tween(260))) togetherWith
+                fadeOut(tween(120)) using SizeTransform(clip = true)
+        },
+        modifier = modifier,
+        label = "rolling",
+    ) { Text(it, style = style, color = color) }
+}
+
+/** Text with a strike line that draws through it, line by line, when [struck] turns true. */
+@Composable
+fun StrikeText(text: String, struck: Boolean, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    val progress by animateFloatAsState(if (struck) 1f else 0f, tween(220), label = "strike")
+    val shown by animateColorAsState(color, tween(220), label = "strikeColor")
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        style = style,
+        color = shown,
+        onTextLayout = { layout = it },
+        modifier = modifier.drawWithContent {
+            drawContent()
+            val l = layout ?: return@drawWithContent
+            val widths = (0 until l.lineCount).map { l.getLineRight(it) - l.getLineLeft(it) }
+            var left = widths.sum() * progress
+            for (i in 0 until l.lineCount) {
+                if (left <= 0f) break
+                val y = (l.getLineTop(i) + l.getLineBottom(i)) / 2
+                val run = minOf(widths[i], left)
+                drawLine(shown, Offset(l.getLineLeft(i), y), Offset(l.getLineLeft(i) + run, y), 1.5.dp.toPx())
+                left -= run
+            }
+        },
+    )
+}
+
+/** The finished-semester moment: a badge pops and eight dots burst out, then [onDone]. Doesn't block taps. */
+@Composable
+fun Celebration(onDone: () -> Unit) {
+    val burst = remember { Animatable(0f) }
+    val badge = remember { Animatable(0.5f) }
+    LaunchedEffect(Unit) { badge.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
+    LaunchedEffect(Unit) {
+        burst.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        delay(500)
+        onDone()
+    }
+    val colors = listOf(AkColor.Primary, AkColor.Tertiary, AkColor.PrimaryLight)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(240.dp)) {
+            val t = burst.value
+            repeat(8) { i ->
+                val a = Math.toRadians(i * 45.0)
+                val d = 96.dp.toPx() * t
+                drawCircle(
+                    colors[i % 3].copy(alpha = 1f - t),
+                    radius = 5.dp.toPx() * (1f - 0.7f * t),
+                    center = center + Offset((cos(a) * d).toFloat(), (sin(a) * d * 0.8).toFloat()),
+                )
+            }
+        }
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = AkColor.Primary,
+            contentColor = AkColor.OnPrimary,
+            modifier = Modifier
+                .size(96.dp)
+                .graphicsLayer { scaleX = badge.value; scaleY = badge.value }
+                .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Semester finished" },
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(48.dp)) }
+        }
+    }
+}
