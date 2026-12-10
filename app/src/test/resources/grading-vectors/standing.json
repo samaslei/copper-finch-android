@@ -1,0 +1,68 @@
+[
+  {
+    "id": "standing_midterm_only_passing_target",
+    "description": "Only midterm entered (2.50), passing target 3.00, next milestone 2.25",
+    "situation": "midterm_only",
+    "midterm": "2.50",
+    "final": null,
+    "has_inc": false,
+    "has_later_term": false,
+    "passing_grade": "3.00",
+    "midterm_weight": "50.00",
+    "final_weight": "50.00",
+    "expected_needed_to_pass": "any passing grade",
+    "expected_next_milestone": "2.25",
+    "expected_needed_for_next_milestone": "2.00",
+    "expected_resolve_allowed": false
+  },
+  {
+    "id": "standing_both_entered_passing",
+    "description": "Both entered passing: final grade 2.37, next milestone 2.25, gap 0.12",
+    "situation": "passing",
+    "current_grade": "2.37",
+    "passing_grade": "3.00",
+    "expected_next_milestone": "2.25",
+    "expected_gap_to_milestone": "0.12",
+    "expected_message": "You are at 2.37. You need 0.12 to reach 2.25.",
+    "expected_resolve_allowed": false
+  },
+  {
+    "id": "standing_both_entered_top_milestone",
+    "description": "Both entered at 1.00: highest milestone reached",
+    "situation": "passing",
+    "current_grade": "1.00",
+    "passing_grade": "3.00",
+    "expected_next_milestone": null,
+    "expected_gap_to_milestone": null,
+    "expected_message": "You are at 1.00. Highest milestone reached.",
+    "expected_resolve_allowed": false
+  },
+  {
+    "id": "standing_both_entered_failing",
+    "description": "Both entered failing: final grade 3.40 (passing 3.00), gap is 0.40 above passing grade",
+    "situation": "failing",
+    "current_grade": "3.40",
+    "passing_grade": "3.00",
+    "expected_gap_to_passing": "0.40",
+    "expected_message": "0.40 above the passing grade",
+    "expected_resolve_allowed": false
+  },
+  {
+    "id": "standing_inc_current",
+    "description": "INC current (no later term exists)",
+    "situation": "inc_current",
+    "has_inc": true,
+    "has_later_term": false,
+    "expected_message": "Pending: complete requirements",
+    "expected_resolve_allowed": false
+  },
+  {
+    "id": "standing_inc_lapsed",
+    "description": "INC lapsed (later term exists)",
+    "situation": "inc_lapsed",
+    "has_inc": true,
+    "has_later_term": true,
+    "expected_message": "INC lapsed to 5.00. Enter your grade once it's released.",
+    "expected_resolve_allowed": true
+  }
+]
