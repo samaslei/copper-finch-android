@@ -1,5 +1,10 @@
 package com.akadi.studenthub.ui.screens.focus
 
+import kotlin.math.abs
+import com.akadi.studenthub.ui.shapes.toComposeShape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.Path
 import com.akadi.studenthub.ui.components.Sfx
 import com.akadi.studenthub.ui.components.LocalSfx
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -145,12 +150,16 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val shape = shownSubject?.shape ?: SubjectShape.Arch
             Box(contentAlignment = Alignment.Center) {
+                // The ring follows the badge's own shape, a little larger, so no corner crosses it.
+                val outline = shape.toComposeShape()
                 Canvas(Modifier.size(276.dp)) {
                     val stroke = 8.dp.toPx()
-                    val box = Size(size.width - stroke, size.height - stroke)
-                    val at = Offset(stroke / 2, stroke / 2)
-                    drawArc(AkColor.Surface, 0f, 360f, false, at, box, style = Stroke(stroke))
-                    drawArc(ringColor, -90f, 360f * ring, false, at, box, style = Stroke(stroke, cap = StrokeCap.Round))
+                    val path = Path().apply {
+                        addOutline(outline.createOutline(Size(size.width - stroke, size.height - stroke), layoutDirection, this@Canvas))
+                        translate(Offset(stroke / 2, stroke / 2))
+                    }
+                    drawPath(path, AkColor.Surface, style = Stroke(stroke))
+                    if (ring > 0f) drawPath(ringPart(path, ring, size.width / 2), ringColor, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
                 ShapeBadge(shape, 240.dp) {
                     Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
@@ -200,6 +209,22 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         }
 
         TodayLog(todays.filter { !it.active }.reversed(), todaySeconds, state, now, zone)
+    }
+}
+
+/** The part of [outline] a fraction [part] long, clockwise from its top middle, as the timer fills. */
+private fun ringPart(outline: Path, part: Float, middleX: Float): Path {
+    val measure = PathMeasure().apply { setPath(outline, false) }
+    val total = measure.length
+    // Find where the outline crosses the top middle by sampling along it.
+    val start = (0 until 120).map { it * total / 120 }.minBy { d ->
+        val p = measure.getPosition(d)
+        abs(p.x - middleX) + p.y
+    }
+    val end = start + total * part.coerceIn(0f, 1f)
+    return Path().apply {
+        measure.getSegment(start, minOf(end, total), this, true)
+        if (end > total) measure.getSegment(0f, end - total, this, true)
     }
 }
 
