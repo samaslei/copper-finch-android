@@ -8,6 +8,9 @@ import com.akadi.studenthub.data.Settings
 import com.akadi.studenthub.data.auth.Account
 import com.akadi.studenthub.data.auth.KeystoreSessionStore
 import com.akadi.studenthub.data.auth.SupabaseAuth
+import com.akadi.studenthub.data.auth.UrlHttp
+import com.akadi.studenthub.data.sync.AkadiApi
+import com.akadi.studenthub.data.sync.Sync
 import com.akadi.studenthub.data.local.AkadiDatabase
 
 /** Objects shared by the whole app, created once and lazily. */
@@ -21,6 +24,8 @@ class AppContainer(context: Context) {
             KeystoreSessionStore(context.getSharedPreferences("session", Context.MODE_PRIVATE)),
         )
     }
+    val api: AkadiApi by lazy { AkadiApi(BuildConfig.API_URL, account, UrlHttp) }
+    val sync: Sync by lazy { Sync(api, account, database.dao(), context.getSharedPreferences("sync", Context.MODE_PRIVATE)) }
 }
 
 class AkadiApplication : Application() {

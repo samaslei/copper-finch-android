@@ -90,9 +90,9 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
     AkSheet(if (codeSent) "Check your email" else "Sign in", onDismiss) {
         if (!codeSent) {
             Text(
-                "We'll email you a one-time code. There's no password. An account is for backup and sync, which " +
-                    "arrive in a later update; until then your records stay on this phone. Akadi uses your email only " +
-                    "to sign you in.",
+                "We'll email you a one-time code. There's no password. Signing in backs up the records on this " +
+                    "phone to your Akadi account and keeps them in sync. Akadi uses your email only to sign you in, " +
+                    "and you can delete the account and its backup at any time.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             AuthField(

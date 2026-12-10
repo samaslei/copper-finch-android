@@ -65,6 +65,17 @@ or `AKADI_SUPABASE_URL` / `AKADI_SUPABASE_KEY`. Without them the app stays guest
 session is encrypted with an Android Keystore key (`data/auth/Account.kt`) and refreshed before it expires;
 app backups are off, so it never leaves the device. Email OTP must be turned on in the Supabase dashboard.
 
+## Sync
+
+Signed in, the app backs records up to the Copper Finch API and keeps them in sync (`data/sync/`). Set the API
+URL with `-Pakadi.apiUrl=https://…` or `AKADI_API_URL`. Sync runs at app start, right after sign-in and on
+Profile → **Sync now**: it pushes rows changed since the last push (terms, subjects, grades, work items,
+focus sessions, parents first), then pulls the server's changes with its `since`/`after` cursor. The newer
+`updated_at` wins. Columns the server doesn't have (subject shape, term year and semester, INC period, focus
+resume time) stay on the phone, and are derived for rows the phone hasn't seen. A phone holding another
+account's records won't sync until they are cleared. Profile → **Delete account…** deletes the account and
+its backup through `POST /api/account/delete`, then clears the phone.
+
 ## Versioning
 
 Builds follow the specs git guidelines (`Deployment/git-guidelines.md`, Part 2): `ACN.0X.Y.00Z`.

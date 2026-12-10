@@ -48,6 +48,10 @@ android {
         val supabaseKey = (findProperty("akadi.supabaseKey") as String? ?: System.getenv("AKADI_SUPABASE_KEY")).orEmpty()
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
+        // Copper Finch API for sync and account deletion (-Pakadi.apiUrl=… or AKADI_API_URL).
+        val apiUrl = (findProperty("akadi.apiUrl") as String? ?: System.getenv("AKADI_API_URL")).orEmpty().trimEnd('/')
+        require(apiUrl.isEmpty() || apiUrl.startsWith("https://")) { "API URL must use https" }
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
     signingConfigs {

@@ -26,9 +26,9 @@ data class AuthSession(
 /** A failure the person can act on; [message] is shown as is. */
 class AuthException(message: String, val signedOut: Boolean = false) : Exception(message)
 
-/** One HTTP POST: returns the status code and the response body. */
+/** One HTTP request: returns the status code and the response body. [body] null means no body. */
 fun interface Http {
-    fun post(url: String, headers: Map<String, String>, body: String): Pair<Int, String>
+    fun send(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String>
 }
 
 /**
@@ -67,7 +67,7 @@ class SupabaseAuth(
             bearer?.let { put("Authorization", "Bearer $it") }
         }
         val (status, text) = try {
-            withContext(Dispatchers.IO) { http.post("$url/auth/v1/$path", headers, body.toString()) }
+            withContext(Dispatchers.IO) { http.send("POST", "$url/auth/v1/$path", headers, body.toString()) }
         } catch (e: IOException) {
             throw AuthException("Couldn't reach the sign-in service. Check your connection and try again.")
         }
@@ -111,16 +111,18 @@ class SupabaseAuth(
     }
 }
 
-private object UrlHttp : Http {
-    override fun post(url: String, headers: Map<String, String>, body: String): Pair<Int, String> {
+object UrlHttp : Http {
+    override fun send(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String> {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = "POST"
+            connection.requestMethod = method
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
-            connection.doOutput = true
             headers.forEach(connection::setRequestProperty)
-            connection.outputStream.use { it.write(body.toByteArray()) }
+            if (body != null) {
+                connection.doOutput = true
+                connection.outputStream.use { it.write(body.toByteArray()) }
+            }
             val status = connection.responseCode
             val stream = if (status < 400) connection.inputStream else connection.errorStream
             return status to (stream?.bufferedReader()?.use { it.readText() }.orEmpty())

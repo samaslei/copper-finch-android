@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.navigation
 
+import com.akadi.studenthub.data.sync.deleteAccount
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.text.TextAutoSize
@@ -81,7 +82,11 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val container = (LocalContext.current.applicationContext as AkadiApplication).container
     val settings = container.settings
     val account = container.account
+    val sync = container.sync
     val scope = rememberCoroutineScope()
+    // Sync at start and right after signing in.
+    val userId = account.session?.userId
+    LaunchedEffect(userId) { if (userId != null && sync.configured) sync.run() }
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -240,13 +245,22 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 )
             }
             composable(Destination.Profile.route) {
-                ProfileScreen(settings, account, onClearAll = {
+                val clearPhone = {
                     vm.clearAll {
                         settings.reset()
+                        sync.reset()
                         scope.launch { account.signOut() }
                         navController.navigate(Destination.Home.route) { popUpTo(0) }
                     }
-                })
+                }
+                ProfileScreen(
+                    settings, account, sync,
+                    onClearAll = clearPhone,
+                    onDeleteAccount = {
+                        container.api.deleteAccount()
+                        clearPhone()
+                    },
+                )
             }
         }
 

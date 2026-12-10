@@ -1,0 +1,190 @@
+package com.akadi.studenthub.data.sync
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akadi.studenthub.data.RoomAkadiRepository
+import com.akadi.studenthub.data.WorkInput
+import com.akadi.studenthub.data.WorkType
+import com.akadi.studenthub.data.auth.Account
+import com.akadi.studenthub.data.auth.AuthSession
+import com.akadi.studenthub.data.auth.Http
+import com.akadi.studenthub.data.auth.SessionStore
+import com.akadi.studenthub.data.auth.SupabaseAuth
+import com.akadi.studenthub.data.local.AkadiDatabase
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.URLDecoder
+import java.time.LocalDate
+
+/** A small stand-in for /api/sync: last-write-wins push and a keyset-cursor pull, as the API documents. */
+private class FakeApi : Http {
+    val tables = mutableMapOf<String, MutableMap<String, JsonObject>>()
+    val keys = mapOf("terms" to "term_uuid", "subjects" to "subject_uuid", "subject_grades" to "grade_uuid",
+        "work_items" to "work_uuid", "focus_sessions" to "session_uuid")
+    var rejectUuid: String? = null
+    var pushes = 0
+
+    fun rows(table: String) = tables[table].orEmpty().values
+
+    override fun send(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String> {
+        assertEquals("Bearer access", headers["Authorization"])
+        val path = url.removePrefix("https://api.test")
+        val table = path.removePrefix("/api/sync/").substringBefore("?")
+        val store = tables.getOrPut(table) { mutableMapOf() }
+        val key = keys.getValue(table)
+        if (method == "POST") {
+            pushes++
+            val rows = Json.parseToJsonElement(body!!).jsonObject.getValue("rows").jsonArray.map { it.jsonObject }
+            if (rows.any { it[key]?.jsonPrimitive?.content == rejectUuid }) return 422 to """{"data":null}"""
+            val results = rows.map { row ->
+                val id = row.getValue(key).jsonPrimitive.content
+                val old = store[id]
+                val newer = old == null || instant(row.str("updated_at")) > instant(old.str("updated_at"))
+                if (newer) store[id] = row
+                buildJsonObject { put("uuid", id); put("status", if (newer) "applied" else "unchanged") }
+            }
+            return 200 to """{"data":{"results":${JsonArray(results)}}}"""
+        }
+        val query = path.substringAfter("?").split("&").associate { it.substringBefore("=") to URLDecoder.decode(it.substringAfter("="), "UTF-8") }
+        val since = query["since"]?.let(::instant)
+        val after = query["after"]
+        val ordered = store.values.sortedWith(compareBy({ instant(it.str("updated_at")) }, { it.str(key) }))
+            .filter { since == null || instant(it.str("updated_at")) > since ||
+                (instant(it.str("updated_at")) == since && (after == null || it.str(key) > after)) }
+        val page = ordered.take(query.getValue("limit").toInt())
+        val last = page.lastOrNull()
+        val next = last?.let { """{"since":"${it.str("updated_at")}","after":"${it.str(key)}"}""" } ?: "null"
+        return 200 to """{"data":{"items":${JsonArray(page)},"page":{"hasMore":${ordered.size > page.size},"next":$next}}}"""
+    }
+
+    private fun JsonObject.str(k: String) = getValue(k).jsonPrimitive.content
+}
+
+private class Phone(context: Context, name: String, api: FakeApi, user: String = "user-1") {
+    val db = Room.inMemoryDatabaseBuilder(context, AkadiDatabase::class.java).build()
+    val repo = RoomAkadiRepository(db)
+    val prefs = context.getSharedPreferences("sync-test-$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+    val account = Account(
+        SupabaseAuth("https://auth.test", "key", { _, _, _, _ -> error("no auth calls") }),
+        object : SessionStore {
+            override fun load() = AuthSession("access", "refresh", Long.MAX_VALUE / 2, user, "e@x.co")
+            override fun save(session: AuthSession?) = Unit
+        },
+    )
+    val sync = Sync(AkadiApi("https://api.test", account, api), account, db.dao(), prefs)
+}
+
+@RunWith(AndroidJUnit4::class)
+class SyncTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val api = FakeApi()
+    private val phones = mutableListOf<Phone>()
+    private fun phone(name: String, user: String = "user-1") = Phone(context, name, api, user).also { phones += it }
+
+    @After fun close() = phones.forEach { it.db.close() }
+
+    @Test
+    fun firstSyncBacksUpGuestRecordsAndRepeatsSendNothing() = runTest {
+        val a = phone("a")
+        a.repo.loadSample()
+        a.sync.run()
+        assertNull(a.sync.error)
+        assertEquals(a.db.dao().allTerms().size, api.rows("terms").size)
+        assertEquals(a.db.dao().allSubjects().size, api.rows("subjects").size)
+        assertEquals(a.db.dao().allGrades().size, api.rows("subject_grades").size)
+        val pushes = api.pushes
+        a.sync.run()
+        assertEquals("nothing changed, so nothing is pushed", pushes, api.pushes)
+    }
+
+    @Test
+    fun aNewPhoneRestoresTheSameRecords() = runTest {
+        val a = phone("a")
+        a.repo.loadSample()
+        a.sync.run()
+        val b = phone("b")
+        b.sync.run()
+        assertNull(b.sync.error)
+        val termsA = a.db.dao().allTerms().sortedBy { it.termUuid }
+        val termsB = b.db.dao().allTerms().sortedBy { it.termUuid }
+        assertEquals(termsA.map { it.copy(createdAt = "", updatedAt = "") }, termsB.map { it.copy(createdAt = "", updatedAt = "") })
+        val gradesA = a.db.dao().allGrades().sortedBy { it.gradeUuid }
+        val gradesB = b.db.dao().allGrades().sortedBy { it.gradeUuid }
+        // Same grades, and the INC period derived from the missing grade matches.
+        assertEquals(gradesA.map { it.copy(createdAt = "", updatedAt = "") }, gradesB.map { it.copy(createdAt = "", updatedAt = "") })
+        assertEquals(a.db.dao().allSubjects().size, b.db.dao().allSubjects().size)
+    }
+
+    @Test
+    fun aPulledTermChangeKeepsItsSubjects() = runTest {
+        val a = phone("a")
+        a.repo.loadSample()
+        a.sync.run()
+        val b = phone("b")
+        b.sync.run()
+        val subjects = a.db.dao().allSubjects().size
+        val term = b.db.dao().allTerms().first()
+        b.db.dao().upsertTerm(term.copy(endsOn = "2027-05-31", updatedAt = java.time.Instant.now().plusSeconds(5).toString()))
+        b.sync.run()
+        a.sync.run()
+        assertEquals("2027-05-31", a.db.dao().term(term.termUuid)?.endsOn)
+        assertEquals(subjects, a.db.dao().allSubjects().size)
+    }
+
+    @Test
+    fun theNewerEditWinsOnBothPhones() = runTest {
+        val a = phone("a")
+        val id = a.repo.saveWorkItem(null, WorkInput(WorkType.Deadline, "Essay", null, LocalDate.now().plusDays(3)))
+        a.sync.run()
+        val b = phone("b")
+        b.sync.run()
+        val later = java.time.Instant.now().plusSeconds(60).toString()
+        val earlier = java.time.Instant.now().plusSeconds(30).toString()
+        b.db.dao().upsertWorkItem(b.db.dao().workItem(id)!!.copy(title = "Essay v2", updatedAt = later))
+        a.db.dao().upsertWorkItem(a.db.dao().workItem(id)!!.copy(title = "Essay (old edit)", updatedAt = earlier))
+        b.sync.run()
+        a.sync.run()
+        assertEquals("Essay v2", a.db.dao().workItem(id)?.title)
+    }
+
+    @Test
+    fun anotherAccountsRecordsAreNeverPushed() = runTest {
+        val a = phone("a", user = "user-1")
+        a.repo.loadSample()
+        a.prefs.edit().putString("owner", "user-0").commit()
+        a.sync.run()
+        assertTrue(a.sync.error!!.startsWith("This phone has another account's records"))
+        assertEquals(0, api.pushes)
+    }
+
+    @Test
+    fun oneBadRowDoesNotBlockTheRest() = runTest {
+        val a = phone("a")
+        val bad = a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "Bad", null, LocalDate.now()))
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "Good", null, LocalDate.now()))
+        api.rejectUuid = bad
+        a.sync.run()
+        assertEquals("1 record(s) couldn't be backed up. The rest synced.", a.sync.error)
+        assertEquals(listOf("Good"), api.rows("work_items").map { it.getValue("title").jsonPrimitive.content })
+        api.rejectUuid = null
+        a.sync.run() // not marked as pushed, so it goes next time
+        assertNull(a.sync.error)
+        assertEquals(2, api.rows("work_items").size)
+    }
+}

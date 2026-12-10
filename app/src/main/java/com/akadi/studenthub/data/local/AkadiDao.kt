@@ -84,4 +84,27 @@ interface AkadiDao {
         insertSubject(subject)
         upsertGrade(grade)
     }
+
+    // --- sync: every row, archived included ---
+
+    @Query("SELECT * FROM terms")
+    suspend fun allTerms(): List<TermEntity>
+
+    @Query("SELECT * FROM subjects")
+    suspend fun allSubjects(): List<SubjectEntity>
+
+    @Query("SELECT * FROM subject_grades")
+    suspend fun allGrades(): List<SubjectGradeEntity>
+
+    @Query("SELECT * FROM work_items")
+    suspend fun allWorkItems(): List<WorkItemEntity>
+
+    @Query("SELECT * FROM focus_sessions")
+    suspend fun allFocusSessions(): List<FocusSessionEntity>
+
+    @Upsert
+    suspend fun upsertTerm(term: TermEntity)
+
+    @Upsert
+    suspend fun upsertSubject(subject: SubjectEntity)
 }
