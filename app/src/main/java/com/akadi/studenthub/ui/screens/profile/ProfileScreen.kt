@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,8 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.akadi.studenthub.BuildConfig
 import com.akadi.studenthub.data.Settings
+import com.akadi.studenthub.data.auth.Account
 import com.akadi.studenthub.ui.screens.addsubject.Counter
 import com.akadi.studenthub.ui.theme.AkColor
+import kotlinx.coroutines.launch
 
 /** Notices for what the app ships; the fonts also carry theirs in their metadata (OFL 1.1). */
 private val NOTICES = listOf(
@@ -41,8 +44,10 @@ private val NOTICES = listOf(
 )
 
 @Composable
-fun ProfileScreen(settings: Settings, onClearAll: () -> Unit, modifier: Modifier = Modifier) {
+fun ProfileScreen(settings: Settings, account: Account, onClearAll: () -> Unit, modifier: Modifier = Modifier) {
     var askClear by rememberSaveable { mutableStateOf(false) }
+    var signingIn by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
 
     Column(
@@ -52,13 +57,29 @@ fun ProfileScreen(settings: Settings, onClearAll: () -> Unit, modifier: Modifier
         Text("Profile", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
 
         Card {
-            Text("Guest", style = MaterialTheme.typography.titleLarge)
-            Text("Everything stays on this phone.", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Sign-in, backup and sync arrive in a later release. Your records are safe here until then.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AkColor.Muted,
-            )
+            val session = account.session
+            if (session != null) {
+                Text("Signed in", style = MaterialTheme.typography.titleLarge)
+                Text(session.email, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Backup and sync arrive in a later update. Your records are on this phone until then.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AkColor.Muted,
+                )
+                TextButton(onClick = { scope.launch { account.signOut() } }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Sign out", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                }
+            } else {
+                Text("Guest", style = MaterialTheme.typography.titleLarge)
+                Text("Everything stays on this phone.", style = MaterialTheme.typography.bodyLarge)
+                if (account.configured) {
+                    TextButton(onClick = { signingIn = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Sign in with email", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                    }
+                } else {
+                    Text("Sign-in isn't set up in this build.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted)
+                }
+            }
         }
 
         Section("Grading")
@@ -92,9 +113,10 @@ fun ProfileScreen(settings: Settings, onClearAll: () -> Unit, modifier: Modifier
         Section("Your data")
         Card {
             Text(
-                "Akadi has no account yet and doesn't use the network. Your terms, grades, tasks and focus sessions " +
-                    "are stored only in this app's private storage. Nothing is collected, shared or tracked. " +
-                    "Uninstalling the app or clearing its data removes them.",
+                "Your terms, grades, tasks and focus sessions are stored only in this app's private storage. " +
+                    "Akadi uses the network only if you sign in, and then sends just your email to its sign-in " +
+                    "provider, Supabase. Nothing is shared or tracked. Uninstalling the app or clearing its data " +
+                    "removes your records and signs you out.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(onClick = { askClear = true }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -123,11 +145,13 @@ fun ProfileScreen(settings: Settings, onClearAll: () -> Unit, modifier: Modifier
         )
     }
 
+    if (signingIn) SignInSheet(account, onDismiss = { signingIn = false })
+
     if (askClear) {
         AlertDialog(
             onDismissRequest = { askClear = false },
             title = { Text("Clear all data?") },
-            text = { Text("Every semester, grade, task and focus session on this phone is deleted, and settings go back to their defaults. This can't be undone.") },
+            text = { Text("Every semester, grade, task and focus session on this phone is deleted, settings go back to their defaults, and you're signed out. This can't be undone.") },
             confirmButton = {
                 TextButton(onClick = { askClear = false; onClearAll() }) {
                     Text("Clear everything", color = AkColor.Error, fontWeight = FontWeight.Bold)

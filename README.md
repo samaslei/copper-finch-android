@@ -52,6 +52,19 @@ No secrets are needed to build or test. Signing keys (`*.p12`, `*.jks`, `*.keyst
 Debug builds show **Load sample semesters** on the empty Home screen to fill the app with the
 B3 mockup data. Release builds start empty.
 
+## Sign-in
+
+Profile → **Sign in with email** uses Supabase Auth email one-time codes. A build needs the project URL
+and its publishable key, passed as Gradle properties or environment variables (never committed):
+
+```powershell
+./gradlew installDebug -Pakadi.supabaseUrl=https://<project>.supabase.co -Pakadi.supabaseKey=sb_publishable_...
+```
+
+or `AKADI_SUPABASE_URL` / `AKADI_SUPABASE_KEY`. Without them the app stays guest-only and says so. The
+session is encrypted with an Android Keystore key (`data/auth/Account.kt`) and refreshed before it expires;
+app backups are off, so it never leaves the device. Email OTP must be turned on in the Supabase dashboard.
+
 ## Versioning
 
 Builds follow the specs git guidelines (`Deployment/git-guidelines.md`, Part 2): `ACN.0X.Y.00Z`.

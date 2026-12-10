@@ -40,6 +40,14 @@ android {
         versionName = acnVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Supabase Auth for email sign-in. The publishable key is public, but the values stay out of git:
+        // pass -Pakadi.supabaseUrl=… -Pakadi.supabaseKey=… or set AKADI_SUPABASE_URL / AKADI_SUPABASE_KEY.
+        val supabaseUrl = (findProperty("akadi.supabaseUrl") as String? ?: System.getenv("AKADI_SUPABASE_URL")).orEmpty().trimEnd('/')
+        require(supabaseUrl.isEmpty() || supabaseUrl.startsWith("https://")) { "Supabase URL must use https" }
+        val supabaseKey = (findProperty("akadi.supabaseKey") as String? ?: System.getenv("AKADI_SUPABASE_KEY")).orEmpty()
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
     }
 
     signingConfigs {
@@ -95,12 +103,12 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.kotlinx.serialization.json)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.test.ext.junit)
