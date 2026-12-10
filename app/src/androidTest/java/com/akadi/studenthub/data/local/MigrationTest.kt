@@ -14,16 +14,17 @@ class MigrationTest {
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AkadiDatabase::class.java)
 
     @Test
-    fun version1TermsSurviveAddingWorkItems() {
+    fun version1TermsSurviveLaterVersions() {
         helper.createDatabase("m.db", 1).use {
             it.execSQL(
                 "INSERT INTO terms (term_uuid, setup_uuid, name, state, is_current, created_at, updated_at) " +
                     "VALUES ('t1', 's', '1st Sem 2026–27', 'active', 1, 'x', 'x')",
             )
         }
-        helper.runMigrationsAndValidate("m.db", 2, true).use { db ->
+        helper.runMigrationsAndValidate("m.db", 3, true).use { db ->
             db.query("SELECT COUNT(*) FROM terms").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
             db.query("SELECT COUNT(*) FROM work_items").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+            db.query("SELECT COUNT(*) FROM focus_sessions").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         }
     }
 }

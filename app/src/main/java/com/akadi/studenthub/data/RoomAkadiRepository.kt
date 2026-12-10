@@ -7,6 +7,8 @@ import com.akadi.studenthub.data.local.SubjectGradeEntity
 import com.akadi.studenthub.data.local.SubjectWithGrades
 import com.akadi.studenthub.data.local.TermEntity
 import com.akadi.studenthub.data.local.WorkItemEntity
+import com.akadi.studenthub.data.local.FocusSessionEntity
+import com.akadi.studenthub.data.local.toFocusSession
 import com.akadi.studenthub.data.local.toWorkItem
 import com.akadi.studenthub.data.local.workStatus
 import com.akadi.studenthub.data.local.gradeColumn
@@ -81,6 +83,65 @@ class RoomAkadiRepository(
             row.copy(
                 status = workStatus(item.type, done),
                 completedAt = if (done) now.toString() else null,
+                updatedAt = now.toString(),
+            ),
+        )
+    }
+
+    override val focusSessions: Flow<List<FocusSession>> =
+        dao.observeFocusSessions().map { rows -> rows.map { it.toFocusSession() } }
+
+    override suspend fun startFocus(mode: FocusMode, subjectId: String?, workSeconds: Int, breakSeconds: Int): String =
+        db.withTransaction {
+            dao.activeFocusSession()?.let { endFocus(it.sessionUuid) }
+            val now = now()
+            val pomodoro = mode == FocusMode.Pomodoro
+            val id = newId()
+            dao.upsertFocusSession(
+                FocusSessionEntity(
+                    sessionUuid = id,
+                    subjectUuid = subjectId,
+                    mode = mode.column,
+                    state = "running",
+                    currentPhase = if (pomodoro) FocusPhase.Work.column else null,
+                    workSeconds = if (pomodoro) workSeconds else null,
+                    breakSeconds = if (pomodoro) breakSeconds else null,
+                    startedAt = now,
+                    resumedAt = now,
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+            id
+        }
+
+    override suspend fun setFocusRunning(id: String, run: Boolean) {
+        val row = dao.focusSession(id)?.takeIf { it.endedAt == null } ?: throw RecordRuleException("That session has ended.")
+        val session = row.toFocusSession()
+        if (session.running == run) return
+        val now = clock()
+        dao.upsertFocusSession(
+            row.copy(
+                state = if (run) "running" else "paused",
+                elapsedSeconds = session.elapsed(now),
+                resumedAt = if (run) now.toString() else null,
+                pausedAt = if (run) null else now.toString(),
+                currentPhase = row.currentPhase?.let { session.phase(now).column },
+                updatedAt = now.toString(),
+            ),
+        )
+    }
+
+    override suspend fun endFocus(id: String) {
+        val row = dao.focusSession(id)?.takeIf { it.endedAt == null } ?: return
+        val now = clock()
+        val elapsed = row.toFocusSession().elapsed(now)
+        dao.upsertFocusSession(
+            row.copy(
+                state = if (elapsed < 1) "cancelled" else "ended",
+                elapsedSeconds = elapsed,
+                resumedAt = null,
+                endedAt = now.toString(),
                 updatedAt = now.toString(),
             ),
         )

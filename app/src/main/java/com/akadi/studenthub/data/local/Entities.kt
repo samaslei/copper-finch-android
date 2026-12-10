@@ -128,6 +128,29 @@ data class WorkItemEntity(
     @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
 )
 
+@Entity(tableName = "focus_sessions", indices = [Index("subject_uuid")])
+data class FocusSessionEntity(
+    @PrimaryKey @ColumnInfo(name = "session_uuid") val sessionUuid: String,
+    @ColumnInfo(name = "subject_uuid") val subjectUuid: String? = null,
+    /** `pomodoro` or `stopwatch`. */
+    val mode: String,
+    /** `running`, `paused`, `ended` or `cancelled`. */
+    val state: String,
+    @ColumnInfo(name = "current_phase") val currentPhase: String? = null,
+    @ColumnInfo(name = "work_seconds") val workSeconds: Int? = null,
+    @ColumnInfo(name = "break_seconds") val breakSeconds: Int? = null,
+    /** Seconds banked before the last pause; the final total once ended. */
+    @ColumnInfo(name = "elapsed_seconds") val elapsedSeconds: Long = 0,
+    @ColumnInfo(name = "started_at") val startedAt: String,
+    @ColumnInfo(name = "paused_at") val pausedAt: String? = null,
+    @ColumnInfo(name = "ended_at") val endedAt: String? = null,
+    /** Local only: when the clock last started running. */
+    @ColumnInfo(name = "resumed_at") val resumedAt: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+    @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
+)
+
 data class SubjectWithGrades(
     @Embedded val subject: SubjectEntity,
     @Relation(parentColumn = "subject_uuid", entityColumn = "subject_uuid")

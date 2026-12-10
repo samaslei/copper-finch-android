@@ -33,6 +33,8 @@ import com.akadi.studenthub.data.AkadiUiState
 import com.akadi.studenthub.data.AkadiViewModel
 import com.akadi.studenthub.data.NewSubject
 import com.akadi.studenthub.ui.screens.tasks.TaskActions
+import com.akadi.studenthub.ui.screens.focus.FocusActions
+import com.akadi.studenthub.ui.screens.focus.FocusScreen
 import com.akadi.studenthub.ui.screens.tasks.TasksScreen
 import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
 import com.akadi.studenthub.ui.screens.start.EmptyState
@@ -212,9 +214,18 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     ),
                 )
             }
-            listOf(Destination.Focus, Destination.Profile).forEach { dest ->
-                composable(dest.route) { PlaceholderScreen(dest) }
+            composable(Destination.Focus.route) {
+                if (state == null) LoadingState() else FocusScreen(
+                    state,
+                    workMinutes = 25,
+                    actions = FocusActions(
+                        start = { mode, subject -> vm.startFocus(mode, subject, 25 * 60, 5 * 60) },
+                        setRunning = vm::setFocusRunning,
+                        end = vm::endFocus,
+                    ),
+                )
             }
+            composable(Destination.Profile.route) { PlaceholderScreen(Destination.Profile) }
         }
 
         if (newTerm && state != null) {

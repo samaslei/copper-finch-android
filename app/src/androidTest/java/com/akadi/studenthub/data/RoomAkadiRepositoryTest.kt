@@ -186,4 +186,25 @@ class RoomAkadiRepositoryTest {
         repo.deleteWorkItem(lab)
         assertEquals(listOf(exam), repo.workItems.first().map { it.id })
     }
+
+    @Test
+    fun focusSessionPausesResumesAndEnds() = runTest {
+        var now = java.time.Instant.parse("2026-12-10T01:00:00Z")
+        val repo = RoomAkadiRepository(db, clock = { now })
+        val id = repo.startFocus(FocusMode.Pomodoro, null, 25 * 60, 5 * 60)
+        now = now.plusSeconds(600)
+        repo.setFocusRunning(id, false)
+        now = now.plusSeconds(3600) // paused time doesn't count
+        repo.setFocusRunning(id, true)
+        now = now.plusSeconds(60)
+        val second = repo.startFocus(FocusMode.Stopwatch, null, 0, 0) // ends the first
+
+        val sessions = repo.focusSessions.first()
+        assertEquals(660L, sessions.first { it.id == id }.bankedSeconds)
+        assertFalse(sessions.first { it.id == id }.active)
+        assertTrue(sessions.first { it.id == second }.running)
+
+        repo.endFocus(second) // zero seconds: cancelled, so it leaves the log
+        assertEquals(listOf(id), repo.focusSessions.first().map { it.id })
+    }
 }

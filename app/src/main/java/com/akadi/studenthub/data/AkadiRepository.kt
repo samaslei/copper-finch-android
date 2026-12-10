@@ -32,6 +32,18 @@ interface AkadiRepository {
     /** Soft-deletes a work item. */
     suspend fun deleteWorkItem(id: String)
 
+    /** Focus sessions, oldest first; at most one is active. */
+    val focusSessions: Flow<List<FocusSession>>
+
+    /** Starts a session, ending any active one first. Lengths are for Pomodoro only. */
+    suspend fun startFocus(mode: FocusMode, subjectId: String?, workSeconds: Int, breakSeconds: Int): String
+
+    /** Pauses ([run] false) or resumes a session. */
+    suspend fun setFocusRunning(id: String, run: Boolean)
+
+    /** Ends a session; one shorter than a second is cancelled instead. */
+    suspend fun endFocus(id: String)
+
     /** Creates a term, makes it the current one, and returns its id. */
     suspend fun createTerm(key: TermKey): String
 

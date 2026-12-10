@@ -19,7 +19,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class AkadiState(val terms: List<Term>, val workItems: List<WorkItem> = emptyList()) {
+data class AkadiState(
+    val terms: List<Term>,
+    val workItems: List<WorkItem> = emptyList(),
+    val focusSessions: List<FocusSession> = emptyList(),
+) {
     /** The term being worked on: the one marked current, else the newest active one. */
     val currentOrNull: Term?
         get() = terms.firstOrNull { it.isCurrent && !it.archived } ?: terms.firstOrNull { !it.archived }
@@ -45,8 +49,8 @@ sealed interface AkadiUiState {
  */
 class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
-    val state: StateFlow<AkadiUiState> = combine(repo.terms, repo.workItems) { terms, work ->
-        AkadiUiState.Ready(AkadiState(terms, work)) as AkadiUiState
+    val state: StateFlow<AkadiUiState> = combine(repo.terms, repo.workItems, repo.focusSessions) { terms, work, focus ->
+        AkadiUiState.Ready(AkadiState(terms, work, focus)) as AkadiUiState
     }
         .catch { emit(AkadiUiState.Failed(LOAD_FAILED)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AkadiUiState.Loading)
@@ -95,6 +99,13 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
     fun setWorkDone(id: String, done: Boolean) = launchSave { repo.setWorkDone(id, done) }
 
     fun deleteWorkItem(id: String) = launchSave { repo.deleteWorkItem(id) }
+
+    fun startFocus(mode: FocusMode, subjectId: String?, workSeconds: Int, breakSeconds: Int) =
+        launchSave { repo.startFocus(mode, subjectId, workSeconds, breakSeconds) }
+
+    fun setFocusRunning(id: String, run: Boolean) = launchSave { repo.setFocusRunning(id, run) }
+
+    fun endFocus(id: String) = launchSave { repo.endFocus(id) }
 
     fun finishTerm(id: String) = launchSave { repo.finishTerm(id) }
 
