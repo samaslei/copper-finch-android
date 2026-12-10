@@ -17,6 +17,12 @@ class Settings(private val prefs: SharedPreferences) {
     var pomodoroMinutes by pref("pomodoro_minutes", 25)
     var breakMinutes by pref("break_minutes", 5)
 
+    /** 1 once the first-run guide was finished or skipped; clearing all data shows it again. */
+    var tourDone by pref("tour_done", 0)
+
+    /** 0 while the guide's welcome is showing, else the 1-based guide step the student is on. */
+    var tourStep by pref("tour_step", 0)
+
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))
 
     fun reset() {

@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.screens.start.LocalCoach
+import com.akadi.studenthub.ui.screens.start.CoachEvent
 import com.akadi.studenthub.ui.components.AkFab
 import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.ui.screens.tasks.nextUp
@@ -65,6 +67,7 @@ fun HomeScreen(
     val term = state.current
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
     var allTerms by rememberSaveable { mutableIntStateOf(0) }
+    val coach = LocalCoach.current
 
     Box(modifier.fillMaxSize()) {
         Column(
@@ -91,7 +94,7 @@ fun HomeScreen(
 
             GwaPill(
                 showAll = allTerms == 1,
-                onScope = { allTerms = it },
+                onScope = { allTerms = it; coach(CoachEvent.ScopeChanged) },
                 termGwa = term.gwa.gwa?.gradeText() ?: "—",
                 termNote = "${term.gwa.gradedUnits.toInt()} of ${term.gwa.totalUnits.toInt() - droppedUnits(term.subjects)} units counted",
                 allGwa = cumulativeGwa(state.terms).gwa?.gradeText() ?: "—",

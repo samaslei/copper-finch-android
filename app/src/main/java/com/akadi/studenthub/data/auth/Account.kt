@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data.auth
 
+import kotlinx.serialization.json.JsonObject
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -37,7 +38,7 @@ class Account(private val auth: SupabaseAuth, private val store: SessionStore, p
     val configured get() = auth.configured
     private val refreshing = Mutex()
 
-    suspend fun sendCode(email: String) = auth.sendCode(email.trim())
+    suspend fun sendCode(email: String, consent: JsonObject? = null) = auth.sendCode(email.trim(), consent)
 
     suspend fun verify(email: String, code: String) {
         set(auth.verify(email.trim(), code.filter(Char::isDigit)))

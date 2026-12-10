@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import com.akadi.studenthub.ui.screens.start.LocalCoach
+import com.akadi.studenthub.ui.screens.start.CoachEvent
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import com.akadi.studenthub.data.termDatesError
@@ -90,6 +92,7 @@ fun SubjectsScreen(
     var sheet by rememberSaveable { mutableStateOf(TermSheet.None) }
     var filter by rememberSaveable { mutableStateOf(Filter.All) }
     val rows = term.subjects.filter(filter.matches)
+    val coach = LocalCoach.current
 
     Box(modifier.fillMaxSize()) {
     LazyColumn(
@@ -138,7 +141,7 @@ fun SubjectsScreen(
             ) {
                 Filter.entries.forEach { f ->
                     val label = if (f == Filter.All) "All ${term.subjects.size}" else f.label
-                    MorphChip(label, selected = f == filter, onClick = { filter = f }, minHeight = 44.dp)
+                    MorphChip(label, selected = f == filter, onClick = { filter = f; coach(CoachEvent.FilterChanged) }, minHeight = 44.dp)
                 }
             }
         }
@@ -166,7 +169,7 @@ fun SubjectsScreen(
         if (!term.archived) {
             item {
                 OutlinedButton(
-                    onClick = { sheet = TermSheet.Finish },
+                    onClick = { sheet = TermSheet.Finish; coach(CoachEvent.FinishAsked) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     border = BorderStroke(2.dp, AkColor.Outline),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Muted),
