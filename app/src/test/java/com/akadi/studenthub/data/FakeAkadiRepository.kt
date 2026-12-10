@@ -11,6 +11,27 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
     private val store = MutableStateFlow(initial)
     override val terms: StateFlow<List<Term>> = store
     var failWrites = false
+    val work = MutableStateFlow<List<WorkItem>>(emptyList())
+    override val workItems: StateFlow<List<WorkItem>> = work
+    var now: java.time.Instant = java.time.Instant.parse("2026-12-10T00:00:00Z")
+
+    override suspend fun saveWorkItem(id: String?, input: WorkInput): String {
+        check()
+        input.titleError()?.let { throw RecordRuleException(it) }
+        val itemId = id ?: "work-${nextId++}"
+        val item = WorkItem(itemId, input.type, input.title.trim(), input.subjectId, dueDate = input.dueDate)
+        work.update { list -> list.filter { it.id != itemId } + item }
+        return itemId
+    }
+
+    override suspend fun setWorkDone(id: String, done: Boolean) {
+        check()
+        val item = work.value.first { it.id == id }
+        if (done && !item.canComplete(now)) throw RecordRuleException("You can tick this off once it starts.")
+        work.update { list -> list.map { if (it.id == id) it.copy(completedAt = if (done) now else null) else it } }
+    }
+
+    override suspend fun deleteWorkItem(id: String) = work.update { list -> list.filter { it.id != id } }
     private var nextId = 0
 
     override suspend fun createTerm(key: TermKey): String {

@@ -20,6 +20,18 @@ interface AkadiRepository {
     /** Live terms with their subjects, newest first. */
     val terms: Flow<List<Term>>
 
+    /** Live tasks, deadlines, exams and quizzes. */
+    val workItems: Flow<List<WorkItem>>
+
+    /** Adds ([id] null) or updates a work item; returns its id. */
+    suspend fun saveWorkItem(id: String?, input: WorkInput): String
+
+    /** Ticks or unticks an item. Events refuse before they happen. */
+    suspend fun setWorkDone(id: String, done: Boolean)
+
+    /** Soft-deletes a work item. */
+    suspend fun deleteWorkItem(id: String)
+
     /** Creates a term, makes it the current one, and returns its id. */
     suspend fun createTerm(key: TermKey): String
 

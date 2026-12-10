@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class AkadiState(val terms: List<Term>) {
+data class AkadiState(val terms: List<Term>, val workItems: List<WorkItem> = emptyList()) {
     /** The term being worked on: the one marked current, else the newest active one. */
     val currentOrNull: Term?
         get() = terms.firstOrNull { it.isCurrent && !it.archived } ?: terms.firstOrNull { !it.archived }
@@ -45,8 +45,9 @@ sealed interface AkadiUiState {
  */
 class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
-    val state: StateFlow<AkadiUiState> = repo.terms
-        .map<List<Term>, AkadiUiState> { AkadiUiState.Ready(AkadiState(it)) }
+    val state: StateFlow<AkadiUiState> = combine(repo.terms, repo.workItems) { terms, work ->
+        AkadiUiState.Ready(AkadiState(terms, work)) as AkadiUiState
+    }
         .catch { emit(AkadiUiState.Failed(LOAD_FAILED)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AkadiUiState.Loading)
 
@@ -85,6 +86,15 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
         repo.deleteSubject(id)
         onDeleted()
     }
+
+    fun saveWorkItem(id: String?, input: WorkInput, onSaved: () -> Unit = {}) = launchSave {
+        repo.saveWorkItem(id, input)
+        onSaved()
+    }
+
+    fun setWorkDone(id: String, done: Boolean) = launchSave { repo.setWorkDone(id, done) }
+
+    fun deleteWorkItem(id: String) = launchSave { repo.deleteWorkItem(id) }
 
     fun finishTerm(id: String) = launchSave { repo.finishTerm(id) }
 

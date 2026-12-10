@@ -43,6 +43,15 @@ interface AkadiDao {
     @Query("UPDATE subject_grades SET archived_at = :now, updated_at = :now WHERE subject_uuid = :id AND archived_at IS NULL")
     suspend fun deleteGrades(id: String, now: String)
 
+    @Query("SELECT * FROM work_items WHERE archived_at IS NULL")
+    fun observeWorkItems(): Flow<List<WorkItemEntity>>
+
+    @Query("SELECT * FROM work_items WHERE work_uuid = :id AND archived_at IS NULL")
+    suspend fun workItem(id: String): WorkItemEntity?
+
+    @Upsert
+    suspend fun upsertWorkItem(item: WorkItemEntity)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 
