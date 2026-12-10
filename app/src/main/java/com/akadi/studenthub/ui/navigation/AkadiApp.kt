@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
@@ -76,7 +78,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val showBar = current?.route !in NO_BAR
     val openSubject: (String) -> Unit = { navController.navigate("subject/$it") }
     val addSubject: () -> Unit = { navController.navigate(ADD_SUBJECT_ROUTE) }
-    val settings = (LocalContext.current.applicationContext as AkadiApplication).container.settings
+    val container = (LocalContext.current.applicationContext as AkadiApplication).container
+    val settings = container.settings
+    val account = container.account
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -235,9 +240,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 )
             }
             composable(Destination.Profile.route) {
-                ProfileScreen(settings, onClearAll = {
+                ProfileScreen(settings, account, onClearAll = {
                     vm.clearAll {
                         settings.reset()
+                        scope.launch { account.signOut() }
                         navController.navigate(Destination.Home.route) { popUpTo(0) }
                     }
                 })
