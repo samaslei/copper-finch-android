@@ -26,8 +26,13 @@ Kotlin + Jetpack Compose, Material 3. Application ID `com.akadi.studenthub`.
 | Path | What |
 | --- | --- |
 | `ui/theme/Tokens.kt` | `--cf-*` design tokens from `copper-finch-specs/Design/UI/UX/design-system.md` |
-| `ui/theme/Theme.kt` | Material 3 color scheme, type scale and shapes built from the tokens |
+| `ui/theme/Palette.kt` | B3 "Shape library" colors (approved mockup) |
+| `ui/theme/Theme.kt` | Material 3 color scheme, type scale and shapes; Bricolage Grotesque (display) and Figtree (body) |
+| `ui/shapes/` | Each subject's shape and colors, built on Material 3 `MaterialShapes` |
 | `ui/navigation/` | Five top-level destinations: Home, Subjects, Focus, Tasks, Profile |
+| `ui/screens/` | Home, Subjects and Subject detail; the rest are placeholders for now |
+| `data/` | Subject and term models, guest sample data, in-memory view model |
+| `res/font/`, `licenses/fonts/` | Variable fonts from google/fonts and their SIL Open Font License 1.1 texts |
 | `grading/` | Offline grading engine for guests (1.00–5.00 scale, GWA, needed grade, standing) |
 | `src/test/resources/grading-vectors/` | Shared grading vectors, also used by the Python API |
 

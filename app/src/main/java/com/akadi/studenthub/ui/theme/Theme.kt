@@ -7,70 +7,123 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.TextUnit
+import com.akadi.studenthub.R
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
 private val AkadiColors = lightColorScheme(
-    primary = CfColor.Accent,
-    onPrimary = CfColor.TextInverse,
-    primaryContainer = CfColor.AccentSoft,
-    onPrimaryContainer = CfColor.AccentInk,
-    secondary = CfColor.Secondary,
-    onSecondary = CfColor.TextInverse,
-    secondaryContainer = CfColor.SecondarySoft,
-    onSecondaryContainer = CfColor.Secondary,
-    background = CfColor.Bg,
-    onBackground = CfColor.Text,
-    surface = CfColor.Surface,
-    onSurface = CfColor.Text,
-    surfaceVariant = CfColor.SurfaceSubtle,
-    onSurfaceVariant = CfColor.TextMuted,
-    surfaceContainer = CfColor.SurfaceSubtle,
-    surfaceContainerHigh = CfColor.SurfaceHover,
-    outline = CfColor.BorderStrong,
-    outlineVariant = CfColor.Border,
-    error = CfColor.Danger,
-    onError = CfColor.TextInverse,
-    errorContainer = CfColor.DangerSoft,
-    onErrorContainer = CfColor.Danger,
+    primary = AkColor.Primary,
+    onPrimary = AkColor.OnPrimary,
+    primaryContainer = AkColor.PrimaryContainer,
+    onPrimaryContainer = AkColor.OnPrimaryContainer,
+    secondary = AkColor.Tertiary,
+    onSecondary = AkColor.OnPrimary,
+    secondaryContainer = AkColor.PrimaryLight,
+    onSecondaryContainer = AkColor.OnPrimaryContainer,
+    tertiary = AkColor.Tertiary,
+    onTertiary = AkColor.OnPrimary,
+    tertiaryContainer = AkColor.TertiaryContainer,
+    onTertiaryContainer = AkColor.OnTertiaryContainer,
+    background = AkColor.Bg,
+    onBackground = AkColor.Ink,
+    surface = AkColor.Bg,
+    onSurface = AkColor.Ink,
+    surfaceVariant = AkColor.Surface,
+    onSurfaceVariant = AkColor.Muted,
+    surfaceContainerLowest = AkColor.OnPrimary,
+    surfaceContainerLow = AkColor.SurfaceLow,
+    surfaceContainer = AkColor.Surface,
+    surfaceContainerHigh = AkColor.Surface,
+    surfaceContainerHighest = AkColor.PrimaryContainer,
+    inverseSurface = AkColor.Inverse,
+    inverseOnSurface = AkColor.OnInverse,
+    inversePrimary = AkColor.PrimaryLight,
+    outline = AkColor.Outline,
+    outlineVariant = AkColor.Outline,
+    error = AkColor.Error,
+    onError = AkColor.OnPrimary,
 )
 
-// The spec uses the system font stack; FontFamily.Default is Roboto on Android.
-private fun style(size: Pair<TextUnit, Float>, weight: FontWeight) = TextStyle(
-    fontFamily = FontFamily.Default,
+/**
+ * Display voice: Bricolage Grotesque, condensed (wdth 85) and extra bold.
+ * Variable font in res/font; OFL license in licenses/fonts.
+ */
+private fun bricolage(weight: Int, width: Float, opticalSize: Float) = Font(
+    R.font.bricolage_grotesque,
+    weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight),
+        FontVariation.width(width),
+        FontVariation.Setting("opsz", opticalSize),
+    ),
+)
+
+/** Body voice: Figtree, variable weight. */
+private fun figtree(weight: Int) = Font(
+    R.font.figtree,
+    weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+)
+
+val DisplayFont: FontFamily = FontFamily(
+    bricolage(800, 85f, 48f),
+    bricolage(700, 90f, 24f),
+)
+
+val BodyFont: FontFamily = FontFamily(
+    figtree(400),
+    figtree(500),
+    figtree(600),
+    figtree(700),
+)
+
+private fun display(size: Int, line: Float, tracking: Float = -0.02f) = TextStyle(
+    fontFamily = DisplayFont,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = size.sp,
+    lineHeight = line.em,
+    letterSpacing = tracking.em,
+)
+
+private fun body(size: Int, weight: FontWeight, line: Float = 1.45f) = TextStyle(
+    fontFamily = BodyFont,
     fontWeight = weight,
-    fontSize = size.first,
-    lineHeight = size.second.em,
+    fontSize = size.sp,
+    lineHeight = line.em,
 )
 
 private val AkadiTypography = Typography(
-    displayLarge = style(CfText.Xxxxl, FontWeight.Bold),
-    displayMedium = style(CfText.Xxxl, FontWeight.Bold),
-    headlineLarge = style(CfText.Xxxl, FontWeight.Bold),
-    headlineMedium = style(CfText.Xxl, FontWeight.SemiBold),
-    headlineSmall = style(CfText.Xl, FontWeight.SemiBold),
-    titleLarge = style(CfText.Xl, FontWeight.SemiBold),
-    titleMedium = style(CfText.Lg, FontWeight.Medium),
-    titleSmall = style(CfText.Sm, FontWeight.Medium),
-    bodyLarge = style(CfText.Base, FontWeight.Normal),
-    bodyMedium = style(CfText.Sm, FontWeight.Normal),
-    bodySmall = style(CfText.Xs, FontWeight.Normal),
-    labelLarge = style(CfText.Sm, FontWeight.Medium),
-    labelMedium = style(CfText.Xs, FontWeight.Medium),
-    labelSmall = style(CfText.Xs, FontWeight.Medium),
+    displayLarge = display(56, 0.95f, -0.03f),
+    displayMedium = display(40, 1.0f, -0.03f),
+    displaySmall = display(34, 1.0f),
+    headlineLarge = display(36, 1.0f, -0.03f),
+    headlineMedium = display(28, 1.05f),
+    headlineSmall = display(24, 1.1f),
+    titleLarge = display(20, 1.2f, 0f),
+    titleMedium = body(16, FontWeight.Bold, 1.35f),
+    titleSmall = body(15, FontWeight.Bold, 1.35f),
+    bodyLarge = body(16, FontWeight.Normal, 1.5f),
+    bodyMedium = body(15, FontWeight.Normal, 1.5f),
+    bodySmall = body(13, FontWeight.Normal, 1.4f),
+    labelLarge = body(15, FontWeight.Bold, 1.3f),
+    labelMedium = body(13, FontWeight.Bold, 1.3f),
+    labelSmall = body(12, FontWeight.SemiBold, 1.3f),
 )
 
 private val AkadiShapes = Shapes(
-    extraSmall = RoundedCornerShape(CfRadius.Sm),
-    small = RoundedCornerShape(CfRadius.Sm),
-    medium = RoundedCornerShape(CfRadius.Md),
-    large = RoundedCornerShape(CfRadius.Lg),
-    extraLarge = RoundedCornerShape(CfRadius.Lg),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** Light theme only for now; the design system defines no dark palette yet. */
+/** Light theme only for now; B4 is the candidate dark palette. */
 @Composable
 fun AkadiTheme(content: @Composable () -> Unit) {
     MaterialTheme(

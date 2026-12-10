@@ -1,0 +1,99 @@
+package com.akadi.studenthub.ui.components
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.akadi.studenthub.grading.PeriodGrade
+import com.akadi.studenthub.ui.theme.AkColor
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+/** "2.09" style label for any grade value. */
+fun BigDecimal.gradeText(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()
+
+fun PeriodGrade?.gradeText(): String = when (this) {
+    null -> "—"
+    PeriodGrade.Inc -> "INC"
+    is PeriodGrade.Value -> grade.gradeText()
+}
+
+/**
+ * A selectable chip whose corners morph from rounded square (off) to full
+ * pill (on), the B3 selection cue. Selection is also exposed to TalkBack.
+ */
+@Composable
+fun MorphChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectedColor: Color = AkColor.Inverse,
+    onSelectedColor: Color = AkColor.OnInverse,
+    idleColor: Color = AkColor.Surface,
+    onIdleColor: Color = AkColor.Muted,
+    selectedIsPill: Boolean = false,
+    minHeight: Dp = 48.dp,
+) {
+    val pill = 50.dp
+    val corner by animateDpAsState(if (selected == selectedIsPill) pill else 12.dp, label = "chipCorner")
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .heightIn(min = minHeight)
+            .semantics { this.selected = selected },
+        shape = RoundedCornerShape(corner),
+        color = if (selected) selectedColor else idleColor,
+        contentColor = if (selected) onSelectedColor else onIdleColor,
+    ) {
+        Box(Modifier.heightIn(min = minHeight).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+/** Small read-only tag such as a course code or unit count. */
+@Composable
+fun MetaTag(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier
+            .background(AkColor.Surface, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = AkColor.Muted,
+    )
+}
+
+/** Tonal card used for sections; big radius per B3. */
+@Composable
+fun SectionCard(
+    modifier: Modifier = Modifier,
+    color: Color = AkColor.SurfaceLow,
+    contentColor: Color = AkColor.Ink,
+    radius: Dp = 28.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(radius), color = color, contentColor = contentColor) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+}
