@@ -76,6 +76,8 @@ fun TermWithSubjects.toTerm(): Term {
     return Term(
         id = term.termUuid,
         key = key,
+        startsOn = term.startsOn?.let(LocalDate::parse),
+        endsOn = term.endsOn?.let(LocalDate::parse),
         label = term.name,
         subjects = subjects
             .filter { it.subject.archivedAt == null }

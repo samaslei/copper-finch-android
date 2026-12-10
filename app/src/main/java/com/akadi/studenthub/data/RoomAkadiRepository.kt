@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data
 
+import java.time.LocalDate
 import androidx.room.withTransaction
 import com.akadi.studenthub.data.local.AkadiDatabase
 import com.akadi.studenthub.data.local.SubjectEntity
@@ -227,6 +228,12 @@ class RoomAkadiRepository(
     override suspend fun finishTerm(id: String) {
         dao.term(id) ?: throw RecordRuleException("That semester no longer exists.")
         dao.archiveTerm(id, now())
+    }
+
+    override suspend fun setTermDates(id: String, startsOn: LocalDate?, endsOn: LocalDate?) {
+        dao.term(id) ?: throw RecordRuleException("That semester no longer exists.")
+        termDatesError(startsOn, endsOn)?.let { throw RecordRuleException(it) }
+        dao.setTermDates(id, startsOn?.toString(), endsOn?.toString(), now())
     }
 
     override suspend fun loadSample() = db.withTransaction {

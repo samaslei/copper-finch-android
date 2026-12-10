@@ -1,5 +1,7 @@
 package com.akadi.studenthub.data
 
+import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import com.akadi.studenthub.grading.GradingEngine
 import com.akadi.studenthub.grading.GwaResult
 import com.akadi.studenthub.grading.GwaSubject
@@ -53,6 +55,8 @@ data class Term(
     val subjects: List<Subject>,
     val archived: Boolean,
     val isCurrent: Boolean = false,
+    val startsOn: LocalDate? = null,
+    val endsOn: LocalDate? = null,
 ) {
     val gwa: GwaResult get() = GradingEngine.gwa(subjects.map { it.toGwaSubject() })
 }
@@ -68,5 +72,23 @@ fun TermKey.label(): String {
         Semester.FIRST -> "1st Sem $years"
         Semester.SECOND -> "2nd Sem $years"
         Semester.MIDYEAR -> "Midyear $years"
+    }
+}
+
+/** Why these dates can't be saved, or null. Either may be empty; the end can't come first. */
+fun termDatesError(startsOn: LocalDate?, endsOn: LocalDate?): String? =
+    if (startsOn != null && endsOn != null && endsOn < startsOn) "The end date can't be before the start date." else null
+
+/** "Aug 12 – Dec 20, 2026", "Starts Aug 12, 2026", or null when neither date is set. */
+fun termDatesLabel(startsOn: LocalDate?, endsOn: LocalDate?, locale: Locale = Locale.getDefault()): String? {
+    val full = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+    return when {
+        startsOn != null && endsOn != null -> {
+            val first = if (startsOn.year == endsOn.year) DateTimeFormatter.ofPattern("MMM d", locale).format(startsOn) else full.format(startsOn)
+            "$first – ${full.format(endsOn)}"
+        }
+        startsOn != null -> "Starts ${full.format(startsOn)}"
+        endsOn != null -> "Ends ${full.format(endsOn)}"
+        else -> null
     }
 }

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data
 
+import java.time.LocalDate
 import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.grading.TermKey
 import com.akadi.studenthub.grading.Weights
@@ -67,6 +68,9 @@ interface AkadiRepository {
 
     /** Archives a term: it stops being current and its grades lock (INC can still be resolved). */
     suspend fun finishTerm(id: String)
+
+    /** Sets or clears a term's dates; allowed in finished terms too. */
+    suspend fun setTermDates(id: String, startsOn: LocalDate?, endsOn: LocalDate?)
 
     /** Inserts the B3 sample semesters (debug builds only). */
     suspend fun loadSample()
