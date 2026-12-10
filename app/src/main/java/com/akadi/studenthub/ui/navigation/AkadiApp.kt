@@ -35,6 +35,9 @@ import com.akadi.studenthub.data.NewSubject
 import com.akadi.studenthub.ui.screens.tasks.TaskActions
 import com.akadi.studenthub.ui.screens.focus.FocusActions
 import com.akadi.studenthub.ui.screens.focus.FocusScreen
+import com.akadi.studenthub.ui.screens.profile.ProfileScreen
+import com.akadi.studenthub.AkadiApplication
+import androidx.compose.ui.platform.LocalContext
 import com.akadi.studenthub.ui.screens.tasks.TasksScreen
 import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
 import com.akadi.studenthub.ui.screens.start.EmptyState
@@ -43,7 +46,6 @@ import com.akadi.studenthub.ui.screens.start.NewTermSheet
 import com.akadi.studenthub.ui.screens.start.NoSubjectsState
 import com.akadi.studenthub.ui.screens.start.NoTermState
 import com.akadi.studenthub.ui.shapes.SubjectShape
-import com.akadi.studenthub.ui.screens.PlaceholderScreen
 import com.akadi.studenthub.ui.screens.home.HomeScreen
 import com.akadi.studenthub.ui.screens.subject.SubjectActions
 import com.akadi.studenthub.ui.screens.subject.SubjectScreen
@@ -72,6 +74,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val showBar = current?.route !in NO_BAR
     val openSubject: (String) -> Unit = { navController.navigate("subject/$it") }
     val addSubject: () -> Unit = { navController.navigate(ADD_SUBJECT_ROUTE) }
+    val settings = (LocalContext.current.applicationContext as AkadiApplication).container.settings
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -163,6 +166,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     val term = s.current
                     AddSubjectScreen(
                         termLabel = term.label,
+                        initial = NewSubject("", weights = settings.weights),
                         onAdd = { input ->
                             vm.addSubject(term.id, input) { id ->
                                 navController.navigate("subject/$id") { popUpTo(ADD_SUBJECT_ROUTE) { inclusive = true } }
@@ -217,15 +221,22 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
             composable(Destination.Focus.route) {
                 if (state == null) LoadingState() else FocusScreen(
                     state,
-                    workMinutes = 25,
+                    workMinutes = settings.pomodoroMinutes,
                     actions = FocusActions(
-                        start = { mode, subject -> vm.startFocus(mode, subject, 25 * 60, 5 * 60) },
+                        start = { mode, subject -> vm.startFocus(mode, subject, settings.pomodoroMinutes * 60, settings.breakMinutes * 60) },
                         setRunning = vm::setFocusRunning,
                         end = vm::endFocus,
                     ),
                 )
             }
-            composable(Destination.Profile.route) { PlaceholderScreen(Destination.Profile) }
+            composable(Destination.Profile.route) {
+                ProfileScreen(settings, onClearAll = {
+                    vm.clearAll {
+                        settings.reset()
+                        navController.navigate(Destination.Home.route) { popUpTo(0) }
+                    }
+                })
+            }
         }
 
         if (newTerm && state != null) {

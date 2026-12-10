@@ -20,6 +20,8 @@ import com.akadi.studenthub.grading.TermKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.UUID
 
@@ -146,6 +148,8 @@ class RoomAkadiRepository(
             ),
         )
     }
+
+    override suspend fun clearAll() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
     override suspend fun deleteWorkItem(id: String) {
         val row = dao.workItem(id) ?: return
