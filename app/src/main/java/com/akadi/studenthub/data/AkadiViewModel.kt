@@ -76,6 +76,16 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
     fun loadSample() = launchSave { repo.loadSample() }
 
+    fun updateSubject(id: String, subject: NewSubject, onSaved: () -> Unit = {}) = launchSave {
+        repo.updateSubject(id, subject)
+        onSaved()
+    }
+
+    fun deleteSubject(id: String, onDeleted: () -> Unit = {}) = launchSave {
+        repo.deleteSubject(id)
+        onDeleted()
+    }
+
     fun finishTerm(id: String) = launchSave { repo.finishTerm(id) }
 
     private fun launchSave(block: suspend () -> Unit) {

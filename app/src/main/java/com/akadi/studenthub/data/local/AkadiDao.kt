@@ -34,6 +34,15 @@ interface AkadiDao {
     @Query("UPDATE terms SET state = 'archived', is_current = 0, updated_at = :now WHERE term_uuid = :termUuid")
     suspend fun archiveTerm(termUuid: String, now: String)
 
+    @Query("UPDATE subjects SET name = :name, code = :code, units = :units, shape = :shape, updated_at = :now WHERE subject_uuid = :id")
+    suspend fun updateSubject(id: String, name: String, code: String?, units: String, shape: String, now: String)
+
+    @Query("UPDATE subjects SET archived_at = :now, updated_at = :now WHERE subject_uuid = :id")
+    suspend fun deleteSubject(id: String, now: String)
+
+    @Query("UPDATE subject_grades SET archived_at = :now, updated_at = :now WHERE subject_uuid = :id AND archived_at IS NULL")
+    suspend fun deleteGrades(id: String, now: String)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 

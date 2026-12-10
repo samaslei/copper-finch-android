@@ -45,6 +45,15 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
 
     override suspend fun loadSample() = store.update { SampleData.terms }
 
+    override suspend fun updateSubject(id: String, subject: NewSubject) = editSubject(id) {
+        it.copy(name = subject.name.trim(), code = subject.code.trim(), units = subject.units, shape = subject.shape, weights = subject.weights)
+    }
+
+    override suspend fun deleteSubject(id: String) {
+        editSubject(id) { it }
+        store.update { terms -> terms.map { t -> t.copy(subjects = t.subjects.filter { it.id != id }) } }
+    }
+
     override suspend fun finishTerm(id: String) {
         check()
         store.update { terms -> terms.map { if (it.id == id) it.copy(archived = true, isCurrent = false) else it } }

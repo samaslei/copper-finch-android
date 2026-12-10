@@ -75,6 +75,8 @@ data class SubjectActions(
     val resolveInc: (String, PeriodGrade.Value) -> Unit = { _, _ -> },
     val setWeights: (String, Weights) -> Unit = { _, _ -> },
     val setDropped: (String, Boolean) -> Unit = { _, _ -> },
+    val edit: (String) -> Unit = {},
+    val delete: (String) -> Unit = {},
 )
 
 private enum class SheetKind { None, Midterm, Final, Completion, Weights }
@@ -93,6 +95,7 @@ fun SubjectScreen(
     val locked = term.archived
     var sheet by rememberSaveable { mutableStateOf(SheetKind.None) }
     var askDrop by rememberSaveable { mutableStateOf(false) }
+    var askDelete by rememberSaveable { mutableStateOf(false) }
     val defaultTarget = (subject.midterm as? PeriodGrade.Value)?.grade
         ?.let { GradingEngine.nextMilestoneUp(it) } ?: GradingEngine.GRADE_3_00
     var targetText by rememberSaveable(subject.id) { mutableStateOf(defaultTarget.gradeText()) }
@@ -140,6 +143,16 @@ fun SubjectScreen(
                     ) { Text("Drop subject", style = MaterialTheme.typography.labelLarge) }
                 }
             }
+            if (!locked) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { actions.edit(subject.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("Edit subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                    }
+                    TextButton(onClick = { askDelete = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("Delete subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
+                    }
+                }
+            }
             Text(
                 "Rounded half-up to the hundredth. A planning estimate, not your official grade.",
                 Modifier.padding(horizontal = 4.dp),
@@ -181,6 +194,21 @@ fun SubjectScreen(
             onDismiss = { sheet = SheetKind.None },
         )
         SheetKind.None -> Unit
+    }
+
+    if (askDelete) {
+        AlertDialog(
+            onDismissRequest = { askDelete = false },
+            title = { Text("Delete ${subject.name}?") },
+            text = { Text("It and its grades leave this semester and your GWA. To keep it out of your GWA but on record, drop it instead.") },
+            confirmButton = {
+                TextButton(onClick = { askDelete = false; actions.delete(subject.id) }) {
+                    Text("Delete", color = AkColor.Error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Keep it") } },
+            containerColor = AkColor.Bg,
+        )
     }
 
     if (askDrop) {
