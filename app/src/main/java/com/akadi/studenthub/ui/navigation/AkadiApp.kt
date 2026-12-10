@@ -1,5 +1,17 @@
 package com.akadi.studenthub.ui.navigation
 
+import com.akadi.studenthub.ui.screens.profile.SignInSheet
+import com.akadi.studenthub.ui.screens.start.CoachAccount
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import com.akadi.studenthub.data.SubjectState
+import com.akadi.studenthub.ui.screens.start.nextCoachStep
+import com.akadi.studenthub.ui.screens.start.LocalCoach
+import com.akadi.studenthub.ui.screens.start.COACH_STEPS
+import com.akadi.studenthub.ui.screens.start.CoachPlace
+import com.akadi.studenthub.ui.screens.start.CoachEvent
+import com.akadi.studenthub.ui.screens.start.CoachCard
+import com.akadi.studenthub.ui.screens.start.CoachWelcome
 import com.akadi.studenthub.data.sync.sendFeedback
 import com.akadi.studenthub.data.sync.deleteAccount
 import kotlinx.coroutines.launch
@@ -91,6 +103,37 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
+    // The guide: a welcome, then steps the student does in the app itself, each done when its event happens.
+    val guideOn = settings.tourDone == 0
+    if (guideOn && settings.tourStep == 0) {
+        CoachWelcome(onStart = { settings.tourStep = 1 }, onSkip = { settings.tourDone = 1 })
+        return
+    }
+    val data = (uiState as? AkadiUiState.Ready)?.data
+    val stepIndex = if (guideOn) settings.tourStep - 1 else -1
+    val endGuide = { finished: Boolean ->
+        settings.tourDone = 1
+        settings.tourStep = 0
+        if (finished) scope.launch { snackbar.showSnackbar("That's the guide done. Replay it from Profile any time.") }
+    }
+    LaunchedEffect(stepIndex, data) {
+        if (stepIndex !in COACH_STEPS.indices) return@LaunchedEffect
+        val next = nextCoachStep(stepIndex, data)
+        if (next != stepIndex) settings.tourStep = next + 1
+    }
+    // After the last step: offer an account, unless the student already has one.
+    if (stepIndex >= COACH_STEPS.size) {
+        var signingUp by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(account.session) { if (account.session != null) endGuide(true) }
+        CoachAccount(account.configured, onCreate = { signingUp = true }, onNotNow = { endGuide(true) })
+        if (signingUp) SignInSheet(account, onDismiss = { signingUp = false })
+        return
+    }
+    val coach: (CoachEvent) -> Unit = { event ->
+        if (COACH_STEPS.getOrNull(stepIndex)?.event == event) settings.tourStep = stepIndex + 2
+    }
+
+    CompositionLocalProvider(LocalCoach provides coach) {
     Scaffold(
         containerColor = AkColor.Bg,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -150,10 +193,11 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
             }
         }
 
+        Column(Modifier.padding(padding)) {
         NavHost(
             navController = navController,
             startDestination = Destination.Home.route,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.weight(1f),
         ) {
             composable(Destination.Home.route) {
                 WithTerm(needSubjects = true) { s ->
@@ -174,7 +218,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onAddSubject = addSubject,
                         onNewTerm = { newTerm = true },
                         onFinishTerm = vm::finishTerm,
-                        onSetDates = vm::setTermDates,
+                        onSetDates = { id, start, end -> vm.setTermDates(id, start, end); coach(CoachEvent.DatesSaved) },
                     )
                 }
             }
@@ -186,6 +230,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         initial = NewSubject("", weights = settings.weights),
                         onAdd = { input ->
                             vm.addSubject(term.id, input) { id ->
+                                coach(CoachEvent.SubjectAdded)
                                 navController.navigate("subject/$id") { popUpTo(ADD_SUBJECT_ROUTE) { inclusive = true } }
                             }
                         },
@@ -199,8 +244,8 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         state = s,
                         startId = entry.arguments?.getString("id").orEmpty(),
                         actions = SubjectActions(
-                            setMidterm = vm::setMidterm,
-                            setFinal = vm::setFinal,
+                            setMidterm = { id, grade -> vm.setMidterm(id, grade); if (grade != null) coach(CoachEvent.GradeSet) },
+                            setFinal = { id, grade -> vm.setFinal(id, grade); if (grade != null) coach(CoachEvent.GradeSet) },
                             resolveInc = vm::resolveInc,
                             setWeights = vm::setWeights,
                             setDropped = vm::setDropped,
@@ -229,8 +274,8 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 if (state == null) LoadingState() else TasksScreen(
                     state,
                     TaskActions(
-                        toggle = vm::setWorkDone,
-                        save = { id, input, done -> vm.saveWorkItem(id, input, done) },
+                        toggle = { id, done -> vm.setWorkDone(id, done); if (done) coach(CoachEvent.WorkTicked) },
+                        save = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
                         delete = vm::deleteWorkItem,
                     ),
                 )
@@ -240,7 +285,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     state,
                     workMinutes = settings.pomodoroMinutes,
                     actions = FocusActions(
-                        start = { mode, subject -> vm.startFocus(mode, subject, settings.pomodoroMinutes * 60, settings.breakMinutes * 60) },
+                        start = { mode, subject ->
+                            vm.startFocus(mode, subject, settings.pomodoroMinutes * 60, settings.breakMinutes * 60)
+                            coach(CoachEvent.FocusStarted)
+                        },
                         setRunning = vm::setFocusRunning,
                         end = vm::endFocus,
                     ),
@@ -263,16 +311,43 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         clearPhone()
                     },
                     onSendFeedback = { container.api.sendFeedback(it) },
+                    onReplayTour = { settings.tourDone = 0; settings.tourStep = 0 },
                 )
             }
+        }
+
+        if (stepIndex in COACH_STEPS.indices) {
+            CoachCard(
+                stepIndex,
+                onShowMe = {
+                    val current = data?.currentOrNull
+                    val subjects = current?.subjects.orEmpty()
+                    when (COACH_STEPS[stepIndex].place) {
+                        CoachPlace.NewTerm -> if (current == null) newTerm = true else navController.openTab(Destination.Subjects)
+                        CoachPlace.AddSubject -> if (current == null) newTerm = true else addSubject()
+                        CoachPlace.Subject -> subjects.firstOrNull()?.let { openSubject(it.id) } ?: navController.openTab(Destination.Subjects)
+                        CoachPlace.MidtermOnlySubject -> (subjects.firstOrNull { it.status == SubjectState.MidtermOnly } ?: subjects.firstOrNull())
+                            ?.let { openSubject(it.id) } ?: navController.openTab(Destination.Subjects)
+                        CoachPlace.Subjects -> navController.openTab(Destination.Subjects)
+                        CoachPlace.Home -> navController.openTab(Destination.Home)
+                        CoachPlace.Tasks -> navController.openTab(Destination.Tasks)
+                        CoachPlace.Focus -> navController.openTab(Destination.Focus)
+                        CoachPlace.Profile -> navController.openTab(Destination.Profile)
+                    }
+                },
+                onSkipStep = { settings.tourStep = stepIndex + 2 },
+                onEnd = { endGuide(false) },
+            )
+        }
         }
 
         if (newTerm && state != null) {
             NewTermSheet(
                 existing = state.terms,
-                onCreate = { key -> vm.createTerm(key) { newTerm = false } },
+                onCreate = { key -> vm.createTerm(key) { newTerm = false; coach(CoachEvent.TermCreated) } },
                 onDismiss = { newTerm = false },
             )
         }
+    }
     }
 }

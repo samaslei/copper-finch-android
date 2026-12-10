@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.subject
 
+import com.akadi.studenthub.ui.screens.start.LocalCoach
+import com.akadi.studenthub.ui.screens.start.CoachEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,6 +97,7 @@ fun SubjectScreen(
     val locked = term.archived
     var sheet by rememberSaveable { mutableStateOf(SheetKind.None) }
     var askDrop by rememberSaveable { mutableStateOf(false) }
+    val coach = LocalCoach.current
     var askDelete by rememberSaveable { mutableStateOf(false) }
     val defaultTarget = (subject.midterm as? PeriodGrade.Value)?.grade
         ?.let { GradingEngine.nextMilestoneUp(it) } ?: GradingEngine.GRADE_3_00
@@ -122,7 +125,7 @@ fun SubjectScreen(
                 )
             }
             when (subject.status) {
-                SubjectState.MidtermOnly -> Planner(subject, target, onTarget = { targetText = it.gradeText() })
+                SubjectState.MidtermOnly -> Planner(subject, target, onTarget = { targetText = it.gradeText(); coach(CoachEvent.TargetPicked) })
                 SubjectState.Graded -> Breakdown(subject)
                 SubjectState.Inc -> IncCard(onResolve = { sheet = SheetKind.Completion })
                 SubjectState.Dropped -> DroppedCard(onUndo = if (locked) null else { { actions.setDropped(subject.id, false) } })
@@ -136,7 +139,7 @@ fun SubjectScreen(
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.OnPrimaryContainer),
                     ) { Text("Weights ${weightsText(subject.weights)}", style = MaterialTheme.typography.labelLarge) }
                     OutlinedButton(
-                        onClick = { askDrop = true },
+                        onClick = { askDrop = true; coach(CoachEvent.DropAsked) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         border = BorderStroke(2.dp, AkColor.ErrorOutline),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Error),

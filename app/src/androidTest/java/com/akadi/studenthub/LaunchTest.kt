@@ -7,7 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.akadi.studenthub.data.local.AkadiDatabase
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -16,11 +16,15 @@ import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.junit.runner.RunWith
 
-/** Starts every test from a clean install: no guest database on the device. */
+/** Starts every test from a clean install: no guest database and default settings, so the tour shows. */
 class CleanDatabase : TestRule {
     override fun apply(base: Statement, description: Description) = object : Statement() {
         override fun evaluate() {
-            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(AkadiDatabase.NAME)
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            // The app container outlives each test and keeps the database open, so clear it there.
+            val container = (context.applicationContext as AkadiApplication).container
+            container.database.clearAllTables()
+            container.settings.reset()
             base.evaluate()
         }
     }
@@ -34,6 +38,8 @@ class LaunchTest {
 
     @Test
     fun cleanLaunchToFirstSubject() {
+        compose.onNodeWithText("Welcome to Akadi").assertIsDisplayed()
+        compose.onNodeWithText("Skip, I'll explore").performClick()
         compose.onNodeWithText("Start your semester").assertIsDisplayed()
         compose.onNodeWithText("Start a semester").performClick()
         compose.onNodeWithText("Create", substring = true).performClick()
@@ -46,6 +52,45 @@ class LaunchTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Data Structures") > 0 }
     }
 
-    private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextCount(text: String) =
-        onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
+    @Test
+    fun theGuideMovesOnWhenTheStudentDoesEachStep() {
+        compose.onNodeWithText("Start the guide").performClick()
+        compose.onNodeWithText("Guide 1 of", substring = true).assertIsDisplayed()
+
+        // Step 1 is done by doing it, not by pressing next.
+        compose.onNodeWithText("Start a semester").performClick()
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Create", substring = true)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Guide 2 of 13 · Add a subject") > 0 }
+
+        compose.onNodeWithText("Show me").performClick()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasText("Subject name")).performTextInput("Data Structures")
+        compose.onNodeWithText("Add subject").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Guide 3 of 13 · Add its dates") > 0 }
+
+        compose.onNodeWithText("Skip step").performClick()
+        compose.onNodeWithText("Guide 4 of 13 · Enter a grade").assertIsDisplayed()
+
+        compose.onNodeWithText("End guide").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Guide", substring = true) == 0 }
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Data Structures").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithTextCount("Guide", substring = true))
+    }
+
+    @Test
+    fun theGuideEndsOnTheAccountScreenWithAnEqualWayOut() {
+        compose.onNodeWithText("Start the guide").performClick()
+        val settings = (compose.activity.application as AkadiApplication).container.settings
+        compose.runOnUiThread { settings.tourStep = com.akadi.studenthub.ui.screens.start.COACH_STEPS.size }
+        compose.onNodeWithText("Skip step").performClick()
+        compose.onNodeWithText("You've seen it all").assertIsDisplayed()
+        // Debug builds have no Supabase project, so the screen says so and only offers Finish.
+        compose.onNodeWithText("Accounts aren't set up in this build yet.").assertIsDisplayed()
+        compose.onNodeWithText("Finish").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCount("Start your semester") > 0 }
+        assertEquals(1, settings.tourDone)
+    }
+
+    private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextCount(text: String, substring: Boolean = false) =
+        onAllNodes(androidx.compose.ui.test.hasText(text, substring = substring)).fetchSemanticsNodes().size
 }

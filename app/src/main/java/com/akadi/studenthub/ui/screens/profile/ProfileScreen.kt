@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import com.akadi.studenthub.ui.screens.start.LocalCoach
+import com.akadi.studenthub.ui.screens.start.CoachEvent
 import com.akadi.studenthub.data.sync.FeedbackReport
 import java.time.Instant
 import java.time.Duration
@@ -58,6 +60,7 @@ fun ProfileScreen(
     onClearAll: () -> Unit,
     onDeleteAccount: suspend () -> Unit,
     onSendFeedback: suspend (FeedbackReport) -> Unit,
+    onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -66,8 +69,10 @@ fun ProfileScreen(
     var askClear by rememberSaveable { mutableStateOf(false) }
     var signingIn by rememberSaveable { mutableStateOf(false) }
     var giving by rememberSaveable { mutableStateOf(false) }
+    var reading by rememberSaveable { mutableStateOf<LegalDoc?>(null) }
     var thanked by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val coach = LocalCoach.current
     val uri = LocalUriHandler.current
 
     Column(
@@ -126,7 +131,7 @@ fun ProfileScreen(
         Counter(
             "Default weights", "$w / ${100 - w}", "Less midterm weight", "More midterm weight",
             canLess = w > 0, canMore = w < 100,
-            onLess = { settings.midtermWeight = w - 5 }, onMore = { settings.midtermWeight = w + 5 },
+            onLess = { settings.midtermWeight = w - 5; coach(CoachEvent.SettingChanged) }, onMore = { settings.midtermWeight = w + 5; coach(CoachEvent.SettingChanged) },
             note = "Midterm / final for new subjects. Each subject can still change its own.",
         )
 
@@ -135,18 +140,21 @@ fun ProfileScreen(
         Counter(
             "Pomodoro length", "$p minutes", "Shorter", "Longer",
             canLess = p > 5, canMore = p < 90,
-            onLess = { settings.pomodoroMinutes = p - 5 }, onMore = { settings.pomodoroMinutes = p + 5 },
+            onLess = { settings.pomodoroMinutes = p - 5; coach(CoachEvent.SettingChanged) }, onMore = { settings.pomodoroMinutes = p + 5; coach(CoachEvent.SettingChanged) },
         )
         val b = settings.breakMinutes
         Counter(
             "Break length", "$b minutes", "Shorter break", "Longer break",
             canLess = b > 1, canMore = b < 30,
-            onLess = { settings.breakMinutes = b - 1 }, onMore = { settings.breakMinutes = b + 1 },
+            onLess = { settings.breakMinutes = b - 1; coach(CoachEvent.SettingChanged) }, onMore = { settings.breakMinutes = b + 1; coach(CoachEvent.SettingChanged) },
             note = "Used by sessions you start from now on.",
         )
 
-        Section("Help us improve")
+        Section("Help and feedback")
         Card {
+            TextButton(onClick = onReplayTour, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Replay the guide", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+            }
             Text("Found a bug or have an idea? Tell the team.", style = MaterialTheme.typography.bodyMedium)
             if (thanked) {
                 Text("Thank you, your report was received.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -174,6 +182,14 @@ fun ProfileScreen(
                     "deleting your account also removes the backup.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Row {
+                TextButton(onClick = { reading = LegalDoc.Privacy }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Privacy Policy", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                }
+                TextButton(onClick = { reading = LegalDoc.Terms }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Terms of Use", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                }
+            }
             TextButton(onClick = { askClear = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Clear all data…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
             }
@@ -256,6 +272,7 @@ fun ProfileScreen(
             containerColor = AkColor.Bg,
         )
     }
+    reading?.let { LegalDocDialog(it, onClose = { reading = null }) }
     if (giving) {
         FeedbackSheet(onSend = onSendFeedback, onSent = { giving = false; thanked = true }, onDismiss = { giving = false })
     }

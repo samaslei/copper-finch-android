@@ -44,8 +44,13 @@ class SupabaseAuth(
     val configured get() = url.isNotEmpty() && key.isNotEmpty()
 
     /** Emails a one-time code, creating the account on first use. */
-    suspend fun sendCode(email: String) {
-        call("otp", buildJsonObject { put("email", email); put("create_user", true) })
+    /** [consent] becomes the new account's user metadata; Supabase ignores it for an existing account. */
+    suspend fun sendCode(email: String, consent: JsonObject? = null) {
+        call("otp", buildJsonObject {
+            put("email", email)
+            put("create_user", true)
+            if (consent != null) put("data", buildJsonObject { put("consent", consent) })
+        })
     }
 
     suspend fun verify(email: String, code: String): AuthSession =
