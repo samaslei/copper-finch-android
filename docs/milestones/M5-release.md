@@ -23,8 +23,8 @@ LT8 Milestone 5. Branch `release-signing`.
    $env:AKADI_KEY_PASSWORD = Read-Host "Key password"
    ```
 
-3. Raise `versionCode` (and `versionName` when the release number changes) in `app/build.gradle.kts`.
-4. Build the bundle: `./gradlew clean bundleRelease`
+3. Check the version parts in `app/build.gradle.kts` (see Versioning in the README), and pass the candidate label: `-Pacn.label=rc`.
+4. Build the bundle: `./gradlew clean bundleRelease -Pacn.label=rc`
 5. Check the signature: `jarsigner -verify -verbose -certs app/build/outputs/bundle/release/app-release.aab`
 6. Record the checksum: `Get-FileHash app/build/outputs/bundle/release/app-release.aab -Algorithm SHA256`
 7. Fill in the record below. Upload only after the team approves.
@@ -35,7 +35,7 @@ LT8 Milestone 5. Branch `release-signing`.
 | --- | --- |
 | AAB path | `app/build/outputs/bundle/release/app-release.aab` |
 | SHA-256 | _(from step 6)_ |
-| versionName / versionCode | `ACN.01.0.001` / `1` |
+| versionName / versionCode | `ACN.01.0.003rc` / `10003` (build with `-Pacn.label=rc`) |
 | Signed by | _(certificate subject from step 5)_ |
 | Release notes | Guest mode: semesters and subjects, midterm/final grades with INC and DRP, GWA, final-grade planner, tasks with exams and quizzes, Pomodoro and stopwatch, profile settings. |
 | Known issues | No sign-in or sync yet (specs baseline D1/D2). No account-deletion route (D3); Clear all data covers guest data. No reminders or dark theme. |

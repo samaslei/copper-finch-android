@@ -57,4 +57,12 @@ class GradingEngineTest {
         assertEquals(BigDecimal("2.00"), st.neededForNextMilestone)
         assertNull(GradingEngine.neededFinalGrade(BigDecimal("3.00"), BigDecimal("1.00")).releasable)
     }
+
+    @Test
+    fun neededGradeAllowsForRounding() {
+        // 2.00*0.4 + 1.59*0.6 = 1.754, which rounds to 1.75: the exact need is 1.59, not 1.58.
+        val need = GradingEngine.neededFinalGrade(BigDecimal("2.00"), BigDecimal("1.75"))
+        assertEquals(BigDecimal("1.59"), need.neededGrade)
+        assertEquals(BigDecimal("1.50"), need.releasable)
+    }
 }
