@@ -31,6 +31,7 @@ import com.akadi.studenthub.BuildConfig
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.AkadiUiState
 import com.akadi.studenthub.data.AkadiViewModel
+import com.akadi.studenthub.data.NewSubject
 import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
 import com.akadi.studenthub.ui.screens.start.EmptyState
 import com.akadi.studenthub.ui.screens.start.LoadingState
@@ -47,7 +48,8 @@ import com.akadi.studenthub.ui.theme.AkColor
 
 private const val SUBJECT_ROUTE = "subject/{id}"
 private const val ADD_SUBJECT_ROUTE = "subjects/new"
-private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE)
+private const val EDIT_SUBJECT_ROUTE = "subject/{id}/edit"
+private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE, EDIT_SUBJECT_ROUTE)
 
 private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -176,9 +178,25 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             resolveInc = vm::resolveInc,
                             setWeights = vm::setWeights,
                             setDropped = vm::setDropped,
+                            edit = { navController.navigate("subject/$it/edit") },
+                            delete = { vm.deleteSubject(it) { navController.popBackStack() } },
                         ),
                         onBack = { navController.popBackStack() },
                     )
+                }
+            }
+            composable(EDIT_SUBJECT_ROUTE) { entry ->
+                WithTerm(needSubjects = false, archiveOk = true) { s ->
+                    val subject = s.subject(entry.arguments?.getString("id").orEmpty())
+                    if (subject != null) {
+                        AddSubjectScreen(
+                            termLabel = s.termOf(subject.id)?.label.orEmpty(),
+                            initial = NewSubject(subject.name, subject.code, subject.units, subject.shape, subject.weights),
+                            editing = true,
+                            onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack() } },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
                 }
             }
             listOf(Destination.Focus, Destination.Tasks, Destination.Profile).forEach { dest ->

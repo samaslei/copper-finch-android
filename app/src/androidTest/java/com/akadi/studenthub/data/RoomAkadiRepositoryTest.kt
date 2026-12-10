@@ -153,4 +153,23 @@ class RoomAkadiRepositoryTest {
         repo.resolveInc(phys, g("1.75"))
         assertEquals(g("1.75"), state().subject(phys)!!.final)
     }
+
+    @Test
+    fun editAndDeleteSubject() = runTest {
+        val termId = repo.createTerm(TermKey(2026, Semester.FIRST))
+        val id = repo.addSubject(termId, NewSubject("Data Structres", "CS 211", 3))
+        repo.editSubject(id) { it.copy(midterm = g("1.75"), final = g("1.50")) }
+
+        repo.updateSubject(id, NewSubject("Data Structures", "CS 211", 4, weights = com.akadi.studenthub.grading.Weights(BigDecimal(50), BigDecimal(50))))
+        val edited = state().subject(id)!!
+        assertEquals("Data Structures", edited.name)
+        assertEquals(4, edited.units)
+        assertEquals(g("1.50"), edited.final)
+        assertEquals(0, BigDecimal("1.63").compareTo(edited.result.finalGrade))
+        expectRefusal { repo.updateSubject(id, NewSubject("")) }
+
+        repo.deleteSubject(id)
+        assertEquals(null, state().subject(id))
+        assertEquals(null, state().current.gwa.gwa)
+    }
 }

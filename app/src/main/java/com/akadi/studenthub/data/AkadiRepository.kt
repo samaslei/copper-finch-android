@@ -32,6 +32,12 @@ interface AkadiRepository {
     /** Records the released grade for a subject's INC period. */
     suspend fun resolveInc(id: String, grade: PeriodGrade.Value)
 
+    /** Updates a subject's details and weights in an active term. */
+    suspend fun updateSubject(id: String, subject: NewSubject)
+
+    /** Soft-deletes a subject and its grade row (`archived_at`). */
+    suspend fun deleteSubject(id: String)
+
     /** Archives a term: it stops being current and its grades lock (INC can still be resolved). */
     suspend fun finishTerm(id: String)
 

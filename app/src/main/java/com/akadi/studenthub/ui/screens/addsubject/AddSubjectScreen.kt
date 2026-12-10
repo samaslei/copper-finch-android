@@ -71,13 +71,14 @@ fun AddSubjectScreen(
     onAdd: (NewSubject) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    defaultWeights: Weights = Weights.DEFAULT,
+    initial: NewSubject = NewSubject(""),
+    editing: Boolean = false,
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
-    var units by rememberSaveable { mutableIntStateOf(3) }
-    var shapeIndex by rememberSaveable { mutableIntStateOf(0) }
-    var midterm by rememberSaveable { mutableIntStateOf(defaultWeights.midterm.toInt()) }
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var code by rememberSaveable { mutableStateOf(initial.code) }
+    var units by rememberSaveable { mutableIntStateOf(initial.units) }
+    var shapeIndex by rememberSaveable { mutableIntStateOf(initial.shape.ordinal) }
+    var midterm by rememberSaveable { mutableIntStateOf(initial.weights.midterm.toInt()) }
     var tried by rememberSaveable { mutableStateOf(false) }
 
     val shape = SubjectShape.entries[shapeIndex]
@@ -96,7 +97,7 @@ fun AddSubjectScreen(
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
             }
-            Text("New subject", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Text(if (editing) "Edit subject" else "New subject", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         }
 
         Surface(shape = RoundedCornerShape(28.dp), color = AkColor.SurfaceLow) {
@@ -152,7 +153,7 @@ fun AddSubjectScreen(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
-        ) { Text("Add subject", style = MaterialTheme.typography.labelLarge) }
+        ) { Text(if (editing) "Save changes" else "Add subject", style = MaterialTheme.typography.labelLarge) }
     }
 }
 

@@ -85,6 +85,22 @@ class RoomAkadiRepository(
         )
     }
 
+    override suspend fun updateSubject(id: String, subject: NewSubject) = db.withTransaction {
+        val errors = subject.validate()
+        if (!errors.isEmpty) throw RecordRuleException(listOfNotNull(errors.name, errors.code, errors.units).first())
+        val row = editable(id)
+        val now = now()
+        dao.updateSubject(id, subject.name.trim(), subject.code.trim().ifEmpty { null }, subject.units.toBigDecimal().gradeColumn(), subject.shape.name, now)
+        dao.upsertGrade(row.toSubject().copy(weights = subject.weights).toGradeEntity(row.grade, newId(), now))
+    }
+
+    override suspend fun deleteSubject(id: String) = db.withTransaction {
+        editable(id)
+        val now = now()
+        dao.deleteGrades(id, now)
+        dao.deleteSubject(id, now)
+    }
+
     override suspend fun finishTerm(id: String) {
         dao.term(id) ?: throw RecordRuleException("That semester no longer exists.")
         dao.archiveTerm(id, now())
