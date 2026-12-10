@@ -3,6 +3,8 @@ package com.akadi.studenthub.data.local
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.Term
 import com.akadi.studenthub.data.WorkItem
+import com.akadi.studenthub.data.FocusMode
+import com.akadi.studenthub.data.FocusSession
 import com.akadi.studenthub.data.WorkType
 import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.grading.Semester
@@ -147,3 +149,15 @@ fun workStatus(type: WorkType, done: Boolean) = when {
     type.isEvent -> "scheduled"
     else -> "pending"
 }
+
+fun FocusSessionEntity.toFocusSession() = FocusSession(
+    id = sessionUuid,
+    mode = FocusMode.entries.firstOrNull { it.column == mode } ?: FocusMode.Stopwatch,
+    subjectId = subjectUuid,
+    workSeconds = workSeconds,
+    breakSeconds = breakSeconds,
+    bankedSeconds = elapsedSeconds,
+    startedAt = Instant.parse(startedAt),
+    resumedAt = resumedAt?.let(Instant::parse),
+    endedAt = endedAt?.let(Instant::parse),
+)

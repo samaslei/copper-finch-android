@@ -31,6 +31,25 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
         work.update { list -> list.map { if (it.id == id) it.copy(completedAt = if (done) now else null) else it } }
     }
 
+    val focus = MutableStateFlow<List<FocusSession>>(emptyList())
+    override val focusSessions: StateFlow<List<FocusSession>> = focus
+
+    override suspend fun startFocus(mode: FocusMode, subjectId: String?, workSeconds: Int, breakSeconds: Int): String {
+        check()
+        focus.value.filter { it.active }.forEach { endFocus(it.id) }
+        val id = "focus-${nextId++}"
+        focus.update { it + FocusSession(id, mode, subjectId, workSeconds, breakSeconds, 0, now, now) }
+        return id
+    }
+
+    override suspend fun setFocusRunning(id: String, run: Boolean) = focus.update { list ->
+        list.map { if (it.id == id) it.copy(bankedSeconds = it.elapsed(now), resumedAt = if (run) now else null) else it }
+    }
+
+    override suspend fun endFocus(id: String) = focus.update { list ->
+        list.map { if (it.id == id) it.copy(bankedSeconds = it.elapsed(now), resumedAt = null, endedAt = now) else it }
+    }
+
     override suspend fun deleteWorkItem(id: String) = work.update { list -> list.filter { it.id != id } }
     private var nextId = 0
 

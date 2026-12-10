@@ -52,6 +52,18 @@ interface AkadiDao {
     @Upsert
     suspend fun upsertWorkItem(item: WorkItemEntity)
 
+    @Query("SELECT * FROM focus_sessions WHERE archived_at IS NULL AND state != 'cancelled' ORDER BY started_at")
+    fun observeFocusSessions(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions WHERE session_uuid = :id")
+    suspend fun focusSession(id: String): FocusSessionEntity?
+
+    @Query("SELECT * FROM focus_sessions WHERE state IN ('running', 'paused') AND archived_at IS NULL LIMIT 1")
+    suspend fun activeFocusSession(): FocusSessionEntity?
+
+    @Upsert
+    suspend fun upsertFocusSession(session: FocusSessionEntity)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 
