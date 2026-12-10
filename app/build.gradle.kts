@@ -1,3 +1,4 @@
+import java.util.Locale
 import java.util.Properties
 
 plugins {
@@ -6,6 +7,17 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
+
+// Version per the specs git guidelines: ACN.0X.Y.00Z. Patch (00Z) is the weekly build: +1 for each
+// ISO week with commits, counted from the first commit's week. Minor (Y) opens a maintenance
+// lifecycle and resets Patch to 1; Major (0X) starts a new requirements cycle.
+val acnMajor = 1
+val acnMinor = 0
+val acnPatch = 3
+// Candidate label for release testing (a, a2, b, rc, ...), e.g. ./gradlew bundleRelease -Pacn.label=rc
+val acnLabel = (findProperty("acn.label") as String?).orEmpty()
+require(acnLabel.matches(Regex("((a|b|rc)([2-9]|[1-9][0-9]+)?)?"))) { "acn.label must be a, b or rc, optionally with an iteration from 2" }
+val acnVersion = String.format(Locale.ROOT, "ACN.%02d.%d.%03d", acnMajor, acnMinor, acnPatch) + acnLabel
 
 // Release signing reads the team's upload key from keystore.properties (git-ignored) or
 // AKADI_* environment variables. Nothing secret is stored in the repository.
@@ -24,8 +36,8 @@ android {
         applicationId = "com.akadi.studenthub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "ACN.01.0.001"
+        versionCode = acnMajor * 10_000 + acnMinor * 1_000 + acnPatch
+        versionName = acnVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
