@@ -1,5 +1,11 @@
 package com.akadi.studenthub.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -61,8 +67,10 @@ fun MorphChip(
         color = if (selected) selectedColor else idleColor,
         contentColor = if (selected) onSelectedColor else onIdleColor,
     ) {
-        Box(Modifier.heightIn(min = minHeight).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Box(Modifier.heightIn(min = minHeight).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            // Shrink rather than clip: a cut-off "2.25" reads as "2.2" on narrow screens.
+            val style = MaterialTheme.typography.labelLarge
+            Text(label, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize))
         }
     }
 }
@@ -96,4 +104,21 @@ fun SectionCard(
             content = content,
         )
     }
+}
+
+/**
+ * The app's extended FAB. Its label is set as the button's description because the Material
+ * extended FAB leaves the text slot out of the merged node, so TalkBack read "Button" only.
+ */
+@Composable
+fun AkFab(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        icon = { Icon(icon, contentDescription = null) },
+        text = { Text(label, style = MaterialTheme.typography.labelLarge) },
+        containerColor = AkColor.Primary,
+        contentColor = AkColor.OnPrimary,
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.semantics { contentDescription = label },
+    )
 }

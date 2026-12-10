@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,7 +92,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             selected = selected,
                             onClick = { navController.openTab(dest) },
                             icon = { Icon(dest.icon, contentDescription = null) },
-                            label = { Text(dest.label, style = MaterialTheme.typography.labelSmall) },
+                            label = {
+                                val style = MaterialTheme.typography.labelSmall
+                                Text(dest.label, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize))
+                            },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = AkColor.OnPrimaryContainer,
                                 selectedTextColor = AkColor.OnPrimaryContainer,
