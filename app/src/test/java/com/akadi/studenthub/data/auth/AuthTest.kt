@@ -23,8 +23,8 @@ private class FakeHttp(vararg replies: Pair<Int, String>) : Http {
     val calls = mutableListOf<Triple<String, Map<String, String>, String>>()
     private val queue = ArrayDeque(replies.toList())
     var fail: IOException? = null
-    override fun post(url: String, headers: Map<String, String>, body: String): Pair<Int, String> {
-        calls += Triple(url, headers, body)
+    override fun send(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String> {
+        calls += Triple(url, headers, body.orEmpty())
         fail?.let { throw it }
         return queue.removeFirst()
     }

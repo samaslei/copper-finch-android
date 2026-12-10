@@ -1,5 +1,11 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import java.time.Instant
+import java.time.Duration
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import com.akadi.studenthub.data.sync.SyncException
+import com.akadi.studenthub.data.sync.Sync
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -44,7 +50,17 @@ private val NOTICES = listOf(
 )
 
 @Composable
-fun ProfileScreen(settings: Settings, account: Account, onClearAll: () -> Unit, modifier: Modifier = Modifier) {
+fun ProfileScreen(
+    settings: Settings,
+    account: Account,
+    sync: Sync,
+    onClearAll: () -> Unit,
+    onDeleteAccount: suspend () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var askDelete by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var deleteError by rememberSaveable { mutableStateOf<String?>(null) }
     var askClear by rememberSaveable { mutableStateOf(false) }
     var signingIn by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -61,13 +77,28 @@ fun ProfileScreen(settings: Settings, account: Account, onClearAll: () -> Unit, 
             if (session != null) {
                 Text("Signed in", style = MaterialTheme.typography.titleLarge)
                 Text(session.email, style = MaterialTheme.typography.bodyLarge)
+                val status = when {
+                    !sync.configured -> "Sync isn't set up in this build. Your records are on this phone."
+                    sync.running -> "Syncing…"
+                    sync.error != null -> sync.error!!
+                    sync.lastSynced != null -> "Backed up · last synced ${syncedAgo(sync.lastSynced!!)}"
+                    else -> "Not synced yet."
+                }
                 Text(
-                    "Backup and sync arrive in a later update. Your records are on this phone until then.",
+                    status,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AkColor.Muted,
+                    color = if (sync.error != null && !sync.running) AkColor.Error else AkColor.Muted,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                TextButton(onClick = { scope.launch { account.signOut() } }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Sign out", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (sync.configured) {
+                        TextButton(onClick = { scope.launch { sync.run() } }, enabled = !sync.running, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Sync now", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                        }
+                    }
+                    TextButton(onClick = { scope.launch { account.signOut() } }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Sign out", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                    }
                 }
             } else {
                 Text("Guest", style = MaterialTheme.typography.titleLarge)
@@ -113,14 +144,20 @@ fun ProfileScreen(settings: Settings, account: Account, onClearAll: () -> Unit, 
         Section("Your data")
         Card {
             Text(
-                "Your terms, grades, tasks and focus sessions are stored only in this app's private storage. " +
-                    "Akadi uses the network only if you sign in, and then sends just your email to its sign-in " +
-                    "provider, Supabase. Nothing is shared or tracked. Uninstalling the app or clearing its data " +
-                    "removes your records and signs you out.",
+                "Your terms, grades, tasks and focus sessions are stored in this app's private storage. " +
+                    "Akadi uses the network only if you sign in: then your email goes to its sign-in provider, " +
+                    "Supabase, and your records are backed up to your Akadi account so they can sync. Nothing is " +
+                    "shared, sold or tracked. Clearing data removes the records from this phone and signs you out; " +
+                    "deleting your account also removes the backup.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(onClick = { askClear = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Clear all data…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
+            }
+            if (account.session != null && sync.configured) {
+                TextButton(onClick = { askDelete = true; deleteError = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Delete account…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
+                }
             }
         }
 
@@ -146,6 +183,41 @@ fun ProfileScreen(settings: Settings, account: Account, onClearAll: () -> Unit, 
     }
 
     if (signingIn) SignInSheet(account, onDismiss = { signingIn = false })
+
+    if (askDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) askDelete = false },
+            title = { Text("Delete your account?") },
+            text = {
+                Text(
+                    deleteError ?: "Your Akadi account and its backup are deleted for good, and this phone is cleared " +
+                        "and signed out. This can't be undone.",
+                    color = if (deleteError != null) AkColor.Error else AkColor.Ink,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        deleting = true
+                        scope.launch {
+                            try {
+                                onDeleteAccount()
+                                askDelete = false
+                            } catch (e: SyncException) {
+                                deleteError = e.message
+                            } finally {
+                                deleting = false
+                            }
+                        }
+                    },
+                ) { Text(if (deleting) "Deleting…" else "Delete account", color = AkColor.Error, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { askDelete = false }, enabled = !deleting) { Text("Keep my account") } },
+            containerColor = AkColor.Bg,
+        )
+    }
 
     if (askClear) {
         AlertDialog(
@@ -180,5 +252,16 @@ private fun Row2(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
         Text(value, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** "just now", "5 min ago", "3 h ago", or the date. */
+internal fun syncedAgo(iso: String, now: Instant = Instant.now()): String {
+    val minutes = Duration.between(Instant.parse(iso), now).toMinutes()
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        else -> iso.take(10)
     }
 }
