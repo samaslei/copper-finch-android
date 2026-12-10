@@ -44,7 +44,7 @@ private val GRADE_OPTIONS: List<PeriodGrade> =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AkSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun AkSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -137,7 +137,7 @@ internal fun WeightsSheet(subjectName: String, weights: Weights, onChange: (Weig
 }
 
 @Composable
-private fun Stepper(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun Stepper(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,

@@ -1,6 +1,8 @@
 package com.akadi.studenthub.ui.screens.subjects
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,7 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,14 +59,21 @@ private enum class Filter(val label: String, val matches: (Subject) -> Boolean) 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SubjectsScreen(state: AkadiState, onOpenSubject: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SubjectsScreen(
+    state: AkadiState,
+    onOpenSubject: (String) -> Unit,
+    onAddSubject: () -> Unit,
+    onNewTerm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val term = state.current
     var filter by rememberSaveable { mutableStateOf(Filter.All) }
     val rows = term.subjects.filter(filter.matches)
 
+    Box(modifier.fillMaxSize()) {
     LazyColumn(
-        modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -106,6 +118,21 @@ fun SubjectsScreen(state: AkadiState, onOpenSubject: (String) -> Unit, modifier:
                 color = AkColor.Muted,
             )
         }
+        item {
+            TextButton(onClick = onNewTerm, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Start a new semester", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+            }
+        }
+    }
+    ExtendedFloatingActionButton(
+        onClick = onAddSubject,
+        icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+        text = { Text("Add subject", style = MaterialTheme.typography.labelLarge) },
+        containerColor = AkColor.Primary,
+        contentColor = AkColor.OnPrimary,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+    )
     }
 }
 
@@ -168,5 +195,5 @@ private fun rowText(s: Subject): RowText {
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F5, widthDp = 390, heightDp = 844)
 @Composable
 private fun SubjectsPreview() {
-    AkadiTheme { SubjectsScreen(AkadiState(SampleData.terms), {}) }
+    AkadiTheme { SubjectsScreen(AkadiState(SampleData.terms), {}, {}, {}) }
 }

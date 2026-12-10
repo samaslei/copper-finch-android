@@ -1,50 +1,102 @@
 package com.akadi.studenthub.data
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.akadi.studenthub.AkadiApplication
 import com.akadi.studenthub.grading.PeriodGrade
+import com.akadi.studenthub.grading.TermKey
 import com.akadi.studenthub.grading.Weights
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class AkadiState(val terms: List<Term>) {
-    /** The term being worked on: the first one not archived. */
-    val current: Term get() = terms.first { !it.archived }
+    /** The term being worked on: the one marked current, else the newest active one. */
+    val currentOrNull: Term?
+        get() = terms.firstOrNull { it.isCurrent && !it.archived } ?: terms.firstOrNull { !it.archived }
 
-    fun subject(id: String): Subject? = current.subjects.firstOrNull { it.id == id }
+    /** Screens that show a term are only reached when one exists. */
+    val current: Term get() = checkNotNull(currentOrNull) { "No active term" }
+
+    fun subject(id: String): Subject? = currentOrNull?.subjects?.firstOrNull { it.id == id }
+}
+
+sealed interface AkadiUiState {
+    data object Loading : AkadiUiState
+    data class Ready(val data: AkadiState) : AkadiUiState
+    data class Failed(val message: String) : AkadiUiState
 }
 
 /**
- * In-memory guest store for the app session. Grade math stays in
- * GradingEngine; this only records what the student entered.
+ * Screen state for the whole app. Reads come from [AkadiRepository] as a flow;
+ * writes run off the main thread and report refusals through [messages].
+ * Grade math stays in GradingEngine.
  */
-class AkadiViewModel : ViewModel() {
-    private val _state = MutableStateFlow(AkadiState(SampleData.terms))
-    val state: StateFlow<AkadiState> = _state.asStateFlow()
+class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
-    fun setMidterm(id: String, grade: PeriodGrade?) = edit(id) { it.copy(midterm = grade) }
+    val state: StateFlow<AkadiUiState> = repo.terms
+        .map<List<Term>, AkadiUiState> { AkadiUiState.Ready(AkadiState(it)) }
+        .catch { emit(AkadiUiState.Failed(LOAD_FAILED)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AkadiUiState.Loading)
 
-    fun setFinal(id: String, grade: PeriodGrade?) = edit(id) { it.copy(final = grade) }
+    private val _messages = Channel<String>(Channel.BUFFERED)
 
-    /** Replaces whichever period is INC with the released completion grade. */
-    fun resolveInc(id: String, grade: PeriodGrade.Value) = edit(id) {
-        it.copy(
-            midterm = if (it.midterm == PeriodGrade.Inc) grade else it.midterm,
-            final = if (it.final == PeriodGrade.Inc) grade else it.final,
-        )
+    /** One-off messages for a snackbar: refused edits and failed writes. */
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    fun setMidterm(id: String, grade: PeriodGrade?) = launchSave { repo.editSubject(id, SubjectEdits.setMidterm(grade)) }
+
+    fun setFinal(id: String, grade: PeriodGrade?) = launchSave { repo.editSubject(id, SubjectEdits.setFinal(grade)) }
+
+    fun resolveInc(id: String, grade: PeriodGrade.Value) = launchSave { repo.resolveInc(id, grade) }
+
+    fun setWeights(id: String, weights: Weights) = launchSave { repo.editSubject(id, SubjectEdits.setWeights(weights)) }
+
+    fun setDropped(id: String, dropped: Boolean) = launchSave { repo.editSubject(id, SubjectEdits.setDropped(dropped)) }
+
+    fun createTerm(key: TermKey, onCreated: () -> Unit = {}) = launchSave {
+        repo.createTerm(key)
+        onCreated()
     }
 
-    fun setWeights(id: String, weights: Weights) = edit(id) { it.copy(weights = weights) }
+    fun addSubject(termId: String, subject: NewSubject, onAdded: (String) -> Unit = {}) = launchSave {
+        onAdded(repo.addSubject(termId, subject))
+    }
 
-    fun setDropped(id: String, dropped: Boolean) = edit(id) { it.copy(dropped = dropped) }
+    fun loadSample() = launchSave { repo.loadSample() }
 
-    private fun edit(id: String, change: (Subject) -> Subject) = _state.update { s ->
-        s.copy(
-            terms = s.terms.map { term ->
-                if (term.archived) term
-                else term.copy(subjects = term.subjects.map { if (it.id == id) change(it) else it })
-            },
-        )
+    private fun launchSave(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: RecordRuleException) {
+                _messages.send(e.message ?: SAVE_FAILED)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(SAVE_FAILED)
+            }
+        }
+    }
+
+    companion object {
+        const val LOAD_FAILED = "Your records couldn't be opened."
+        const val SAVE_FAILED = "That change wasn't saved. Try again."
+
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AkadiApplication
+                AkadiViewModel(app.container.repository)
+            }
+        }
     }
 }

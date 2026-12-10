@@ -1,0 +1,54 @@
+package com.akadi.studenthub.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AkadiDao {
+
+    /** Every live term with its subjects and grade rows; emits again on any change. */
+    @Transaction
+    @Query("SELECT * FROM terms WHERE archived_at IS NULL")
+    fun observeTerms(): Flow<List<TermWithSubjects>>
+
+    @Query("SELECT * FROM terms WHERE archived_at IS NULL")
+    suspend fun liveTerms(): List<TermEntity>
+
+    @Query("SELECT * FROM terms WHERE term_uuid = :termUuid")
+    suspend fun term(termUuid: String): TermEntity?
+
+    @Transaction
+    @Query("SELECT * FROM subjects WHERE subject_uuid = :subjectUuid AND archived_at IS NULL")
+    suspend fun subject(subjectUuid: String): SubjectWithGrades?
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM subjects WHERE term_uuid = :termUuid")
+    suspend fun nextPosition(termUuid: String): Int
+
+    @Query("UPDATE terms SET is_current = 0, updated_at = :now WHERE is_current = 1")
+    suspend fun clearCurrent(now: String)
+
+    @Insert
+    suspend fun insertTerm(term: TermEntity)
+
+    @Insert
+    suspend fun insertSubject(subject: SubjectEntity)
+
+    @Upsert
+    suspend fun upsertGrade(grade: SubjectGradeEntity)
+
+    @Transaction
+    suspend fun insertCurrentTerm(term: TermEntity, now: String) {
+        clearCurrent(now)
+        insertTerm(term.copy(isCurrent = true))
+    }
+
+    @Transaction
+    suspend fun insertSubjectWithGrade(subject: SubjectEntity, grade: SubjectGradeEntity) {
+        insertSubject(subject)
+        upsertGrade(grade)
+    }
+}
