@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import com.akadi.studenthub.data.sync.FeedbackReport
 import java.time.Instant
 import java.time.Duration
 import androidx.compose.ui.semantics.liveRegion
@@ -56,6 +57,7 @@ fun ProfileScreen(
     sync: Sync,
     onClearAll: () -> Unit,
     onDeleteAccount: suspend () -> Unit,
+    onSendFeedback: suspend (FeedbackReport) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -63,6 +65,8 @@ fun ProfileScreen(
     var deleteError by rememberSaveable { mutableStateOf<String?>(null) }
     var askClear by rememberSaveable { mutableStateOf(false) }
     var signingIn by rememberSaveable { mutableStateOf(false) }
+    var giving by rememberSaveable { mutableStateOf(false) }
+    var thanked by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
 
@@ -140,6 +144,25 @@ fun ProfileScreen(
             onLess = { settings.breakMinutes = b - 1 }, onMore = { settings.breakMinutes = b + 1 },
             note = "Used by sessions you start from now on.",
         )
+
+        Section("Help us improve")
+        Card {
+            Text("Found a bug or have an idea? Tell the team.", style = MaterialTheme.typography.bodyMedium)
+            if (thanked) {
+                Text("Thank you, your report was received.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (account.session != null && sync.configured) {
+                TextButton(onClick = { giving = true; thanked = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Send feedback or report a bug", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                }
+            } else {
+                Text(
+                    if (account.session == null) "Sign in to send a report from the app." else "Sending reports isn't set up in this build.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AkColor.Muted,
+                )
+            }
+        }
 
         Section("Your data")
         Card {
@@ -232,6 +255,9 @@ fun ProfileScreen(
             dismissButton = { TextButton(onClick = { askClear = false }) { Text("Keep my data") } },
             containerColor = AkColor.Bg,
         )
+    }
+    if (giving) {
+        FeedbackSheet(onSend = onSendFeedback, onSent = { giving = false; thanked = true }, onDismiss = { giving = false })
     }
 }
 
