@@ -173,6 +173,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onAddSubject = addSubject,
                         onNewTerm = { newTerm = true },
                         onFinishTerm = vm::finishTerm,
+                        onSetDates = vm::setTermDates,
                     )
                 }
             }

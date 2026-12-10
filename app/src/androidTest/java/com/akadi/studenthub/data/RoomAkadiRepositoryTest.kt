@@ -220,4 +220,19 @@ class RoomAkadiRepositoryTest {
         assertTrue(repo.workItems.first().isEmpty())
         assertTrue(repo.focusSessions.first().isEmpty())
     }
+
+    @Test
+    fun termDatesSaveClearAndSurviveFinishing() = runTest {
+        val id = repo.createTerm(TermKey(2026, Semester.FIRST))
+        val start = java.time.LocalDate.of(2026, 8, 12)
+        val end = java.time.LocalDate.of(2026, 12, 20)
+        repo.finishTerm(id)
+        repo.setTermDates(id, start, end)
+        val term = state().terms.single { it.id == id }
+        assertEquals(start, term.startsOn)
+        assertEquals(end, term.endsOn)
+        expectRefusal { repo.setTermDates(id, end, start) }
+        repo.setTermDates(id, null, end)
+        assertEquals(null, state().terms.single { it.id == id }.startsOn)
+    }
 }

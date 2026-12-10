@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data
 
+import java.time.LocalDate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -113,6 +114,8 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
     }
 
     fun finishTerm(id: String) = launchSave { repo.finishTerm(id) }
+
+    fun setTermDates(id: String, startsOn: LocalDate?, endsOn: LocalDate?) = launchSave { repo.setTermDates(id, startsOn, endsOn) }
 
     private fun launchSave(block: suspend () -> Unit) {
         viewModelScope.launch {

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data
 
+import java.time.LocalDate
 import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.grading.TermKey
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +99,12 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
     override suspend fun deleteSubject(id: String) {
         editSubject(id) { it }
         store.update { terms -> terms.map { t -> t.copy(subjects = t.subjects.filter { it.id != id }) } }
+    }
+
+    override suspend fun setTermDates(id: String, startsOn: LocalDate?, endsOn: LocalDate?) {
+        check()
+        termDatesError(startsOn, endsOn)?.let { throw RecordRuleException(it) }
+        store.update { terms -> terms.map { if (it.id == id) it.copy(startsOn = startsOn, endsOn = endsOn) else it } }
     }
 
     override suspend fun finishTerm(id: String) {

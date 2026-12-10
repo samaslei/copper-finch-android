@@ -1,5 +1,15 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import com.akadi.studenthub.data.termDatesError
+import com.akadi.studenthub.data.termDatesLabel
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
+import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import com.akadi.studenthub.ui.components.AkFab
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +82,7 @@ fun SubjectsScreen(
     onAddSubject: () -> Unit,
     onNewTerm: () -> Unit,
     onFinishTerm: (String) -> Unit,
+    onSetDates: (String, LocalDate?, LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -106,6 +117,17 @@ fun SubjectsScreen(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+            }
+        }
+        item {
+            val dates = termDatesLabel(term.startsOn, term.endsOn)
+            TextButton(
+                onClick = { sheet = TermSheet.Dates },
+                modifier = Modifier.heightIn(min = 48.dp).semantics {
+                    contentDescription = if (dates == null) "Add semester dates" else "Semester dates: $dates. Change"
+                },
+            ) {
+                Text(dates ?: "Add dates", style = MaterialTheme.typography.labelLarge, color = if (dates == null) AkColor.Primary else AkColor.Muted)
             }
         }
         item {
@@ -191,11 +213,88 @@ fun SubjectsScreen(
                 ) { Text("Archive", style = MaterialTheme.typography.labelLarge) }
             }
         }
+        TermSheet.Dates -> TermDatesSheet(
+            term,
+            onSave = { start, end -> sheet = TermSheet.None; onSetDates(term.id, start, end) },
+            onDismiss = { sheet = TermSheet.None },
+        )
         TermSheet.None -> Unit
     }
 }
 
-private enum class TermSheet { None, Terms, Finish }
+private enum class TermSheet { None, Terms, Finish, Dates }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
+    // Epoch days survive rotation; null means not set.
+    var start by rememberSaveable { mutableStateOf(term.startsOn?.toEpochDay()) }
+    var end by rememberSaveable { mutableStateOf(term.endsOn?.toEpochDay()) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    val startDate = start?.let(LocalDate::ofEpochDay)
+    val endDate = end?.let(LocalDate::ofEpochDay)
+    val error = termDatesError(startDate, endDate)
+    val format = DateTimeFormatter.ofPattern("MMM d, yyyy")
+
+    AkSheet("${term.label} dates", onDismiss) {
+        listOf("Starts" to startDate, "Ends" to endDate).forEach { (label, date) ->
+            Surface(shape = RoundedCornerShape(20.dp), color = AkColor.SurfaceLow) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { picking = label },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                            Text(date?.let(format::format) ?: "Not set", style = MaterialTheme.typography.titleMedium, color = AkColor.Ink)
+                        }
+                    }
+                    if (date != null) {
+                        TextButton(
+                            onClick = { if (label == "Starts") start = null else end = null },
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Clear $label date" },
+                        ) { Text("Clear", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary) }
+                    }
+                }
+            }
+        }
+        if (error != null) {
+            Text(error, style = MaterialTheme.typography.bodyMedium, color = AkColor.Error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        Text(
+            "Optional. They help you see where you are in the semester.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AkColor.Muted,
+        )
+        Button(
+            onClick = { onSave(startDate, endDate) },
+            enabled = error == null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
+        ) { Text("Save dates", style = MaterialTheme.typography.labelLarge) }
+    }
+
+    picking?.let { which ->
+        val current = if (which == "Starts") start else end
+        val fallback = if (which == "Ends") start else end
+        // DatePicker works in UTC millis; the picked day is a calendar date, not an instant.
+        val picker = rememberDatePickerState(initialSelectedDateMillis = (current ?: fallback ?: LocalDate.now().toEpochDay()) * 86_400_000L)
+        DatePickerDialog(
+            onDismissRequest = { picking = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    picker.selectedDateMillis?.let { ms -> if (which == "Starts") start = ms / 86_400_000L else end = ms / 86_400_000L }
+                    picking = null
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
+        ) { DatePicker(picker) }
+    }
+}
 
 private fun termStatus(t: Term): String {
     val gwa = t.gwa
@@ -275,5 +374,5 @@ private fun rowText(s: Subject): RowText {
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F5, widthDp = 390, heightDp = 844)
 @Composable
 private fun SubjectsPreview() {
-    AkadiTheme { SubjectsScreen(AkadiState(SampleData.terms), {}, {}, {}, {}) }
+    AkadiTheme { SubjectsScreen(AkadiState(SampleData.terms), {}, {}, {}, {}, { _, _, _ -> }) }
 }
