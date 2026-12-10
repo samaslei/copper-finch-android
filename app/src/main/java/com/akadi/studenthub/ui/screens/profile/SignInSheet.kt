@@ -56,6 +56,8 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
     var records by rememberSaveable { mutableStateOf(false) }
     var age by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf<LegalDoc?>(null) }
+    // Agreeing comes first, on its own step, so it's read rather than skimmed past on the way to the email field.
+    var agreed by rememberSaveable { mutableStateOf(false) }
     val consent = Consent(terms, records, age)
     val scope = rememberCoroutineScope()
 
@@ -97,12 +99,17 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
         }
     }
 
-    AkSheet(if (codeSent) "Check your email" else "Sign in or create an account", onDismiss) {
-        if (!codeSent) {
+    val title = when {
+        codeSent -> "Check your email"
+        agreed -> "Your email"
+        else -> "Before you sign in"
+    }
+    AkSheet(title, onDismiss) {
+        if (!agreed) {
             Text(
-                "We'll email you a one-time code. There's no password. An account backs up your semesters, subjects, " +
-                    "grades, tasks and focus sessions to Akadi's server, run on Supabase, so they sync. Your email is used " +
-                    "only to sign you in. No ads, no tracking. You can delete the account and its backup in Profile at any time.",
+                "An Akadi account backs up your semesters, subjects, grades, tasks and focus sessions to Akadi's server, " +
+                    "run on Supabase, so they sync between phones. Your email is used only to sign you in. No ads, no " +
+                    "tracking. You can delete the account and its backup in Profile at any time.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -113,15 +120,24 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
                     Text("Read the Privacy Policy", color = AkColor.Primary)
                 }
             }
-            ConsentBox(terms, { terms = it; error = null }, "I agree to the Terms of Use and the Privacy Policy.")
-            ConsentBox(records, { records = it; error = null }, "I agree that Akadi keeps my grades and other school records on its server to back them up and sync them.")
-            ConsentBox(age, { age = it; error = null }, "I'm 18 or older, or my parent or guardian has agreed to this.")
+            ConsentBox(terms, { terms = it }, "I agree to the Terms of Use and the Privacy Policy.")
+            ConsentBox(records, { records = it }, "I agree that Akadi keeps my grades and other school records on its server to back them up and sync them.")
+            ConsentBox(age, { age = it }, "I'm 18 or older, or my parent or guardian has agreed to this.")
+            PrimaryButton("Continue", enabled = consent.complete) { agreed = true }
+        } else if (!codeSent) {
+            Text(
+                "We'll email you a one-time code. There's no password. A new email creates your account.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             AuthField(
                 "Email", email, { email = it; error = null }, error,
                 KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
                 KeyboardActions(onSend = { send() }),
             )
-            PrimaryButton(if (busy) "Sending…" else "Send code", enabled = !busy && consent.complete) { send() }
+            PrimaryButton(if (busy) "Sending…" else "Send code", enabled = !busy) { send() }
+            TextButton(onClick = { agreed = false; error = null }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Back to the terms")
+            }
         } else {
             Text("Enter the code we sent to ${email.trim()}.", style = MaterialTheme.typography.bodyMedium)
             AuthField(
