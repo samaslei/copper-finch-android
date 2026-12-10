@@ -7,9 +7,16 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,7 +27,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.akadi.studenthub.BuildConfig
+import com.akadi.studenthub.data.AkadiState
+import com.akadi.studenthub.data.AkadiUiState
 import com.akadi.studenthub.data.AkadiViewModel
+import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
+import com.akadi.studenthub.ui.screens.start.EmptyState
+import com.akadi.studenthub.ui.screens.start.LoadingState
+import com.akadi.studenthub.ui.screens.start.NewTermSheet
+import com.akadi.studenthub.ui.screens.start.NoSubjectsState
+import com.akadi.studenthub.ui.screens.start.NoTermState
+import com.akadi.studenthub.ui.shapes.SubjectShape
 import com.akadi.studenthub.ui.screens.PlaceholderScreen
 import com.akadi.studenthub.ui.screens.home.HomeScreen
 import com.akadi.studenthub.ui.screens.subject.SubjectActions
@@ -29,6 +46,8 @@ import com.akadi.studenthub.ui.screens.subjects.SubjectsScreen
 import com.akadi.studenthub.ui.theme.AkColor
 
 private const val SUBJECT_ROUTE = "subject/{id}"
+private const val ADD_SUBJECT_ROUTE = "subjects/new"
+private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE)
 
 private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -37,16 +56,22 @@ private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
 }
 
 @Composable
-fun AkadiApp(vm: AkadiViewModel = viewModel()) {
+fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
-    val state by vm.state.collectAsStateWithLifecycle()
-    val showBar = current?.route != SUBJECT_ROUTE
+    val uiState by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var newTerm by rememberSaveable { mutableStateOf(false) }
+    val showBar = current?.route !in NO_BAR
     val openSubject: (String) -> Unit = { navController.navigate("subject/$it") }
+    val addSubject: () -> Unit = { navController.navigate(ADD_SUBJECT_ROUTE) }
+
+    LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     Scaffold(
         containerColor = AkColor.Bg,
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showBar) {
                 NavigationBar(containerColor = AkColor.Surface) {
@@ -70,37 +95,91 @@ fun AkadiApp(vm: AkadiViewModel = viewModel()) {
             }
         },
     ) { padding ->
+        val ready = uiState as? AkadiUiState.Ready
+        val state = ready?.data
+
+        /** Shows [content] once records load and a term exists; otherwise the matching state. */
+        @Composable
+        fun WithTerm(needSubjects: Boolean, content: @Composable (AkadiState) -> Unit) {
+            when {
+                uiState is AkadiUiState.Loading -> LoadingState()
+                uiState is AkadiUiState.Failed -> EmptyState(
+                    shape = SubjectShape.Sunny,
+                    title = "Something went wrong",
+                    body = (uiState as AkadiUiState.Failed).message + " Your data is still on this phone.",
+                    action = "Try again",
+                    onAction = { navController.navigate(Destination.Home.route) { popUpTo(0) } },
+                )
+                state?.currentOrNull == null -> NoTermState(
+                    onStartTerm = { newTerm = true },
+                    onLoadSample = if (BuildConfig.DEBUG) vm::loadSample else null,
+                )
+                needSubjects && state.current.subjects.isEmpty() -> NoSubjectsState(state.current, onAddSubject = addSubject)
+                else -> content(state)
+            }
+        }
+
         NavHost(
             navController = navController,
             startDestination = Destination.Home.route,
             modifier = Modifier.padding(padding),
         ) {
             composable(Destination.Home.route) {
-                HomeScreen(
-                    state = state,
-                    onOpenSubject = openSubject,
-                    onOpenProfile = { navController.openTab(Destination.Profile) },
-                    onStartFocus = { navController.openTab(Destination.Focus) },
-                )
+                WithTerm(needSubjects = true) { s ->
+                    HomeScreen(
+                        state = s,
+                        onOpenSubject = openSubject,
+                        onOpenProfile = { navController.openTab(Destination.Profile) },
+                        onStartFocus = { navController.openTab(Destination.Focus) },
+                    )
+                }
             }
-            composable(Destination.Subjects.route) { SubjectsScreen(state, onOpenSubject = openSubject) }
+            composable(Destination.Subjects.route) {
+                WithTerm(needSubjects = true) { s ->
+                    SubjectsScreen(s, onOpenSubject = openSubject, onAddSubject = addSubject, onNewTerm = { newTerm = true })
+                }
+            }
+            composable(ADD_SUBJECT_ROUTE) {
+                WithTerm(needSubjects = false) { s ->
+                    val term = s.current
+                    AddSubjectScreen(
+                        termLabel = term.label,
+                        onAdd = { input ->
+                            vm.addSubject(term.id, input) { id ->
+                                navController.navigate("subject/$id") { popUpTo(ADD_SUBJECT_ROUTE) { inclusive = true } }
+                            }
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
             composable(SUBJECT_ROUTE) { entry ->
-                SubjectScreen(
-                    state = state,
-                    startId = entry.arguments?.getString("id").orEmpty(),
-                    actions = SubjectActions(
-                        setMidterm = vm::setMidterm,
-                        setFinal = vm::setFinal,
-                        resolveInc = vm::resolveInc,
-                        setWeights = vm::setWeights,
-                        setDropped = vm::setDropped,
-                    ),
-                    onBack = { navController.popBackStack() },
-                )
+                WithTerm(needSubjects = true) { s ->
+                    SubjectScreen(
+                        state = s,
+                        startId = entry.arguments?.getString("id").orEmpty(),
+                        actions = SubjectActions(
+                            setMidterm = vm::setMidterm,
+                            setFinal = vm::setFinal,
+                            resolveInc = vm::resolveInc,
+                            setWeights = vm::setWeights,
+                            setDropped = vm::setDropped,
+                        ),
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
             listOf(Destination.Focus, Destination.Tasks, Destination.Profile).forEach { dest ->
                 composable(dest.route) { PlaceholderScreen(dest) }
             }
+        }
+
+        if (newTerm && state != null) {
+            NewTermSheet(
+                existing = state.terms,
+                onCreate = { key -> vm.createTerm(key) { newTerm = false } },
+                onDismiss = { newTerm = false },
+            )
         }
     }
 }
