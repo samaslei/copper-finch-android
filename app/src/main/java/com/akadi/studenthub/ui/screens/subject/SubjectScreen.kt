@@ -88,7 +88,9 @@ fun SubjectScreen(
     modifier: Modifier = Modifier,
 ) {
     var currentId by rememberSaveable { mutableStateOf(startId) }
-    val subject = state.subject(currentId) ?: state.current.subjects.first()
+    val subject = state.subject(currentId) ?: return
+    val term = state.termOf(subject.id) ?: return
+    val locked = term.archived
     var sheet by rememberSaveable { mutableStateOf(SheetKind.None) }
     var askDrop by rememberSaveable { mutableStateOf(false) }
     val defaultTarget = (subject.midterm as? PeriodGrade.Value)?.grade
@@ -97,7 +99,7 @@ fun SubjectScreen(
     val target = BigDecimal(targetText)
 
     Column(modifier.fillMaxSize()) {
-        TopRow(state, subject, onBack, onPick = { currentId = it; sheet = SheetKind.None })
+        TopRow(term.subjects, subject, onBack, onPick = { currentId = it; sheet = SheetKind.None })
         Column(
             Modifier
                 .fillMaxSize()
@@ -106,10 +108,12 @@ fun SubjectScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Header(subject)
+            if (locked) com.akadi.studenthub.ui.screens.subjects.LockedBanner()
             Hero(subject, target)
             if (subject.status != SubjectState.Dropped) {
                 GradeCards(
                     subject,
+                    enabled = !locked,
                     onMidterm = { sheet = SheetKind.Midterm },
                     onFinal = { sheet = SheetKind.Final },
                 )
@@ -118,10 +122,10 @@ fun SubjectScreen(
                 SubjectState.MidtermOnly -> Planner(subject, target, onTarget = { targetText = it.gradeText() })
                 SubjectState.Graded -> Breakdown(subject)
                 SubjectState.Inc -> IncCard(onResolve = { sheet = SheetKind.Completion })
-                SubjectState.Dropped -> DroppedCard(onUndo = { actions.setDropped(subject.id, false) })
+                SubjectState.Dropped -> DroppedCard(onUndo = if (locked) null else { { actions.setDropped(subject.id, false) } })
                 SubjectState.Ungraded -> Unit
             }
-            if (subject.status != SubjectState.Dropped) {
+            if (subject.status != SubjectState.Dropped && !locked) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(
                         onClick = { sheet = SheetKind.Weights },
@@ -199,7 +203,7 @@ internal fun weightsText(w: Weights) =
     "${w.midterm.stripTrailingZeros().toPlainString()} / ${w.final.stripTrailingZeros().toPlainString()}"
 
 @Composable
-private fun TopRow(state: AkadiState, subject: Subject, onBack: () -> Unit, onPick: (String) -> Unit) {
+private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit, onPick: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,7 +214,7 @@ private fun TopRow(state: AkadiState, subject: Subject, onBack: () -> Unit, onPi
             colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
         ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to subjects") }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            state.current.subjects.forEach { s ->
+            subjects.forEach { s ->
                 val on = s.id == subject.id
                 Surface(
                     onClick = { onPick(s.id) },
@@ -301,19 +305,20 @@ private fun Hero(subject: Subject, target: BigDecimal) {
 }
 
 @Composable
-private fun GradeCards(subject: Subject, onMidterm: () -> Unit, onFinal: () -> Unit) {
+private fun GradeCards(subject: Subject, enabled: Boolean, onMidterm: () -> Unit, onFinal: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        GradeCard("Midterm · ${subject.weights.midterm.stripTrailingZeros().toPlainString()}%", subject.midterm, null, onMidterm, Modifier.weight(1f))
-        GradeCard("Final · ${subject.weights.final.stripTrailingZeros().toPlainString()}%", subject.final, "Not out yet", onFinal, Modifier.weight(1f))
+        GradeCard("Midterm · ${subject.weights.midterm.stripTrailingZeros().toPlainString()}%", subject.midterm, null, enabled, onMidterm, Modifier.weight(1f))
+        GradeCard("Final · ${subject.weights.final.stripTrailingZeros().toPlainString()}%", subject.final, "Not out yet", enabled, onFinal, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun GradeCard(label: String, grade: PeriodGrade?, emptyHint: String?, onClick: () -> Unit, modifier: Modifier) {
+private fun GradeCard(label: String, grade: PeriodGrade?, emptyHint: String?, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val isInc = grade == PeriodGrade.Inc
     if (grade == null) {
         Surface(
             onClick = onClick,
+            enabled = enabled,
             modifier = modifier.dashedBorder(AkColor.Outline, 28.dp),
             shape = RoundedCornerShape(28.dp),
             color = Color.Transparent,
@@ -321,14 +326,15 @@ private fun GradeCard(label: String, grade: PeriodGrade?, emptyHint: String?, on
         ) {
             Column(Modifier.padding(vertical = 16.dp, horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = MaterialTheme.typography.labelMedium)
-                Text("+ Add grade", style = MaterialTheme.typography.titleLarge, color = AkColor.Primary)
+                Text(if (enabled) "+ Add grade" else "—", style = MaterialTheme.typography.titleLarge, color = AkColor.Primary)
                 if (emptyHint != null) Text(emptyHint, style = MaterialTheme.typography.labelSmall)
             }
         }
     } else {
         Surface(
             onClick = onClick,
-            modifier = modifier.semantics { contentDescription = "$label, ${grade.gradeText()}, change" },
+            enabled = enabled,
+            modifier = modifier.semantics { contentDescription = "$label, ${grade.gradeText()}" + if (enabled) ", change" else "" },
             shape = RoundedCornerShape(28.dp),
             color = if (isInc) AkColor.IncContainer else AkColor.SurfaceLow,
             contentColor = if (isInc) AkColor.OnIncContainer else AkColor.Ink,
@@ -336,7 +342,7 @@ private fun GradeCard(label: String, grade: PeriodGrade?, emptyHint: String?, on
             Column(Modifier.padding(vertical = 14.dp, horizontal = 10.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = if (isInc) AkColor.OnIncContainer else AkColor.Muted)
                 Text(grade.gradeText(), style = MaterialTheme.typography.displaySmall)
-                Text("Change", style = MaterialTheme.typography.labelMedium, color = AkColor.Primary)
+                if (enabled) Text("Change", style = MaterialTheme.typography.labelMedium, color = AkColor.Primary)
             }
         }
     }
@@ -445,11 +451,11 @@ private fun IncCard(onResolve: () -> Unit) {
 }
 
 @Composable
-private fun DroppedCard(onUndo: () -> Unit) {
+private fun DroppedCard(onUndo: (() -> Unit)?) {
     SectionCard(color = Color(0xFFEDE0DB)) {
         Text("Dropped", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text("This subject is left out of your GWA. Its grades are kept in case you change your mind.", style = MaterialTheme.typography.bodyMedium)
-        FilledTonalButton(
+        if (onUndo != null) FilledTonalButton(
             onClick = onUndo,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer),

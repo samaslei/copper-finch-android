@@ -98,9 +98,16 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
         val ready = uiState as? AkadiUiState.Ready
         val state = ready?.data
 
+        val noTerm = @Composable {
+            NoTermState(
+                onStartTerm = { newTerm = true },
+                onLoadSample = if (BuildConfig.DEBUG) vm::loadSample else null,
+            )
+        }
+
         /** Shows [content] once records load and a term exists; otherwise the matching state. */
         @Composable
-        fun WithTerm(needSubjects: Boolean, content: @Composable (AkadiState) -> Unit) {
+        fun WithTerm(needSubjects: Boolean, archiveOk: Boolean = false, content: @Composable (AkadiState) -> Unit) {
             when {
                 uiState is AkadiUiState.Loading -> LoadingState()
                 uiState is AkadiUiState.Failed -> EmptyState(
@@ -110,10 +117,9 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     action = "Try again",
                     onAction = { navController.navigate(Destination.Home.route) { popUpTo(0) } },
                 )
-                state?.currentOrNull == null -> NoTermState(
-                    onStartTerm = { newTerm = true },
-                    onLoadSample = if (BuildConfig.DEBUG) vm::loadSample else null,
-                )
+                state == null -> noTerm()
+                archiveOk && state.terms.isNotEmpty() && state.currentOrNull?.subjects?.isEmpty() != true -> content(state)
+                state.currentOrNull == null -> noTerm()
                 needSubjects && state.current.subjects.isEmpty() -> NoSubjectsState(state.current, onAddSubject = addSubject)
                 else -> content(state)
             }
@@ -135,8 +141,14 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 }
             }
             composable(Destination.Subjects.route) {
-                WithTerm(needSubjects = true) { s ->
-                    SubjectsScreen(s, onOpenSubject = openSubject, onAddSubject = addSubject, onNewTerm = { newTerm = true })
+                WithTerm(needSubjects = true, archiveOk = true) { s ->
+                    SubjectsScreen(
+                        s,
+                        onOpenSubject = openSubject,
+                        onAddSubject = addSubject,
+                        onNewTerm = { newTerm = true },
+                        onFinishTerm = vm::finishTerm,
+                    )
                 }
             }
             composable(ADD_SUBJECT_ROUTE) {
@@ -154,7 +166,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 }
             }
             composable(SUBJECT_ROUTE) { entry ->
-                WithTerm(needSubjects = true) { s ->
+                WithTerm(needSubjects = false, archiveOk = true) { s ->
                     SubjectScreen(
                         state = s,
                         startId = entry.arguments?.getString("id").orEmpty(),

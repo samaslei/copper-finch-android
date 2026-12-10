@@ -31,6 +31,9 @@ interface AkadiDao {
     @Query("UPDATE terms SET is_current = 0, updated_at = :now WHERE is_current = 1")
     suspend fun clearCurrent(now: String)
 
+    @Query("UPDATE terms SET state = 'archived', is_current = 0, updated_at = :now WHERE term_uuid = :termUuid")
+    suspend fun archiveTerm(termUuid: String, now: String)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 

@@ -32,6 +32,9 @@ interface AkadiRepository {
     /** Records the released grade for a subject's INC period. */
     suspend fun resolveInc(id: String, grade: PeriodGrade.Value)
 
+    /** Archives a term: it stops being current and its grades lock (INC can still be resolved). */
+    suspend fun finishTerm(id: String)
+
     /** Inserts the B3 sample semesters (debug builds only). */
     suspend fun loadSample()
 }

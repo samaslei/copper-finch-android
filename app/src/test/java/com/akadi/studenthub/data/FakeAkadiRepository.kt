@@ -45,6 +45,11 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
 
     override suspend fun loadSample() = store.update { SampleData.terms }
 
+    override suspend fun finishTerm(id: String) {
+        check()
+        store.update { terms -> terms.map { if (it.id == id) it.copy(archived = true, isCurrent = false) else it } }
+    }
+
     private fun check() {
         if (failWrites) throw java.io.IOException("disk full")
     }

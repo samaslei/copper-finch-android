@@ -85,6 +85,11 @@ class RoomAkadiRepository(
         )
     }
 
+    override suspend fun finishTerm(id: String) {
+        dao.term(id) ?: throw RecordRuleException("That semester no longer exists.")
+        dao.archiveTerm(id, now())
+    }
+
     override suspend fun loadSample() = db.withTransaction {
         val now = now()
         SampleData.terms.forEach { term ->

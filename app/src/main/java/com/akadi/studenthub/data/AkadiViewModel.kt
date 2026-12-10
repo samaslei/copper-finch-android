@@ -27,7 +27,9 @@ data class AkadiState(val terms: List<Term>) {
     /** Screens that show a term are only reached when one exists. */
     val current: Term get() = checkNotNull(currentOrNull) { "No active term" }
 
-    fun subject(id: String): Subject? = currentOrNull?.subjects?.firstOrNull { it.id == id }
+    fun subject(id: String): Subject? = terms.firstNotNullOfOrNull { t -> t.subjects.firstOrNull { it.id == id } }
+
+    fun termOf(subjectId: String): Term? = terms.firstOrNull { t -> t.subjects.any { it.id == subjectId } }
 }
 
 sealed interface AkadiUiState {
@@ -73,6 +75,8 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
     }
 
     fun loadSample() = launchSave { repo.loadSample() }
+
+    fun finishTerm(id: String) = launchSave { repo.finishTerm(id) }
 
     private fun launchSave(block: suspend () -> Unit) {
         viewModelScope.launch {

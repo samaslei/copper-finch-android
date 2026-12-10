@@ -78,7 +78,7 @@ class AkadiStateTest {
         vm.setFinal("prog2", null)
         val archived = state().terms.first { it.archived }
         assertGrade("1.25", archived.subjects.first { it.id == "prog2" }.result.finalGrade)
-        assertNull(state().subject("prog2"))
+        assertEquals("2nd Sem 2025–26", state().termOf("prog2")!!.label)
     }
 }
 
@@ -117,6 +117,13 @@ class AkadiViewModelTest {
         backgroundScope.launch { vm.messages.collect { messages += it } }
         vm.setMidterm("ds", null)
         org.junit.Assert.assertEquals(listOf(AkadiViewModel.SAVE_FAILED), messages)
+    }
+
+    @Test
+    fun finishingTheOnlyTermLeavesNoCurrent() = runTest(main.dispatcher) {
+        val repo = FakeAkadiRepository()
+        AkadiViewModel(repo).finishTerm("term-2026-1")
+        assertNull(AkadiState(repo.terms.value).currentOrNull)
     }
 
     @Test
