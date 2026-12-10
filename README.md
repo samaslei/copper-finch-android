@@ -52,14 +52,24 @@ No secrets are needed to build or test. Signing keys (`*.p12`, `*.jks`, `*.keyst
 Debug builds show **Load sample semesters** on the empty Home screen to fill the app with the
 B3 mockup data. Release builds start empty.
 
+## Release
+
+`./gradlew bundleRelease` signs with the team's upload key when one is configured, and builds
+unsigned otherwise. Credentials come from a git-ignored `keystore.properties` (copy
+`keystore.properties.example`) or the `AKADI_STORE_FILE`, `AKADI_STORE_PASSWORD`,
+`AKADI_KEY_ALIAS` and `AKADI_KEY_PASSWORD` environment variables. Never commit the key or its
+passwords, and don't upload a build without team approval. Steps and the release record are in
+`docs/milestones/M5-release.md`.
+
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `AkadiApplication.kt` | App container: one Room database and repository |
 | `data/AkadiViewModel.kt` | Screen state (`Loading` / `Ready` / `Failed`) and write actions; refusals go to a snackbar |
-| `data/AkadiRepository.kt`, `RoomAkadiRepository.kt` | Guest records: create term, add subject, edit grades, resolve INC |
-| `data/local/` | Room tables mirroring the server's `terms`, `subjects`, `subject_grades` (schema in `app/schemas/`) |
+| `data/AkadiRepository.kt`, `RoomAkadiRepository.kt` | Guest records: terms, subjects, grades, work items, focus sessions |
+| `data/local/` | Room tables mirroring the server's `terms`, `subjects`, `subject_grades`, `work_items`, `focus_sessions` (schemas and migrations in `app/schemas/`) |
+| `data/WorkItems.kt`, `Focus.kt`, `Settings.kt` | Tasks and exam rules, focus timing, saved preferences |
 | `data/Validation.kt` | Add subject and new term rules |
 | `data/Models.kt`, `SampleData.kt` | App models and the B3 sample data |
 | `grading/` | Offline grading engine (1.00–5.00 scale, GWA, needed grade, standing) |
@@ -68,7 +78,7 @@ B3 mockup data. Release builds start empty.
 | `ui/navigation/` | Five tabs plus Add subject and Subject detail routes |
 | `ui/screens/start/` | Loading, empty and error states; New semester sheet |
 | `ui/screens/addsubject/` | Add subject form |
-| `ui/screens/` (home, subjects, subject) | Home, Subjects and Subject detail; Focus, Tasks and Profile are placeholders |
+| `ui/screens/` (home, subjects, subject, tasks, focus, profile) | One package per screen |
 | `res/font/`, `licenses/fonts/` | Variable fonts from google/fonts and their SIL Open Font License 1.1 texts |
 | `src/test/resources/grading-vectors/` | Grading vectors from samaslei/Akadi-student-hub (not yet shared with the API; see specs baseline D8) |
 | `docs/milestones/` | LT8 milestone records |

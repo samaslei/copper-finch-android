@@ -1,9 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
+
+// Release signing reads the team's upload key from keystore.properties (git-ignored) or
+// AKADI_* environment variables. Nothing secret is stored in the repository.
+val keystore = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun signingValue(key: String, env: String): String? = keystore.getProperty(key) ?: System.getenv(env)
 
 android {
     namespace = "com.akadi.studenthub"
@@ -21,8 +30,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        signingValue("storeFile", "AKADI_STORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = rootProject.file(path)
+                storePassword = signingValue("storePassword", "AKADI_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "AKADI_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "AKADI_KEY_PASSWORD")
+                if (path.endsWith(".p12")) storeType = "pkcs12"
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Unsigned when no key is configured, so builds work without the team's key.
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
