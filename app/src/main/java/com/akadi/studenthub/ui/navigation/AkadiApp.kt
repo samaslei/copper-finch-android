@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.navigation
 
+import com.akadi.studenthub.data.sync.sendFeedback
 import com.akadi.studenthub.data.sync.deleteAccount
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -261,6 +262,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         container.api.deleteAccount()
                         clearPhone()
                     },
+                    onSendFeedback = { container.api.sendFeedback(it) },
                 )
             }
         }
