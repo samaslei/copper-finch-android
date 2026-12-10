@@ -50,6 +50,12 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
         list.map { if (it.id == id) it.copy(bankedSeconds = it.elapsed(now), resumedAt = null, endedAt = now) else it }
     }
 
+    override suspend fun clearAll() {
+        store.value = emptyList()
+        work.value = emptyList()
+        focus.value = emptyList()
+    }
+
     override suspend fun deleteWorkItem(id: String) = work.update { list -> list.filter { it.id != id } }
     private var nextId = 0
 

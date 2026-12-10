@@ -107,6 +107,11 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
     fun endFocus(id: String) = launchSave { repo.endFocus(id) }
 
+    fun clearAll(onCleared: () -> Unit) = launchSave {
+        repo.clearAll()
+        onCleared()
+    }
+
     fun finishTerm(id: String) = launchSave { repo.finishTerm(id) }
 
     private fun launchSave(block: suspend () -> Unit) {

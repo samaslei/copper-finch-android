@@ -44,6 +44,9 @@ interface AkadiRepository {
     /** Ends a session; one shorter than a second is cancelled instead. */
     suspend fun endFocus(id: String)
 
+    /** Deletes every record on this device. */
+    suspend fun clearAll()
+
     /** Creates a term, makes it the current one, and returns its id. */
     suspend fun createTerm(key: TermKey): String
 

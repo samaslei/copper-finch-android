@@ -1,0 +1,35 @@
+package com.akadi.studenthub.data
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.content.edit
+import com.akadi.studenthub.grading.Weights
+import java.math.BigDecimal
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+/** Small user preferences, kept in SharedPreferences and observable by Compose. */
+class Settings(private val prefs: SharedPreferences) {
+    // Declared before the delegates below, which register their reset here.
+    private val all = mutableListOf<() -> Unit>()
+
+    var midtermWeight by pref("midterm_weight", 40)
+    var pomodoroMinutes by pref("pomodoro_minutes", 25)
+    var breakMinutes by pref("break_minutes", 5)
+
+    val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))
+
+    fun reset() {
+        prefs.edit { clear() }
+        all.forEach { it() }
+    }
+
+    private fun pref(key: String, default: Int) = object : ReadWriteProperty<Any?, Int> {
+        private val state = mutableIntStateOf(prefs.getInt(key, default)).also { s -> all += { s.intValue = default } }
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = state.intValue
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) {
+            state.intValue = value
+            prefs.edit { putInt(key, value) }
+        }
+    }
+}

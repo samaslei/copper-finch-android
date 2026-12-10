@@ -207,4 +207,17 @@ class RoomAkadiRepositoryTest {
         repo.endFocus(second) // zero seconds: cancelled, so it leaves the log
         assertEquals(listOf(id), repo.focusSessions.first().map { it.id })
     }
+
+    @Test
+    fun clearAllDeletesEverything() = runTest {
+        val termId = repo.createTerm(TermKey(2026, Semester.FIRST))
+        repo.addSubject(termId, NewSubject("Physics"))
+        repo.saveWorkItem(null, WorkInput(WorkType.Task, "Read", null, java.time.LocalDate.now()))
+        repo.startFocus(FocusMode.Stopwatch, null, 0, 0)
+
+        repo.clearAll()
+        assertTrue(repo.terms.first().isEmpty())
+        assertTrue(repo.workItems.first().isEmpty())
+        assertTrue(repo.focusSessions.first().isEmpty())
+    }
 }

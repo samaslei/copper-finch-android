@@ -174,7 +174,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, erro
 }
 
 @Composable
-private fun Counter(
+internal fun Counter(
     title: String,
     value: String,
     less: String,
