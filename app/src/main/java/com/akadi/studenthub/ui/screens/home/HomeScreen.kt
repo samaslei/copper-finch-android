@@ -5,7 +5,7 @@ import com.akadi.studenthub.ui.screens.tasks.nextUp
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
-import java.util.Locale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -198,7 +198,7 @@ private fun NextUpCard(item: WorkItem, line: String, zone: ZoneId, onClick: () -
         Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(18.dp), color = AkColor.InverseRaised) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(day.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(), style = MaterialTheme.typography.labelSmall, color = AkColor.InverseMuted)
+                    Text(day.month.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale).uppercase(), style = MaterialTheme.typography.labelSmall, color = AkColor.InverseMuted)
                     Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
                 }
             }
