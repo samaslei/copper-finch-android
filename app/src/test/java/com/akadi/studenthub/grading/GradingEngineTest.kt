@@ -46,4 +46,15 @@ class GradingEngineTest {
     fun gradesOutsideTheScaleAreRejected() {
         PeriodGrade.Value(d("0.75"))
     }
+
+    @Test
+    fun neededGradeRoundsDownToAReleasableQuarter() {
+        // Calculus II sample: midterm 2.50, 40/60, aiming for 2.25.
+        val need = GradingEngine.neededFinalGrade(BigDecimal("2.50"), BigDecimal("2.25"))
+        assertEquals(BigDecimal("2.09"), need.neededGrade)
+        assertEquals(BigDecimal("2.00"), need.releasable)
+        val st = GradingEngine.standing(PeriodGrade.Value(BigDecimal("2.50")), null) as Standing.MidtermOnly
+        assertEquals(BigDecimal("2.00"), st.neededForNextMilestone)
+        assertNull(GradingEngine.neededFinalGrade(BigDecimal("3.00"), BigDecimal("1.00")).releasable)
+    }
 }
