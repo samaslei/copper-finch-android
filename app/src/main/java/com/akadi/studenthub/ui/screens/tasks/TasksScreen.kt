@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.tasks
 
+import com.akadi.studenthub.ui.components.AkFab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -163,15 +163,7 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true },
-            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-            text = { Text("Add task", style = MaterialTheme.typography.labelLarge) },
-            containerColor = AkColor.Primary,
-            contentColor = AkColor.OnPrimary,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        AkFab("Add task", Icons.Outlined.Add, onClick = { adding = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 
     val subjects = state.currentOrNull?.subjects.orEmpty().filter { !it.dropped }
@@ -302,9 +294,9 @@ private fun WorkSheet(
     val error = if (tried) input.titleError() else null
 
     AkSheet(if (initial == null) "New task" else "Edit ${type.label.lowercase()}", onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             WorkType.entries.forEach { t ->
-                MorphChip(t.label, selected = t == type, onClick = { type = t }, modifier = Modifier.weight(1f), minHeight = 48.dp)
+                MorphChip(t.label, selected = t == type, onClick = { type = t })
             }
         }
         OutlinedTextField(

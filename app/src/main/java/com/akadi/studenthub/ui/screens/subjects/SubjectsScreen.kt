@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import com.akadi.studenthub.ui.components.AkFab
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -152,15 +152,7 @@ fun SubjectsScreen(
             }
         }
     }
-    if (!term.archived) ExtendedFloatingActionButton(
-        onClick = onAddSubject,
-        icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-        text = { Text("Add subject", style = MaterialTheme.typography.labelLarge) },
-        containerColor = AkColor.Primary,
-        contentColor = AkColor.OnPrimary,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-    )
+    if (!term.archived) AkFab("Add subject", Icons.Outlined.Add, onClick = onAddSubject, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 
     when (sheet) {

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.components.AkFab
 import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.ui.screens.tasks.nextUp
 import java.time.LocalDate
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -109,15 +109,7 @@ fun HomeScreen(
             nextUp(state.workItems, zone, LocalDate.now(zone))?.let { (item, line) -> NextUpCard(item, line, zone, onOpenTasks) }
         }
 
-        ExtendedFloatingActionButton(
-            onClick = onStartFocus,
-            icon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
-            text = { Text("Focus", style = MaterialTheme.typography.labelLarge) },
-            containerColor = AkColor.Primary,
-            contentColor = AkColor.OnPrimary,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        AkFab("Focus", Icons.Outlined.Timer, onClick = onStartFocus, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 

@@ -1,0 +1,69 @@
+package com.akadi.studenthub
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import com.akadi.studenthub.ui.screens.tasks.TasksScreen
+import com.akadi.studenthub.ui.screens.tasks.TaskActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akadi.studenthub.data.AkadiState
+import com.akadi.studenthub.data.SampleData
+import com.akadi.studenthub.ui.screens.subject.SubjectActions
+import com.akadi.studenthub.ui.screens.subject.SubjectScreen
+import com.akadi.studenthub.ui.theme.AkadiTheme
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** M4: at 360dp the planner's target chips once clipped "2.25" to "2.2". */
+@RunWith(AndroidJUnit4::class)
+class NarrowScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun plannerChipsFitAt360dp() {
+        compose.setContent {
+            AkadiTheme {
+                Box(Modifier.width(360.dp)) { SubjectScreen(AkadiState(SampleData.terms), "calc2", SubjectActions(), {}) }
+            }
+        }
+        listOf("1.00", "2.25", "3.00").forEach { label ->
+            val node = compose.onAllNodesWithText(label, useUnmergedTree = true)[0].fetchSemanticsNode()
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            assertFalse("$label is clipped", layouts.first().hasVisualOverflow)
+        }
+    }
+
+    @Test
+    fun sheetActionsReachableWithLargeText() {
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                AkadiTheme {
+                    Box(Modifier.size(360.dp, 640.dp)) { TasksScreen(AkadiState(SampleData.terms), TaskActions()) }
+                }
+            }
+        }
+        // Found by its accessible label, which TalkBack also reads.
+        compose.onNodeWithContentDescription("Add task").performSemanticsAction(SemanticsActions.OnClick)
+        // The sheet's own button, below the fold at 2x text; it needs a scrollable sheet.
+        compose.onNodeWithText("Add task").performScrollTo().assertIsDisplayed()
+    }
+}
