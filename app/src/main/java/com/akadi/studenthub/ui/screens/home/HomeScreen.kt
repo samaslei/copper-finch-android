@@ -1,5 +1,12 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.data.WorkItem
+import com.akadi.studenthub.ui.screens.tasks.nextUp
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.TextStyle
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +60,7 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     onStartFocus: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTasks: () -> Unit = {},
 ) {
     val term = state.current
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
@@ -96,6 +104,9 @@ fun HomeScreen(
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+
+            val zone = ZoneId.systemDefault()
+            nextUp(state.workItems, zone, LocalDate.now(zone))?.let { (item, line) -> NextUpCard(item, line, zone, onOpenTasks) }
         }
 
         ExtendedFloatingActionButton(
@@ -169,6 +180,31 @@ private fun GwaPill(
                             contentDescription = "GWA ${if (showAll) allGwa else termGwa}"
                         },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextUpCard(item: WorkItem, line: String, zone: ZoneId, onClick: () -> Unit) {
+    val day = item.dueDay(zone)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        color = AkColor.Inverse,
+        contentColor = AkColor.OnInverse,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Next up: ${item.title}, $line. Open tasks" },
+    ) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(18.dp), color = AkColor.InverseRaised) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(day.month.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale).uppercase(), style = MaterialTheme.typography.labelSmall, color = AkColor.InverseMuted)
+                    Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = AkColor.InverseMuted)
             }
         }
     }

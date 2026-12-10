@@ -141,6 +141,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onOpenSubject = openSubject,
                         onOpenProfile = { navController.openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
+                        onOpenTasks = { navController.openTab(Destination.Tasks) },
                     )
                 }
             }
