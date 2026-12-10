@@ -136,7 +136,7 @@ object GradingEngine {
     private fun midtermOnlyStanding(midterm: BigDecimal, weights: Weights, passingGrade: BigDecimal): Standing {
         val toPass = neededFinalGrade(midterm, passingGrade, weights, passingGrade)
         val next = nextMilestoneUp(midterm)
-        val forNext = next?.let { neededFinalGrade(midterm, it, weights, passingGrade).neededGrade }
+        val forNext = next?.let { neededFinalGrade(midterm, it, weights, passingGrade).releasable }
         return Standing.MidtermOnly(midterm, toPass, next, forNext)
     }
 
@@ -208,7 +208,13 @@ data class SubjectGradeResult(
 
 enum class NeededStatus { REACHABLE, ANY_PASSING_GRADE, NOT_REACHABLE }
 
-data class NeededGradeResult(val neededGrade: BigDecimal?, val status: NeededStatus)
+data class NeededGradeResult(val neededGrade: BigDecimal?, val status: NeededStatus) {
+    /**
+     * The worst grade a teacher can release (a quarter mark) that still meets the target;
+     * [neededGrade] stays as the exact basis. Mirrors the API's `requiredGrade` (baseline D7).
+     */
+    val releasable: BigDecimal? get() = neededGrade?.let { n -> GradingEngine.MILESTONES.lastOrNull { it <= n } }
+}
 
 data class GwaSubject(
     val units: BigDecimal,

@@ -295,7 +295,7 @@ private fun heroText(s: Subject, target: BigDecimal): HeroText = when (s.status)
         val mid = (s.midterm as PeriodGrade.Value).grade
         val need = GradingEngine.neededFinalGrade(mid, target, s.weights)
         val value = when (need.status) {
-            NeededStatus.REACHABLE -> need.neededGrade!!.gradeText()
+            NeededStatus.REACHABLE -> need.releasable!!.gradeText()
             NeededStatus.ANY_PASSING_GRADE -> "Pass"
             NeededStatus.NOT_REACHABLE -> "—"
         }
@@ -408,8 +408,14 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
         }
         val (answer, sentence, bg, ink) = when (need.status) {
             NeededStatus.REACHABLE -> {
-                val lands = GradingEngine.subjectGrade(subject.midterm, PeriodGrade.Value(need.neededGrade!!), subject.weights).finalGrade!!
-                Quad(need.neededGrade.gradeText(), "or better on the final lands you at ${lands.gradeText()}.", AkColor.Tertiary, Color.White)
+                val give = need.releasable!!
+                val lands = GradingEngine.subjectGrade(subject.midterm, PeriodGrade.Value(give), subject.weights).finalGrade!!
+                Quad(
+                    give.gradeText(),
+                    "or better on the final lands you at ${lands.gradeText()}. Exactly ${need.neededGrade!!.gradeText()} or better meets ${target.gradeText()}.",
+                    AkColor.Tertiary,
+                    Color.White,
+                )
             }
             NeededStatus.ANY_PASSING_GRADE -> Quad("Any pass", "Even a 3.00 final keeps you at or above ${target.gradeText()}.", AkColor.TertiaryContainer, AkColor.OnTertiaryContainer)
             NeededStatus.NOT_REACHABLE -> {
@@ -432,7 +438,7 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
         }
         val passText = when (toPass.status) {
             NeededStatus.ANY_PASSING_GRADE -> "any passing final."
-            NeededStatus.REACHABLE -> "a ${toPass.neededGrade!!.gradeText()} final or better."
+            NeededStatus.REACHABLE -> "a ${toPass.releasable!!.gradeText()} final or better."
             NeededStatus.NOT_REACHABLE -> "not possible with this midterm."
         }
         Text("To pass: $passText", style = MaterialTheme.typography.bodyMedium)
