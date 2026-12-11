@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.addsubject
 
+import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.Sfx
 import com.akadi.studenthub.ui.components.LocalSfx
@@ -76,6 +77,7 @@ fun AddSubjectScreen(
     modifier: Modifier = Modifier,
     initial: NewSubject = NewSubject(""),
     editing: Boolean = false,
+    others: List<Subject> = emptyList(),
 ) {
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var code by rememberSaveable { mutableStateOf(initial.code) }
@@ -86,7 +88,7 @@ fun AddSubjectScreen(
 
     val shape = SubjectShape.entries[shapeIndex]
     val input = NewSubject(name, code, units, shape, Weights(BigDecimal(midterm), BigDecimal(100 - midterm)))
-    val errors = if (tried) input.validate() else SubjectErrors()
+    val errors = if (tried) input.validate(others) else SubjectErrors()
     var fails by rememberSaveable { mutableIntStateOf(0) }
     val sfx = LocalSfx.current
 
@@ -154,7 +156,7 @@ fun AddSubjectScreen(
         Button(
             onClick = {
                 tried = true
-                if (input.validate().isEmpty) onAdd(input) else { fails++; sfx(Sfx.Error) }
+                if (input.validate(others).isEmpty) onAdd(input) else { fails++; sfx(Sfx.Error) }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),

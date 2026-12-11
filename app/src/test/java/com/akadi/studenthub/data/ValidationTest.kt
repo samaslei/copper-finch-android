@@ -47,4 +47,14 @@ class ValidationTest {
         assertNotNull(NewSubject("Thesis", units = 7).validate().units)
         assertNull(NewSubject("Thesis", units = 6).validate().units)
     }
+
+    @Test
+    fun twoSubjectsInASemesterCantShareANameOrOfferingNumber() {
+        val others = listOf(Subject("s1", "Calculus II", "MATH 2-04", 3, com.akadi.studenthub.ui.shapes.SubjectShape.Arch))
+        assertEquals("You already have calculus  ii this semester.", NewSubject(" calculus  ii ").validate(others).name)
+        assertEquals("Calculus II already uses math 2-04.", NewSubject("Physics", "math 2-04").validate(others).code)
+        // A new name and code pass, and an empty code never clashes.
+        assertTrue(NewSubject("Physics", "PHYS 101").validate(others).isEmpty)
+        assertTrue(NewSubject("Physics").validate(others + others[0].copy(id = "s2", name = "PE", code = "")).isEmpty)
+    }
 }
