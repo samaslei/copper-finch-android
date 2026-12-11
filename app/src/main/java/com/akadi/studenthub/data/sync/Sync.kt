@@ -1,5 +1,11 @@
 package com.akadi.studenthub.data.sync
 
+import kotlin.time.Duration
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +33,10 @@ import java.net.URLEncoder
 import java.time.Instant
 
 /** A sync failure; [message] is shown on Profile as is. */
+/** Emits once the value has stayed put for [quiet], skipping the first value (the records as loaded). */
+@OptIn(FlowPreview::class)
+fun <T> Flow<T>.settledChanges(quiet: Duration): Flow<T> = distinctUntilChanged().drop(1).debounce(quiet)
+
 class SyncException(message: String) : Exception(message)
 
 /** The Copper Finch API, called with the signed-in student's token. */

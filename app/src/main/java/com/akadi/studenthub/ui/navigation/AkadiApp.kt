@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.navigation
 
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.akadi.studenthub.data.sync.settledChanges
+import kotlin.time.Duration.Companion.seconds
 import com.akadi.studenthub.ui.screens.profile.SignInSheet
 import com.akadi.studenthub.ui.screens.start.CoachAccount
 import androidx.compose.foundation.layout.Column
@@ -114,9 +117,14 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val account = container.account
     val sync = container.sync
     val scope = rememberCoroutineScope()
-    // Sync at start and right after signing in.
+    // Auto sync: when the app opens or comes back, right after signing in, and a few seconds after any change.
     val userId = account.session?.userId
-    LaunchedEffect(userId) { if (userId != null && sync.configured) sync.run() }
+    val canSync = userId != null && sync.configured
+    LifecycleStartEffect(userId) {
+        if (canSync) scope.launch { sync.run() }
+        onStopOrDispose {}
+    }
+    LaunchedEffect(userId) { if (canSync) vm.state.settledChanges(3.seconds).collect { sync.run() } }
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
