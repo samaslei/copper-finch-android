@@ -261,6 +261,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     AddSubjectScreen(
                         termLabel = term.label,
                         initial = NewSubject("", weights = settings.weights),
+                        others = term.subjects,
                         onAdd = { input ->
                             vm.addSubject(term.id, input) { id ->
                                 coach(CoachEvent.SubjectAdded)
@@ -297,6 +298,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             termLabel = s.termOf(subject.id)?.label.orEmpty(),
                             initial = NewSubject(subject.name, subject.code, subject.units, subject.shape, subject.weights),
                             editing = true,
+                            others = s.termOf(subject.id)?.subjects.orEmpty().filter { it.id != subject.id },
                             onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack() } },
                             onBack = { navController.popBackStack() },
                         )

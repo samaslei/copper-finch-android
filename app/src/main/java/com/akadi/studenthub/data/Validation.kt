@@ -16,13 +16,23 @@ object Limits {
     const val YEAR_MAX = 2100
 }
 
-fun NewSubject.validate(): SubjectErrors = SubjectErrors(
+/** Names and codes compare without case or extra spaces, so "Calculus  ii" matches "Calculus II". */
+private fun String.key() = trim().replace(Regex("\\s+"), " ").lowercase()
+
+/** Checks the fields, and that no [others] in the same semester already uses this name or offering number. */
+fun NewSubject.validate(others: List<Subject> = emptyList()): SubjectErrors = SubjectErrors(
     name = when {
         name.isBlank() -> "Enter the subject's name."
         name.trim().length > Limits.NAME_MAX -> "Keep the name under ${Limits.NAME_MAX} characters."
+        others.any { it.name.key() == name.key() } -> "You already have ${name.trim()} this semester."
         else -> null
     },
-    code = if (code.trim().length > Limits.CODE_MAX) "Keep the code under ${Limits.CODE_MAX} characters." else null,
+    code = when {
+        code.trim().length > Limits.CODE_MAX -> "Keep the code under ${Limits.CODE_MAX} characters."
+        code.isNotBlank() && others.any { it.code.key() == code.key() } ->
+            "${others.first { it.code.key() == code.key() }.name} already uses ${code.trim()}."
+        else -> null
+    },
     units = if (units !in Limits.UNITS_MIN..Limits.UNITS_MAX) {
         "Units must be from ${Limits.UNITS_MIN} to ${Limits.UNITS_MAX}."
     } else {
