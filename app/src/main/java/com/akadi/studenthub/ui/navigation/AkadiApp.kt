@@ -315,6 +315,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 if (state == null) LoadingState() else FocusScreen(
                     state,
                     workMinutes = settings.pomodoroMinutes,
+                    breakMinutes = settings.breakMinutes,
                     actions = FocusActions(
                         start = { mode, subject ->
                             vm.startFocus(mode, subject, settings.pomodoroMinutes * 60, settings.breakMinutes * 60)
@@ -323,6 +324,8 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         },
                         setRunning = vm::setFocusRunning,
                         end = vm::endFocus,
+                        setWorkMinutes = { settings.pomodoroMinutes = it },
+                        setBreakMinutes = { settings.breakMinutes = it },
                     ),
                 )
             }

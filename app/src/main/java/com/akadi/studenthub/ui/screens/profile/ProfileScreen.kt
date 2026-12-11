@@ -144,21 +144,6 @@ fun ProfileScreen(
             note = "Midterm / final for new subjects. Each subject can still change its own.",
         )
 
-        Section("Focus")
-        val p = settings.pomodoroMinutes
-        Counter(
-            "Pomodoro length", "$p minutes", "Shorter", "Longer",
-            canLess = p > 5, canMore = p < 90,
-            onLess = { settings.pomodoroMinutes = p - 5; coach(CoachEvent.SettingChanged) }, onMore = { settings.pomodoroMinutes = p + 5; coach(CoachEvent.SettingChanged) },
-        )
-        val b = settings.breakMinutes
-        Counter(
-            "Break length", "$b minutes", "Shorter break", "Longer break",
-            canLess = b > 1, canMore = b < 30,
-            onLess = { settings.breakMinutes = b - 1; coach(CoachEvent.SettingChanged) }, onMore = { settings.breakMinutes = b + 1; coach(CoachEvent.SettingChanged) },
-            note = "Used by sessions you start from now on.",
-        )
-
         Section("Sound")
         Card {
             val on = settings.sound == 1

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.focus
 
+import com.akadi.studenthub.ui.screens.addsubject.Counter
 import kotlin.math.abs
 import com.akadi.studenthub.ui.shapes.toComposeShape
 import androidx.compose.ui.graphics.addOutline
@@ -80,11 +81,13 @@ data class FocusActions(
     val start: (FocusMode, String?) -> Unit = { _, _ -> },
     val setRunning: (String, Boolean) -> Unit = { _, _ -> },
     val end: (String) -> Unit = {},
+    val setWorkMinutes: (Int) -> Unit = {},
+    val setBreakMinutes: (Int) -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modifier: Modifier = Modifier) {
+fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modifier: Modifier = Modifier, breakMinutes: Int = 5) {
     val active = state.focusSessions.lastOrNull { it.active }
     var now by remember { mutableStateOf(Instant.now()) }
     // Redraw only; the time itself comes from stored timestamps.
@@ -195,6 +198,20 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                     Text("End", style = MaterialTheme.typography.labelLarge, color = AkColor.Ink)
                 }
             }
+        }
+
+        // Lengths are set before a Pomodoro starts; a running one keeps the lengths it started with.
+        if (active == null && shownMode == FocusMode.Pomodoro) {
+            Counter(
+                "Focus length", "$workMinutes minutes", "Shorter focus", "Longer focus",
+                canLess = workMinutes > 5, canMore = workMinutes < 90,
+                onLess = { actions.setWorkMinutes(workMinutes - 5) }, onMore = { actions.setWorkMinutes(workMinutes + 5) },
+            )
+            Counter(
+                "Break length", "$breakMinutes minutes", "Shorter break", "Longer break",
+                canLess = breakMinutes > 1, canMore = breakMinutes < 30,
+                onLess = { actions.setBreakMinutes(breakMinutes - 1) }, onMore = { actions.setBreakMinutes(breakMinutes + 1) },
+            )
         }
 
         if (subjects.isNotEmpty()) {
