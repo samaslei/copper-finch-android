@@ -1,10 +1,18 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.screens.tasks.dueLabel
+import com.akadi.studenthub.ui.components.Tile
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
-import com.akadi.studenthub.ui.components.AkFab
-import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.ui.screens.tasks.nextUp
 import java.time.LocalDate
 import java.time.ZoneId
@@ -23,9 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,7 +46,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.akadi.studenthub.data.AkadiState
@@ -69,55 +73,99 @@ fun HomeScreen(
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
     var allTerms by rememberSaveable { mutableIntStateOf(0) }
     val coach = LocalCoach.current
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val counted = term.gwa.gradedUnits.toInt()
+    val units = term.gwa.totalUnits.toInt() - droppedUnits(term.subjects)
 
-    Box(modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("akadi", style = MaterialTheme.typography.headlineSmall, color = AkColor.Primary, modifier = Modifier.padding(start = 4.dp))
-                Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
-                    Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        Text("Guest · Sync", style = MaterialTheme.typography.labelLarge)
-                    }
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("akadi", style = MaterialTheme.typography.headlineSmall, color = AkColor.Primary, modifier = Modifier.padding(start = 4.dp))
+            Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
+                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Text("Guest · Sync", style = MaterialTheme.typography.labelLarge)
                 }
             }
-
-            Text(
-                headline(active),
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-            )
-
-            GwaPill(
-                showAll = allTerms == 1,
-                onScope = { allTerms = it; coach(CoachEvent.ScopeChanged) },
-                termGwa = term.gwa.gwa?.gradeText() ?: "—",
-                termNote = "${term.gwa.gradedUnits.toInt()} of ${term.gwa.totalUnits.toInt() - droppedUnits(term.subjects)} units counted",
-                allGwa = cumulativeGwa(state.terms).gwa?.gradeText() ?: "—",
-                allNote = "${state.terms.size} semesters · ${cumulativeGwa(state.terms).gradedUnits.toInt()} units",
-            )
-
-            active.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { SubjectTile(it, onClick = { onOpenSubject(it.id) }, modifier = Modifier.weight(1f)) }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-
-            val zone = ZoneId.systemDefault()
-            nextUp(state.workItems, zone, LocalDate.now(zone))?.let { (item, line) -> NextUpCard(item, line, zone, onOpenTasks) }
         }
 
-        AkFab("Focus", Icons.Outlined.Timer, onClick = onStartFocus, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        Text(
+            headline(active),
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp).semantics { heading() },
+        )
+
+        val showAll = allTerms == 1
+        val all = cumulativeGwa(state.terms)
+        GwaTile(
+            showAll = showAll,
+            onScope = { allTerms = it; coach(CoachEvent.ScopeChanged) },
+            gwa = (if (showAll) all.gwa else term.gwa.gwa)?.gradeText(),
+            note = if (showAll) "${state.terms.size} semesters · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
+            hint = gwaHint(active),
+            progress = if (showAll || units == 0) null else counted.toFloat() / units,
+        )
+
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val next = nextUp(state.workItems, zone, today)
+            Tile(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTasks) {
+                Text("Next due", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                if (next != null) {
+                    val day = next.first.dueDay(zone)
+                    Text("${day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale)} ${day.dayOfMonth}", style = MaterialTheme.typography.headlineSmall)
+                    Text(next.first.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(next.second, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Text("Nothing due", style = MaterialTheme.typography.titleSmall)
+                    Text("Add a task", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                }
+            }
+            Tile(Modifier.weight(1f).fillMaxHeight(), color = AkColor.TertiaryContainer, contentColor = AkColor.OnTertiaryContainer) {
+                Text("Focus", style = MaterialTheme.typography.labelMedium)
+                Text("Pomodoro timer", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = onStartFocus,
+                    colors = ButtonDefaults.buttonColors(containerColor = AkColor.Tertiary, contentColor = AkColor.OnPrimary),
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Start focus" },
+                ) { Text("Start", style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+
+        if (active.isNotEmpty()) {
+            val watch = active.filter { it.status == SubjectState.MidtermOnly || it.status == SubjectState.Inc || it.standing is Standing.Failing }
+            Tile(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (watch.isEmpty()) "All on track" else "${watch.size} to watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                    Text("${active.size} ${if (active.size == 1) "subject" else "subjects"} · $units units", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                }
+                watch.ifEmpty { active }.forEach { WatchRow(it, onClick = { onOpenSubject(it.id) }) }
+            }
+        }
+
+        val exam = state.workItems.filter { it.type.isEvent && !it.done && it.dueDay(zone) >= today }.minByOrNull { it.dueDay(zone) }
+        Tile(Modifier.fillMaxWidth(), color = AkColor.Surface, onClick = onOpenTasks) {
+            Text("Next exam", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+            Text(
+                exam?.let { "${it.title} · ${dueLabel(it, zone, today).substringBefore(" · ")}" } ?: "None on your list",
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
     }
 }
 
 private fun droppedUnits(subjects: List<Subject>) = subjects.filter { it.dropped }.sumOf { it.units }
+
+/** What to do to get a GWA estimate, when the term has none yet. */
+private fun gwaHint(active: List<Subject>): String =
+    active.firstOrNull { it.status == SubjectState.MidtermOnly || it.status == SubjectState.Ungraded }
+        ?.let { "Add a final grade to ${it.name} to see your estimate." }
+        ?: if (active.isEmpty()) "Add your subjects on the Subjects tab to see your estimate." else "Finish a subject's grades to see your estimate."
 
 private val WORDS = listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
 
@@ -131,108 +179,65 @@ private fun headline(active: List<Subject>): String {
 }
 
 @Composable
-private fun GwaPill(
-    showAll: Boolean,
-    onScope: (Int) -> Unit,
-    termGwa: String,
-    termNote: String,
-    allGwa: String,
-    allNote: String,
-) {
-    Surface(shape = RoundedCornerShape(32.dp), color = AkColor.Inverse, contentColor = AkColor.OnInverse) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = AkColor.InverseRaised) {
-                    Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        listOf("This term", "All terms").forEachIndexed { i, label ->
-                            MorphChip(
-                                label = label,
-                                selected = (i == 1) == showAll,
-                                onClick = { onScope(i) },
-                                selectedColor = AkColor.OnInverse,
-                                onSelectedColor = AkColor.Ink,
-                                idleColor = AkColor.InverseRaised,
-                                onIdleColor = AkColor.InverseMuted,
-                                selectedIsPill = true,
-                                minHeight = 40.dp,
-                            )
-                        }
-                    }
+private fun GwaTile(showAll: Boolean, onScope: (Int) -> Unit, gwa: String?, note: String, hint: String, progress: Float?) {
+    Tile(Modifier.fillMaxWidth(), color = AkColor.Inverse, contentColor = AkColor.OnInverse) {
+        Surface(shape = RoundedCornerShape(50), color = AkColor.InverseRaised) {
+            Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf("This term", "All terms").forEachIndexed { i, label ->
+                    MorphChip(
+                        label = label,
+                        selected = (i == 1) == showAll,
+                        onClick = { onScope(i) },
+                        selectedColor = AkColor.OnInverse,
+                        onSelectedColor = AkColor.Ink,
+                        idleColor = AkColor.InverseRaised,
+                        onIdleColor = AkColor.InverseMuted,
+                        selectedIsPill = true,
+                        minHeight = 40.dp,
+                    )
                 }
-                Text(if (showAll) allNote else termNote, style = MaterialTheme.typography.labelSmall, color = AkColor.InverseMuted, modifier = Modifier.padding(start = 8.dp))
             }
-            Surface(shape = RoundedCornerShape(50), color = AkColor.Primary, contentColor = AkColor.OnPrimary) {
-                RollingText(
-                    if (showAll) allGwa else termGwa,
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier
-                        .padding(horizontal = 18.dp, vertical = 6.dp)
-                        .semantics {
-                            liveRegion = LiveRegionMode.Polite
-                            contentDescription = "GWA ${if (showAll) allGwa else termGwa}"
-                        },
-                )
-            }
+        }
+        Text("Estimated GWA · $note", style = MaterialTheme.typography.labelMedium, color = AkColor.InverseMuted, modifier = Modifier.padding(top = 6.dp))
+        if (gwa != null) {
+            RollingText(
+                gwa,
+                style = MaterialTheme.typography.displayMedium,
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = "GWA $gwa"
+                },
+            )
+        } else {
+            Text("No estimate yet", style = MaterialTheme.typography.headlineSmall)
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = AkColor.InverseMuted)
+        }
+        if (progress != null && gwa != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = AkColor.PrimaryLight,
+                trackColor = AkColor.InverseRaised,
+                drawStopIndicator = {},
+            )
         }
     }
 }
 
 @Composable
-private fun NextUpCard(item: WorkItem, line: String, zone: ZoneId, onClick: () -> Unit) {
-    val day = item.dueDay(zone)
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
-        color = AkColor.Inverse,
-        contentColor = AkColor.OnInverse,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Next up: ${item.title}, $line. Open tasks" },
-    ) {
-        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(18.dp), color = AkColor.InverseRaised) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(day.month.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale).uppercase(), style = MaterialTheme.typography.labelSmall, color = AkColor.InverseMuted)
-                    Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
-                }
+private fun WatchRow(subject: Subject, onClick: () -> Unit) {
+    val (kicker, value, caption) = tileText(subject)
+    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.heightIn(min = 56.dp).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ShapeBadge(subject.shape, 48.dp) {
+                Text(value, style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
             }
             Column(Modifier.weight(1f)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium)
-                Text(line, style = MaterialTheme.typography.bodySmall, color = AkColor.InverseMuted)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val (kicker, value, caption) = tileText(subject)
-    Surface(
-        onClick = onClick,
-        modifier = modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(28.dp),
-        color = AkColor.SurfaceLow,
-    ) {
-        Column(
-            Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 14.dp).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            ShapeBadge(subject.shape, 108.dp) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (kicker != null) Text(kicker, style = MaterialTheme.typography.labelSmall, color = subject.shape.onFill)
-                    Text(value, style = MaterialTheme.typography.headlineMedium, color = subject.shape.onFill)
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(subject.name, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+                Text(subject.name, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    caption,
+                    if (kicker != null) "Needs $value $caption" else caption,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (subject.status == SubjectState.Inc) AkColor.IncText else AkColor.Muted,
-                    textAlign = TextAlign.Center,
+                    color = if (kicker != null) AkColor.Primary else if (subject.status == SubjectState.Inc) AkColor.IncText else AkColor.Muted,
                 )
             }
         }
