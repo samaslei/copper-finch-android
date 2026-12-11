@@ -169,6 +169,28 @@ fun ProfileScreen(
             }
         }
 
+        Section("Accessibility")
+        val size = settings.textSize
+        Counter(
+            "Text size", Settings.TEXT_SIZES[size.coerceIn(Settings.TEXT_SIZES.indices)], "Smaller text", "Bigger text",
+            canLess = size > 0, canMore = size < Settings.TEXT_SIZES.lastIndex,
+            onLess = { settings.textSize = size - 1 }, onMore = { settings.textSize = size + 1 },
+            note = "Adds to your phone's own font size.",
+        )
+        Card {
+            val on = settings.highContrast == 1
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { settings.highContrast = if (it) 1 else 0 },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("High contrast", style = MaterialTheme.typography.bodyLarge)
+                    Text("Darker text, accents and borders.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                }
+                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+            }
+        }
+
         Section("Help and feedback")
         Card {
             TextButton(onClick = onReplayTour, modifier = Modifier.heightIn(min = 48.dp)) {

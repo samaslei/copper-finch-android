@@ -6,6 +6,9 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -16,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-private val AkadiColors = lightColorScheme(
+private fun akadiColors() = lightColorScheme(
     primary = AkColor.Primary,
     onPrimary = AkColor.OnPrimary,
     primaryContainer = AkColor.PrimaryContainer,
@@ -125,11 +128,15 @@ private val AkadiShapes = Shapes(
 
 /** Light theme only for now; B4 is the candidate dark palette. */
 @Composable
-fun AkadiTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = AkadiColors,
-        typography = AkadiTypography,
-        shapes = AkadiShapes,
-        content = content,
-    )
+fun AkadiTheme(textScale: Float = 1f, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    // textScale stacks on the phone's own font size setting.
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * textScale)) {
+        MaterialTheme(
+            colorScheme = akadiColors(),
+            typography = AkadiTypography,
+            shapes = AkadiShapes,
+            content = content,
+        )
+    }
 }
