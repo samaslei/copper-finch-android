@@ -129,7 +129,7 @@ val COACH_STEPS = listOf(
     ),
     CoachStep(
         CoachEvent.SettingChanged, "Make it yours",
-        "In Profile, change your Pomodoro length or default weights. Profile is also where you sign in to back up, send feedback, and replay this tutorial.",
+        "In Profile, change the default midterm and final weights. Profile is also where you sign in to back up, send feedback, and replay this tutorial.",
         CoachPlace.Profile,
     ),
 )

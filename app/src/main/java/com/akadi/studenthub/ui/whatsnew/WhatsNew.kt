@@ -23,6 +23,7 @@ val RELEASES = listOf(
         10_003, "ACN.01.0.003",
         listOf(
             "Bigger text and high contrast: find them on Profile under Accessibility.",
+            "Set your focus and break lengths right on the Focus tab.",
         ),
     ),
 )
