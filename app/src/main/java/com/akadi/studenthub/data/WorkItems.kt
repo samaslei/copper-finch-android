@@ -1,5 +1,7 @@
 package com.akadi.studenthub.data
 
+import java.time.temporal.TemporalAdjusters
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -60,3 +62,7 @@ fun WorkInput.titleError(): String? = when {
     title.trim().length > TITLE_MAX -> "Keep it under $TITLE_MAX characters."
     else -> null
 }
+
+/** The last day of [today]'s calendar week, for a week that starts on [firstDay] (Sunday in the Philippines). */
+fun endOfWeek(today: LocalDate, firstDay: DayOfWeek): LocalDate =
+    today.with(TemporalAdjusters.nextOrSame(firstDay.minus(1)))
