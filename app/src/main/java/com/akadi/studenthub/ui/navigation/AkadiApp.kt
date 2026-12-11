@@ -32,14 +32,9 @@ import com.akadi.studenthub.data.sync.deleteAccount
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -91,6 +86,7 @@ private const val ADD_SUBJECT_ROUTE = "subjects/new"
 private const val EDIT_SUBJECT_ROUTE = "subject/{id}/edit"
 private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE, EDIT_SUBJECT_ROUTE)
 private val SLIDE = tween<IntOffset>(300, easing = FastOutSlowInEasing)
+private val RISE = tween<IntOffset>(280, easing = FastOutSlowInEasing)
 
 private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -163,27 +159,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showBar) {
-                NavigationBar(containerColor = AkColor.Surface) {
-                    Destination.entries.forEach { dest ->
-                        val selected = current?.hierarchy?.any { it.route == dest.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navController.openTab(dest) },
-                            icon = { Icon(dest.icon, contentDescription = null) },
-                            label = {
-                                val style = MaterialTheme.typography.labelSmall
-                                Text(dest.label, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize))
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = AkColor.OnPrimaryContainer,
-                                selectedTextColor = AkColor.OnPrimaryContainer,
-                                indicatorColor = AkColor.PrimaryLight,
-                                unselectedIconColor = AkColor.Muted,
-                                unselectedTextColor = AkColor.Muted,
-                            ),
-                        )
-                    }
-                }
+                InkPillBar(
+                    selected = Destination.entries.firstOrNull { d -> current?.hierarchy?.any { it.route == d.route } == true },
+                    onOpen = navController::openTab,
+                )
             }
         },
     ) { padding ->
@@ -222,8 +201,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
             navController = navController,
             startDestination = Destination.Home.route,
             modifier = Modifier.weight(1f),
-            // Subject screens slide in from the right over a list that eases back; tabs fade.
-            enterTransition = { if (targetState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { it } else fadeIn(tween(200)) },
+            // Subject screens slide in from the right over a list that eases back; a new tab rises in as the capsule glides.
+            enterTransition = {
+                if (targetState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { it } else slideInVertically(RISE) { it / 40 } + fadeIn(tween(280))
+            },
             exitTransition = {
                 if (targetState.destination.route in NO_BAR) slideOutHorizontally(SLIDE) { -it / 4 } + fadeOut(tween(200)) else fadeOut(tween(150))
             },
