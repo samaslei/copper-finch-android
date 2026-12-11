@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.tasks
 
+import com.akadi.studenthub.data.endOfWeek
+import java.time.temporal.WeekFields
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.runtime.mutableIntStateOf
 import com.akadi.studenthub.ui.components.Sfx
 import com.akadi.studenthub.ui.components.LocalSfx
@@ -117,7 +120,8 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
     val exams = state.workItems.filter { it.type.isEvent }
     val todos = state.workItems.filter { !it.type.isEvent }.sortedBy { it.done }
     val open = todos.count { !it.done }
-    val examsThisWeek = exams.count { !it.done && it.dueDay(zone) in today..today.plusDays(6) }
+    val weekEnd = endOfWeek(today, WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek)
+    val examsThisWeek = exams.count { !it.done && it.dueDay(zone) in today..weekEnd }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
 
