@@ -1,6 +1,17 @@
 package com.akadi.studenthub.ui.navigation
 
-import androidx.compose.animation.animateColorAsState
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -24,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,47 +42,50 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.akadi.studenthub.ui.theme.AkColor
 
-/** +1 when [to] sits right of [from] in the bar, -1 when left, 0 when either isn't a tab. */
-fun tabDirection(from: String?, to: String?): Int {
-    val a = Destination.entries.indexOfFirst { it.route == from }
-    val b = Destination.entries.indexOfFirst { it.route == to }
-    return if (a < 0 || b < 0) 0 else b.compareTo(a)
-}
-
-/** The floating ink pill: the active tab grows into a copper capsule with its name; the rest are icons. */
+/** The floating ink pill: a copper capsule glides to the active tab, which shows its name; the rest are icons. */
 @Composable
 fun InkPillBar(selected: Destination?, onOpen: (Destination) -> Unit) {
-    Row(
+    val density = LocalDensity.current
+    // Each tab's left edge and width in the row, so the capsule can glide between them.
+    val spots = remember { mutableStateMapOf<Destination, Pair<Int, Int>>() }
+    val spot = selected?.let { spots[it] }
+    val glide = spring<Dp>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
+    val x by animateDpAsState(with(density) { (spot?.first ?: 0).toDp() }, glide, label = "capsuleX")
+    val w by animateDpAsState(with(density) { (spot?.second ?: 0).toDp() }, glide, label = "capsuleW")
+    Box(
         Modifier
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
             .fillMaxWidth()
             .shadow(12.dp, CircleShape)
             .background(AkColor.Inverse, CircleShape)
-            .padding(6.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(6.dp),
     ) {
-        Destination.entries.forEach { dest ->
-            val on = dest == selected
-            val fill by animateColorAsState(if (on) AkColor.Primary else Color.Transparent, tween(250), label = "tab")
-            Row(
-                Modifier
-                    .height(52.dp)
-                    .clip(CircleShape)
-                    .background(fill)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onOpen(dest) })
-                    // The name is drawn only on the active tab, so the others carry it for screen readers.
-                    .then(if (on) Modifier else Modifier.semantics { contentDescription = dest.label })
-                    .animateContentSize(tween(250))
-                    .padding(horizontal = if (on) 18.dp else 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(dest.icon, contentDescription = null, tint = if (on) AkColor.OnPrimary else AkColor.InverseMuted)
-                if (on) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(dest.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = AkColor.OnPrimary, maxLines = 1)
+        if (spot != null) Box(Modifier.offset(x = x).width(w).height(52.dp).background(AkColor.Primary, CircleShape))
+        Row(
+            Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Destination.entries.forEach { dest ->
+                val on = dest == selected
+                Row(
+                    Modifier
+                        .height(52.dp)
+                        .clip(CircleShape)
+                        .onPlaced { spots[dest] = it.positionInParent().x.roundToInt() to it.size.width }
+                        .selectable(selected = on, role = Role.Tab, onClick = { onOpen(dest) })
+                        // The name is drawn only on the active tab, so the others carry it for screen readers.
+                        .then(if (on) Modifier else Modifier.semantics { contentDescription = dest.label })
+                        .animateContentSize(tween(300))
+                        .padding(horizontal = if (on) 18.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(dest.icon, contentDescription = null, tint = if (on) AkColor.OnPrimary else AkColor.InverseMuted)
+                    if (on) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(dest.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = AkColor.OnPrimary, maxLines = 1)
+                    }
                 }
             }
         }

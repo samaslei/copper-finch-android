@@ -86,6 +86,7 @@ private const val ADD_SUBJECT_ROUTE = "subjects/new"
 private const val EDIT_SUBJECT_ROUTE = "subject/{id}/edit"
 private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE, EDIT_SUBJECT_ROUTE)
 private val SLIDE = tween<IntOffset>(300, easing = FastOutSlowInEasing)
+private val RISE = tween<IntOffset>(280, easing = FastOutSlowInEasing)
 
 private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -200,14 +201,12 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
             navController = navController,
             startDestination = Destination.Home.route,
             modifier = Modifier.weight(1f),
-            // Subject screens slide in from the right over a list that eases back; tabs slide a little toward where they sit in the bar.
+            // Subject screens slide in from the right over a list that eases back; a new tab rises in as the capsule glides.
             enterTransition = {
-                val dir = tabDirection(initialState.destination.route, targetState.destination.route)
-                if (targetState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { it } else slideInHorizontally(SLIDE) { dir * it / 5 } + fadeIn(tween(200))
+                if (targetState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { it } else slideInVertically(RISE) { it / 40 } + fadeIn(tween(280))
             },
             exitTransition = {
-                val dir = tabDirection(initialState.destination.route, targetState.destination.route)
-                if (targetState.destination.route in NO_BAR) slideOutHorizontally(SLIDE) { -it / 4 } + fadeOut(tween(200)) else slideOutHorizontally(SLIDE) { -dir * it / 5 } + fadeOut(tween(150))
+                if (targetState.destination.route in NO_BAR) slideOutHorizontally(SLIDE) { -it / 4 } + fadeOut(tween(200)) else fadeOut(tween(150))
             },
             popEnterTransition = {
                 if (initialState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { -it / 4 } + fadeIn(tween(200)) else fadeIn(tween(200))
