@@ -1,0 +1,55 @@
+package com.akadi.studenthub.ui.whatsnew
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.akadi.studenthub.ui.theme.AkColor
+
+/** One app version's notes; [code] is its versionCode. */
+data class Release(val code: Int, val name: String, val notes: List<String>)
+
+/** Newest first. When you bump the version in app/build.gradle.kts, add its entry here in plain words. */
+val RELEASES = listOf(
+    Release(
+        10_003, "ACN.01.0.003",
+        listOf(
+            "Bigger text and high contrast: find them on Profile under Accessibility.",
+        ),
+    ),
+)
+
+/** Releases after the one the student last saw, up to the installed one, newest first. */
+fun unseen(seen: Int, installed: Int, releases: List<Release> = RELEASES): List<Release> =
+    releases.filter { it.code in (seen + 1)..installed }
+
+@Composable
+fun WhatsNewDialog(releases: List<Release>, onDone: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("What's new") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                releases.forEach { release ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(release.name, style = MaterialTheme.typography.labelLarge, color = AkColor.Muted)
+                        release.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Got it", color = AkColor.Primary)
+            }
+        },
+    )
+}

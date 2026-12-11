@@ -23,6 +23,9 @@ class Settings(private val prefs: SharedPreferences) {
     /** 0 while the guide's welcome is showing, else the 1-based guide step the student is on. */
     var tourStep by pref("tour_step", 0)
 
+    /** versionCode whose What's new the student last saw; set on first run so new installs skip it. */
+    var seenVersion by pref("seen_version", 0)
+
     /** 1 plays the app's short sounds; they're still skipped when the phone is on silent or vibrate. */
     var sound by pref("sound", 1)
 
