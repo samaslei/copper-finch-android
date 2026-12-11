@@ -26,6 +26,14 @@ class Settings(private val prefs: SharedPreferences) {
     /** 1 plays the app's short sounds; they're still skipped when the phone is on silent or vibrate. */
     var sound by pref("sound", 1)
 
+    /** 0 Default, 1 Large, 2 Largest; scales all text on top of the phone's font size. */
+    var textSize by pref("text_size", 0)
+
+    /** 1 darkens secondary text, accents and borders for stronger contrast. */
+    var highContrast by pref("high_contrast", 0)
+
+    val textScale get() = TEXT_SCALES[textSize.coerceIn(TEXT_SCALES.indices)]
+
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))
 
     fun reset() {
@@ -40,5 +48,10 @@ class Settings(private val prefs: SharedPreferences) {
             state.intValue = value
             prefs.edit { putInt(key, value) }
         }
+    }
+
+    companion object {
+        val TEXT_SCALES = listOf(1f, 1.15f, 1.3f)
+        val TEXT_SIZES = listOf("Default", "Large", "Largest")
     }
 }
