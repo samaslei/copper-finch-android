@@ -1,5 +1,11 @@
 package com.akadi.studenthub.ui.screens.tasks
 
+import com.akadi.studenthub.ui.components.AddTile
+import com.akadi.studenthub.ui.components.Tile
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import com.akadi.studenthub.data.endOfWeek
 import java.time.temporal.WeekFields
 import androidx.compose.ui.platform.LocalLocale
@@ -132,13 +138,14 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Column(Modifier.padding(horizontal = 4.dp)) {
-                    Text("Tasks", style = MaterialTheme.typography.displayMedium, modifier = Modifier.semantics { heading() })
-                    Text(
-                        "$open to do · $examsThisWeek ${if (examsThisWeek == 1) "exam" else "exams"} this week",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = AkColor.Muted,
-                    )
+                Text("Tasks", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+            }
+            item {
+                val done = state.workItems.count { it.done }
+                Row(Modifier.height(IntrinsicSize.Min).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Counter("$open", "To do", AkColor.Inverse, AkColor.OnInverse, Modifier.weight(1f).fillMaxHeight())
+                    Counter("$examsThisWeek", if (examsThisWeek == 1) "Exam this week" else "Exams this week", AkColor.TertiaryContainer, AkColor.OnTertiaryContainer, Modifier.weight(1f).fillMaxHeight())
+                    Counter("$done", "Done", AkColor.PrimaryContainer, AkColor.OnPrimaryContainer, Modifier.weight(1f).fillMaxHeight())
                 }
             }
             if (state.workItems.isEmpty()) {
@@ -171,8 +178,8 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
                     TodoRow(d, state.subject(d.subjectId.orEmpty()), zone, today, actions, onOpen = { editing = d.id })
                 }
             }
+            item { AddTile("Add task", onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
         }
-        AkFab("Add task", Icons.Outlined.Add, onClick = { adding = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 
     val subjects = state.currentOrNull?.subjects.orEmpty().filter { !it.dropped }
@@ -186,6 +193,14 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
             onDelete = item?.let { { actions.delete(it.id); editing = null } },
             onDismiss = { adding = false; editing = null },
         )
+    }
+}
+
+@Composable
+private fun Counter(value: String, label: String, color: Color, onColor: Color, modifier: Modifier = Modifier) {
+    Tile(modifier.semantics(mergeDescendants = true) {}, color = color, contentColor = onColor) {
+        Text(value, style = MaterialTheme.typography.headlineMedium)
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
 

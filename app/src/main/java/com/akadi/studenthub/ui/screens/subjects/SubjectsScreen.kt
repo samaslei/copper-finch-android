@@ -1,5 +1,14 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import com.akadi.studenthub.ui.components.AddTile
+import com.akadi.studenthub.ui.components.Tile
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -124,20 +133,28 @@ fun SubjectsScreen(
         }
         item {
             val dates = termDatesLabel(term.startsOn, term.endsOn)
-            TextButton(
-                onClick = { sheet = TermSheet.Dates },
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    contentDescription = if (dates == null) "Add semester dates" else "Semester dates: $dates. Change"
-                },
-            ) {
-                Text(dates ?: "Add dates", style = MaterialTheme.typography.labelLarge, color = if (dates == null) AkColor.Primary else AkColor.Muted)
+            Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val units = term.subjects.filter { !it.dropped }.sumOf { it.units }
+                Text(
+                    "${term.subjects.size} ${if (term.subjects.size == 1) "subject" else "subjects"} · $units units",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = AkColor.Muted,
+                )
+                TextButton(
+                    onClick = { sheet = TermSheet.Dates },
+                    modifier = Modifier.heightIn(min = 48.dp).semantics {
+                        contentDescription = if (dates == null) "Add semester dates" else "Semester dates: $dates. Change"
+                    },
+                ) {
+                    Text(dates ?: "Add dates", style = MaterialTheme.typography.labelLarge, color = if (dates == null) AkColor.Primary else AkColor.Muted)
+                }
             }
         }
         item {
-            FlowRow(
-                Modifier.padding(top = 8.dp, bottom = 8.dp),
+            // One scrolling row, so the chips never wrap into a block above a short list.
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Filter.entries.forEach { f ->
                     val label = if (f == Filter.All) "All ${term.subjects.size}" else f.label
@@ -146,8 +163,22 @@ fun SubjectsScreen(
             }
         }
         if (term.archived) item { LockedBanner() }
-        items(rows, key = { it.id }) { SubjectRow(it, onClick = { onOpenSubject(it.id) }) }
-        if (rows.isEmpty()) {
+        // Two tiles a row; the add tile fills the last gap, so one subject never leaves half the row empty.
+        val cells: List<Subject?> = if (term.archived) rows else rows + null
+        items(cells.chunked(2), key = { row -> row.joinToString { it?.id ?: "add" } }) { row ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { subject ->
+                    val cell = Modifier.weight(1f).fillMaxHeight()
+                    if (subject != null) {
+                        SubjectTile(subject, onClick = { onOpenSubject(subject.id) }, modifier = cell)
+                    } else {
+                        AddTile("Add subject", onClick = onAddSubject, modifier = cell, minHeight = 148.dp)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (rows.isEmpty() && filter != Filter.All) {
             item {
                 Text(
                     "Nothing here. Nice.",
@@ -158,26 +189,19 @@ fun SubjectsScreen(
                 )
             }
         }
-        item {
-            Text(
-                "Each subject keeps its shape everywhere in the app, so you can spot it without reading.",
-                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = AkColor.Muted,
-            )
-        }
-        if (!term.archived) {
+        if (!term.archived && term.subjects.isNotEmpty()) {
             item {
-                OutlinedButton(
-                    onClick = { sheet = TermSheet.Finish; coach(CoachEvent.FinishAsked) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    border = BorderStroke(2.dp, AkColor.Outline),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Muted),
-                ) { Text("Finish this semester", style = MaterialTheme.typography.labelLarge) }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(
+                        onClick = { sheet = TermSheet.Finish; coach(CoachEvent.FinishAsked) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Finish this semester…", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, textDecoration = TextDecoration.Underline)
+                    }
+                }
             }
         }
     }
-    if (!term.archived) AkFab("Add subject", Icons.Outlined.Add, onClick = onAddSubject, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 
     when (sheet) {
@@ -319,30 +343,17 @@ internal fun LockedBanner(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
+private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (badge, note, noteColor) = rowText(subject)
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().alpha(if (subject.dropped) 0.6f else 1f),
-        shape = RoundedCornerShape(24.dp),
-        color = AkColor.SurfaceLow,
-    ) {
-        Row(
-            Modifier.padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            ShapeBadge(subject.shape, 64.dp) {
-                Text(badge, style = MaterialTheme.typography.titleMedium, color = subject.shape.onFill)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(subject.name, style = MaterialTheme.typography.titleMedium)
-                val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
-                Text(listOf(subject.code, "${subject.units} units").filter { it.isNotEmpty() }.joinToString(" · ") + extra, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
-                Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
-            }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = AkColor.Muted)
+    Tile(modifier.alpha(if (subject.dropped) 0.6f else 1f), onClick = onClick) {
+        ShapeBadge(subject.shape, 56.dp) {
+            Text(badge, style = MaterialTheme.typography.titleMedium, color = subject.shape.onFill)
         }
+        Text(subject.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+        val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
+        Text(listOf(subject.code, "${subject.units} units").filter { it.isNotEmpty() }.joinToString(" · ") + extra, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        Spacer(Modifier.weight(1f))
+        Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
     }
 }
 
