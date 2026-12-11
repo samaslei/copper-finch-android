@@ -2,6 +2,7 @@ package com.akadi.studenthub.data
 
 import com.akadi.studenthub.ui.screens.tasks.dueLabel
 import com.akadi.studenthub.ui.screens.tasks.nextUp
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -13,6 +14,19 @@ import org.junit.Test
 class WorkItemTest {
     private val manila = ZoneId.of("Asia/Manila")
     private val now = Instant.parse("2026-12-10T03:00:00Z") // Dec 10, 11:00 in Manila
+
+    @Test
+    fun thisWeekEndsOnTheCalendarWeekNotSevenDaysOut() {
+        val friday = LocalDate.of(2026, 12, 11)
+        // Weeks starting Sunday (the Philippines) end Saturday; weeks starting Monday end Sunday.
+        assertEquals(LocalDate.of(2026, 12, 12), endOfWeek(friday, DayOfWeek.SUNDAY))
+        assertEquals(LocalDate.of(2026, 12, 13), endOfWeek(friday, DayOfWeek.MONDAY))
+        // The tester's case: an exam on Monday Dec 14 is next week.
+        assertFalse(LocalDate.of(2026, 12, 14) in friday..endOfWeek(friday, DayOfWeek.SUNDAY))
+        // On the week's last day, the week ends today; on its first day, six days out.
+        assertEquals(LocalDate.of(2026, 12, 12), endOfWeek(LocalDate.of(2026, 12, 12), DayOfWeek.SUNDAY))
+        assertEquals(LocalDate.of(2026, 12, 19), endOfWeek(LocalDate.of(2026, 12, 13), DayOfWeek.SUNDAY))
+    }
 
     @Test
     fun tasksCanBeTickedAnytime() {

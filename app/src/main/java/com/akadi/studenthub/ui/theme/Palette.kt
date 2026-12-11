@@ -8,12 +8,16 @@ import androidx.compose.ui.graphics.Color
  * The design-system spec should adopt these before they change here.
  */
 object AkColor {
+    /** Read on every color lookup below, so flipping it recomposes the app. Set from Settings at start. */
+    var highContrast: () -> Boolean = { false }
+    private fun pick(normal: Long, strong: Long) = Color(if (highContrast()) strong else normal)
+
     val Bg = Color(0xFFFFF8F5)
     val Ink = Color(0xFF231914)
-    val Muted = Color(0xFF53433D)
-    val Faint = Color(0xFF8A7770)
+    val Muted get() = pick(0xFF53433D, 0xFF2E211C)
+    val Faint get() = pick(0xFF8A7770, 0xFF53433D)
 
-    val Primary = Color(0xFFA84A24)
+    val Primary get() = pick(0xFFA84A24, 0xFF7A2E0E)
     val OnPrimary = Color(0xFFFFFFFF)
     val PrimaryContainer = Color(0xFFFFDBCF)
     val OnPrimaryContainer = Color(0xFF390C00)
@@ -24,22 +28,22 @@ object AkColor {
 
     /** Nav bar, neutral chips, back buttons. */
     val Surface = Color(0xFFF7E4DC)
-    val Outline = Color(0xFFD8C2B9)
+    val Outline get() = pick(0xFFD8C2B9, 0xFF6F5B53)
 
     /** Dark pills: GWA, selected chips. */
     val Inverse = Color(0xFF231914)
     val OnInverse = Color(0xFFFFF8F5)
-    val InverseMuted = Color(0xFFE7D6CF)
+    val InverseMuted get() = pick(0xFFE7D6CF, 0xFFFFF8F5)
     val InverseRaised = Color(0xFF3B2D29)
 
-    val Tertiary = Color(0xFF006A63)
+    val Tertiary get() = pick(0xFF006A63, 0xFF004D47)
     val TertiaryContainer = Color(0xFFC4ECE6)
     val OnTertiaryContainer = Color(0xFF00201D)
 
     val Success = Color(0xFF166534)
     val IncContainer = Color(0xFFFFF4CC)
     val OnIncContainer = Color(0xFF4A3500)
-    val IncText = Color(0xFF7A4F00)
+    val IncText get() = pick(0xFF7A4F00, 0xFF5A3A00)
     val Error = Color(0xFFBA1A1A)
     val ErrorOutline = Color(0xFFF2B8B5)
 }

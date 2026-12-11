@@ -1,5 +1,10 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.SwitchDefaults
@@ -169,25 +174,44 @@ fun ProfileScreen(
             }
         }
 
+        Section("Accessibility")
+        val size = settings.textSize
+        Counter(
+            "Text size", Settings.TEXT_SIZES[size.coerceIn(Settings.TEXT_SIZES.indices)], "Smaller text", "Bigger text",
+            canLess = size > 0, canMore = size < Settings.TEXT_SIZES.lastIndex,
+            onLess = { settings.textSize = size - 1 }, onMore = { settings.textSize = size + 1 },
+            note = "Adds to your phone's own font size.",
+        )
+        Card {
+            val on = settings.highContrast == 1
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { settings.highContrast = if (it) 1 else 0 },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("High contrast", style = MaterialTheme.typography.bodyLarge)
+                    Text("Darker text, accents and borders.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                }
+                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+            }
+        }
+
         Section("Help and feedback")
         Card {
-            TextButton(onClick = onReplayTour, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Replay the guide", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-            }
-            Text("Found a bug or have an idea? Tell the team.", style = MaterialTheme.typography.bodyMedium)
+            LinkRow("Replay the guide", "Walk through every feature again.", onReplayTour)
+            HorizontalDivider(color = AkColor.Outline)
+            val canSend = account.session != null && sync.configured
+            LinkRow(
+                "Send feedback or report a bug",
+                when {
+                    canSend -> "Found a bug or have an idea? Tell the team."
+                    account.session == null -> "Sign in to send a report from the app."
+                    else -> "Sending reports isn't set up in this build."
+                },
+                onClick = if (canSend) ({ giving = true; thanked = false }) else null,
+            )
             if (thanked) {
                 Text("Thank you, your report was received.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            }
-            if (account.session != null && sync.configured) {
-                TextButton(onClick = { giving = true; thanked = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Send feedback or report a bug", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                }
-            } else {
-                Text(
-                    if (account.session == null) "Sign in to send a report from the app." else "Sending reports isn't set up in this build.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AkColor.Muted,
-                )
             }
         }
 
@@ -306,6 +330,24 @@ private fun Section(title: String) {
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+/** A tappable settings row: title, a short note and a chevron. Without [onClick] it's shown as unavailable. */
+@Composable
+private fun LinkRow(title: String, note: String, onClick: (() -> Unit)?) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (onClick != null) AkColor.Ink else AkColor.Muted)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        }
+        if (onClick != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = AkColor.Muted)
     }
 }
 
