@@ -2,6 +2,7 @@ package com.akadi.studenthub
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -99,7 +100,7 @@ class LaunchTest {
     @Test
     fun theSoundsSwitchTurnsSoundsOffAndOn() {
         compose.onNodeWithText("Skip, I'll explore").performClick()
-        compose.onNodeWithText("Profile").performClick()
+        compose.onNodeWithContentDescription("Profile").performClick()
         val settings = (compose.activity.application as AkadiApplication).container.settings
         assertEquals(1, settings.sound)
         compose.onNodeWithText("Sounds").performScrollTo().performClick()
