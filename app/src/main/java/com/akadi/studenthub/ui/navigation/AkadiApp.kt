@@ -62,6 +62,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.akadi.studenthub.BuildConfig
+import com.akadi.studenthub.ui.whatsnew.WhatsNewDialog
+import com.akadi.studenthub.ui.whatsnew.unseen
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.AkadiUiState
 import com.akadi.studenthub.data.AkadiViewModel
@@ -129,6 +131,11 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
         CoachWelcome(onStart = { settings.tourStep = 1 }, onSkip = { settings.tourDone = 1 })
         return
     }
+    // What's new: after an update, once the guide is done. A new install's guide covers it, so mark it seen.
+    LaunchedEffect(guideOn) { if (guideOn) settings.seenVersion = BuildConfig.VERSION_CODE }
+    val news = if (guideOn) emptyList() else unseen(settings.seenVersion, BuildConfig.VERSION_CODE)
+    if (news.isNotEmpty()) WhatsNewDialog(news) { settings.seenVersion = BuildConfig.VERSION_CODE }
+
     val data = (uiState as? AkadiUiState.Ready)?.data
     val stepIndex = if (guideOn) settings.tourStep - 1 else -1
     val endGuide = { finished: Boolean ->
