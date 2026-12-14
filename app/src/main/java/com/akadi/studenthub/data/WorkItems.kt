@@ -57,7 +57,12 @@ data class WorkInput(
 
 const val TITLE_MAX = 200
 
+/** An exam or quiz left without a name takes its subject's name. */
+fun WorkInput.named(subject: String?): WorkInput =
+    if (type.isEvent && title.isBlank() && subject != null) copy(title = subject) else this
+
 fun WorkInput.titleError(): String? = when {
+    title.isBlank() && type.isEvent -> "Name the ${type.label.lowercase()} or pick its subject."
     title.isBlank() -> "Say what's due."
     title.trim().length > TITLE_MAX -> "Keep it under $TITLE_MAX characters."
     else -> null

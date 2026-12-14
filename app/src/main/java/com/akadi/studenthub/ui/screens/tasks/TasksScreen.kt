@@ -71,6 +71,7 @@ import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.WorkInput
 import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.data.WorkType
+import com.akadi.studenthub.data.named
 import com.akadi.studenthub.data.titleError
 import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.screens.subject.AkSheet
@@ -312,7 +313,7 @@ private fun WorkSheet(
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     val due = LocalDate.ofEpochDay(dueEpochDay)
-    val input = WorkInput(type, title, subjectId, due, minutes)
+    val input = WorkInput(type, title, subjectId, due, minutes).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
     var fails by rememberSaveable { mutableIntStateOf(0) }
     val sfx = LocalSfx.current
@@ -326,10 +327,14 @@ private fun WorkSheet(
         OutlinedTextField(
             value = title,
             onValueChange = { title = it.take(220) },
-            label = { Text("What's due?") },
+            label = { Text(if (type == WorkType.Deadline) "What's due?" else "What's the ${type.label.lowercase()}?") },
             singleLine = true,
             isError = error != null,
-            supportingText = error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+            supportingText = when {
+                error != null -> { { Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
+                type.isEvent -> { { Text("Optional if you pick a subject.") } }
+                else -> null
+            },
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AkColor.Primary, focusedLabelColor = AkColor.Primary, cursorColor = AkColor.Primary),
             modifier = Modifier.fillMaxWidth().shake(if (error != null) fails else 0),

@@ -53,6 +53,16 @@ class WorkItemTest {
     }
 
     @Test
+    fun examsAndQuizzesCanUseTheirSubjectsName() {
+        val day = LocalDate.of(2026, 12, 10)
+        val exam = WorkInput(WorkType.Exam, " ", "s", day)
+        assertEquals("Calculus II", exam.named("Calculus II").title)
+        assertEquals("Final", exam.copy(title = "Final").named("Calculus II").title)
+        assertEquals("Name the exam or pick its subject.", exam.named(null).titleError())
+        assertEquals("Say what's due.", WorkInput(WorkType.Deadline, "", "s", day).named("Calculus II").titleError())
+    }
+
+    @Test
     fun dueLabelNamesNearDays() {
         val today = LocalDate.of(2026, 12, 10)
         val item = WorkItem("x", WorkType.Deadline, "Lab", dueDate = today.plusDays(1))
