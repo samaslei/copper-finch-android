@@ -2,6 +2,7 @@ package com.akadi.studenthub.ui.navigation
 
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.akadi.studenthub.data.sync.settledChanges
+import com.akadi.studenthub.ui.screens.home.accountLabel
 import kotlin.time.Duration.Companion.seconds
 import com.akadi.studenthub.ui.screens.profile.SignInSheet
 import com.akadi.studenthub.ui.screens.start.CoachAccount
@@ -236,6 +237,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onOpenProfile = { navController.openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
                         onOpenTasks = { navController.openTab(Destination.Tasks) },
+                        account = accountLabel(userId != null, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
                     )
                 }
             }

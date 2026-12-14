@@ -60,6 +60,14 @@ import com.akadi.studenthub.ui.shapes.ShapeBadge
 import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
 
+/** Home's account button. Profile has the details. */
+internal fun accountLabel(signedIn: Boolean, failed: Boolean, synced: Boolean): String = when {
+    !signedIn -> "Guest · Sync"
+    failed -> "Sync failed"
+    synced -> "Backed up"
+    else -> "Signed in"
+}
+
 @Composable
 fun HomeScreen(
     state: AkadiState,
@@ -68,6 +76,7 @@ fun HomeScreen(
     onStartFocus: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenTasks: () -> Unit = {},
+    account: String = accountLabel(signedIn = false, failed = false, synced = false),
 ) {
     val term = state.current
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
@@ -89,7 +98,7 @@ fun HomeScreen(
             Text("akadi", style = MaterialTheme.typography.headlineSmall, color = AkColor.Primary, modifier = Modifier.padding(start = 4.dp))
             Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
                 Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    Text("Guest · Sync", style = MaterialTheme.typography.labelLarge)
+                    Text(account, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
