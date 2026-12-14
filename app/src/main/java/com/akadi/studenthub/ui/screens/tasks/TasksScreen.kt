@@ -16,6 +16,8 @@ import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.pop
 import com.akadi.studenthub.ui.components.StrikeText
 import com.akadi.studenthub.ui.components.AkFab
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,7 +128,8 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
     val zone = ZoneId.systemDefault()
     val now = Instant.now()
     val today = LocalDate.now(zone)
-    val sections = workSections(state.workItems)
+    var only by rememberSaveable { mutableStateOf<WorkType?>(null) }
+    val sections = workSections(state.workItems).filter { only == null || it.first == only }
     val lastEvent = sections.lastOrNull { it.first.isEvent }?.first
     val open = state.workItems.count { !it.type.isEvent && !it.done }
     val weekEnd = endOfWeek(today, WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek)
@@ -161,6 +164,24 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
                     )
                 }
             }
+            if (state.workItems.isNotEmpty()) {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MorphChip("All", selected = only == null, onClick = { only = null })
+                        WorkType.entries.forEach { t -> MorphChip(t.plural, selected = only == t, onClick = { only = t }) }
+                    }
+                }
+                if (sections.isEmpty()) {
+                    item {
+                        Text(
+                            "No ${only?.plural?.lowercase()} yet.",
+                            Modifier.padding(vertical = 24.dp, horizontal = 4.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = AkColor.Muted,
+                        )
+                    }
+                }
+            }
             sections.forEach { (type, rows) ->
                 item(key = type) { Section(type.plural) }
                 items(rows, key = { it.id }) { w ->
@@ -193,7 +214,14 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
             initial = item,
             subjects = subjects,
             zone = zone,
-            onSave = { input -> actions.save(item?.id, input) { adding = false; editing = null } },
+            onSave = { input ->
+                actions.save(item?.id, input) {
+                    adding = false
+                    editing = null
+                    // Otherwise what was just saved would be missing from the list.
+                    if (only != input.type) only = null
+                }
+            },
             onDelete = item?.let { { actions.delete(it.id); editing = null } },
             onDismiss = { adding = false; editing = null },
         )
