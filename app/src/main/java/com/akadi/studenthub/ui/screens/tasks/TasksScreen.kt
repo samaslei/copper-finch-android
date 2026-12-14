@@ -345,17 +345,17 @@ private fun WorkSheet(
             listOf("Today" to today, "Tomorrow" to today.plusDays(1), "In a week" to today.plusDays(7)).forEach { (label, day) ->
                 MorphChip(label, selected = due == day, onClick = { dueEpochDay = day.toEpochDay() }, minHeight = 44.dp)
             }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val custom = due != today && due != today.plusDays(1) && due != today.plusDays(7)
             MorphChip(if (custom) due.format(MONTH_DAY) else "Pick a date", selected = custom, onClick = { pickDate = true }, minHeight = 44.dp)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
             MorphChip(
                 minutes?.let { LocalTime.ofSecondOfDay(it * 60L).format(TIME) } ?: "Set a time",
                 selected = minutes != null,
                 onClick = { pickTime = true },
                 minHeight = 44.dp,
             )
+            MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
         }
         Button(
             onClick = {
