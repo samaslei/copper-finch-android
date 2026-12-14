@@ -317,7 +317,7 @@ private fun WorkSheet(
     var fails by rememberSaveable { mutableIntStateOf(0) }
     val sfx = LocalSfx.current
 
-    AkSheet(if (initial == null) "New task" else "Edit ${type.label.lowercase()}", onDismiss) {
+    AkSheet("${if (initial == null) "New" else "Edit"} ${type.label.lowercase()}", onDismiss) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             WorkType.entries.forEach { t ->
                 MorphChip(t.label, selected = t == type, onClick = { type = t })
@@ -367,7 +367,7 @@ private fun WorkSheet(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
-        ) { Text(if (initial == null) "Add task" else "Save changes", style = MaterialTheme.typography.labelLarge) }
+        ) { Text(if (initial == null) "Add ${type.label.lowercase()}" else "Save changes", style = MaterialTheme.typography.labelLarge) }
         if (onDelete != null) {
             TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Delete", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)

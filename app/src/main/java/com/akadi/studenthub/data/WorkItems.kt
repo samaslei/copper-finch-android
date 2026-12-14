@@ -45,7 +45,7 @@ data class WorkItem(
     }
 }
 
-/** What the Add task sheet saves. */
+/** What the add sheet saves. */
 data class WorkInput(
     val type: WorkType,
     val title: String,
