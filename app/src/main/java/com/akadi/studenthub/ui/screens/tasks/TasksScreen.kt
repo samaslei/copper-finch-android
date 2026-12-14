@@ -73,6 +73,7 @@ import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.data.WorkType
 import com.akadi.studenthub.data.named
 import com.akadi.studenthub.data.titleError
+import com.akadi.studenthub.data.workSections
 import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.screens.subject.AkSheet
 import com.akadi.studenthub.ui.shapes.ShapeBadge
@@ -125,11 +126,11 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
     val zone = ZoneId.systemDefault()
     val now = Instant.now()
     val today = LocalDate.now(zone)
-    val exams = state.workItems.filter { it.type.isEvent }
-    val todos = state.workItems.filter { !it.type.isEvent }.sortedBy { it.done }
-    val open = todos.count { !it.done }
+    val sections = workSections(state.workItems)
+    val lastEvent = sections.lastOrNull { it.first.isEvent }?.first
+    val open = state.workItems.count { !it.type.isEvent && !it.done }
     val weekEnd = endOfWeek(today, WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek)
-    val examsThisWeek = exams.count { !it.done && it.dueDay(zone) in today..weekEnd }
+    val examsThisWeek = state.workItems.count { it.type.isEvent && !it.done && it.dueDay(zone) in today..weekEnd }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
 
@@ -160,24 +161,25 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
                     )
                 }
             }
-            if (exams.isNotEmpty()) {
-                item { Section("Exams") }
-                items(exams, key = { it.id }) { e ->
-                    ExamRow(e, state.subject(e.subjectId.orEmpty()), zone, today, canTick = e.canComplete(now), actions, onOpen = { editing = e.id })
+            sections.forEach { (type, rows) ->
+                item(key = type) { Section(type.plural) }
+                items(rows, key = { it.id }) { w ->
+                    val subject = state.subject(w.subjectId.orEmpty())
+                    if (type.isEvent) {
+                        ExamRow(w, subject, zone, today, canTick = w.canComplete(now), actions, onOpen = { editing = w.id })
+                    } else {
+                        TodoRow(w, subject, zone, today, actions, onOpen = { editing = w.id })
+                    }
                 }
-                item {
-                    Text(
-                        "Exams unlock once they start, so you can't tick one off early.",
-                        Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AkColor.Muted,
-                    )
-                }
-            }
-            if (todos.isNotEmpty()) {
-                item { Section("Deadlines") }
-                items(todos, key = { it.id }) { d ->
-                    TodoRow(d, state.subject(d.subjectId.orEmpty()), zone, today, actions, onOpen = { editing = d.id })
+                if (type == lastEvent) {
+                    item {
+                        Text(
+                            "Exams and quizzes unlock once they start, so you can't tick one off early.",
+                            Modifier.padding(horizontal = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AkColor.Muted,
+                        )
+                    }
                 }
             }
             item { AddTile("Add", onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
@@ -283,7 +285,7 @@ private fun TodoRow(d: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
             Column(Modifier.weight(1f)) {
                 StrikeText(d.title, d.done, itemName, if (d.done) AkColor.Faint else AkColor.Ink)
                 Text(
-                    listOfNotNull(subject?.name, if (d.done) "Done" else dueLabel(d, zone, today)).joinToString(" · "),
+                    listOfNotNull(d.type.label, subject?.name, if (d.done) "Done" else dueLabel(d, zone, today)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = AkColor.Quiet,
                 )
