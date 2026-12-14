@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.WorkInput
@@ -213,6 +214,8 @@ private fun Section(title: String) {
     )
 }
 
+private val itemName @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
+
 @Composable
 private fun ExamRow(e: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDate, canTick: Boolean, actions: TaskActions, onOpen: () -> Unit) {
     val shape = subject?.shape ?: SubjectShape.Arch
@@ -235,11 +238,11 @@ private fun ExamRow(e: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
                 }
             }
             Column(Modifier.weight(1f)) {
-                StrikeText(e.title, e.done, MaterialTheme.typography.titleMedium, AkColor.Ink)
+                StrikeText(e.title, e.done, itemName, AkColor.Ink)
                 Text(
                     if (e.done) "Taken" else "${e.type.label} · ${dueLabel(e, zone, today)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = AkColor.Muted,
+                    color = AkColor.Quiet,
                 )
             }
             if (canTick || e.done) {
@@ -277,11 +280,11 @@ private fun TodoRow(d: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
                 colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse),
             )
             Column(Modifier.weight(1f)) {
-                StrikeText(d.title, d.done, MaterialTheme.typography.titleMedium, if (d.done) AkColor.Faint else AkColor.Ink)
+                StrikeText(d.title, d.done, itemName, if (d.done) AkColor.Faint else AkColor.Ink)
                 Text(
                     listOfNotNull(subject?.name, if (d.done) "Done" else dueLabel(d, zone, today)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = AkColor.Muted,
+                    color = AkColor.Quiet,
                 )
             }
             if (subject != null) ShapeBadge(subject.shape, 28.dp)
