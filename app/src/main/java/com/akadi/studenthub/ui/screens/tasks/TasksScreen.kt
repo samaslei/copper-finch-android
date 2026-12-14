@@ -179,7 +179,7 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
                     TodoRow(d, state.subject(d.subjectId.orEmpty()), zone, today, actions, onOpen = { editing = d.id })
                 }
             }
-            item { AddTile("Add task", onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
+            item { AddTile("Add", onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
         }
     }
 
