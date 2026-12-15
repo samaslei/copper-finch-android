@@ -416,7 +416,7 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
                         m.gradeText(), selected = m.compareTo(target) == 0, onClick = { onTarget(m) },
                         modifier = Modifier.weight(1f),
                         selectedColor = AkColor.Tertiary, onSelectedColor = Color.White,
-                        idleColor = Color.White, onIdleColor = AkColor.Ink, selectedIsPill = true,
+                        idleColor = Color.White, onIdleColor = AkColor.Ink,
                     )
                 }
                 repeat(5 - row.size) { Box(Modifier.weight(1f)) }

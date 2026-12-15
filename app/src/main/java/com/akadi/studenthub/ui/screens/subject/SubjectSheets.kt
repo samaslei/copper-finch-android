@@ -86,7 +86,6 @@ internal fun GradePickerSheet(
                         modifier = Modifier.weight(1f),
                         idleColor = if (opt == PeriodGrade.Inc) AkColor.IncContainer else AkColor.SurfaceLow,
                         onIdleColor = AkColor.Ink,
-                        selectedIsPill = true,
                         minHeight = 52.dp,
                     )
                 }

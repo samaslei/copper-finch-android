@@ -53,11 +53,10 @@ fun MorphChip(
     onSelectedColor: Color = AkColor.OnInverse,
     idleColor: Color = AkColor.Surface,
     onIdleColor: Color = AkColor.Muted,
-    selectedIsPill: Boolean = false,
     minHeight: Dp = 48.dp,
 ) {
-    val pill = 50.dp
-    val corner by animateDpAsState(if (selected == selectedIsPill) pill else 12.dp, label = "chipCorner")
+    // One rule app-wide so a selected chip never looks unselected on another screen.
+    val corner by animateDpAsState(if (selected) 50.dp else 12.dp, label = "chipCorner")
     Surface(
         onClick = onClick,
         modifier = modifier
