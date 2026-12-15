@@ -117,7 +117,8 @@ internal fun EditableCard(
                 )
             },
     ) {
-        content()
+        // Contents at 70% so the badges and Done lead; the cards can't be used while editing.
+        Box(Modifier.graphicsLayer { alpha = 0.7f }) { content() }
         // Covers the card so its buttons don't react while editing; a hold then drag moves it.
         Box(
             Modifier.matchParentSize().pointerInput(card) {
