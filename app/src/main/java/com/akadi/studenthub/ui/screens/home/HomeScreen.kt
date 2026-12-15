@@ -1,5 +1,14 @@
 package com.akadi.studenthub.ui.screens.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import com.akadi.studenthub.ui.components.AddTile
 import com.akadi.studenthub.ui.screens.tasks.dueLabel
 import com.akadi.studenthub.ui.components.Tile
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +88,10 @@ fun HomeScreen(
     onOpenTasks: () -> Unit = {},
     focusMinutes: Int = 25,
     account: String = accountLabel(signedIn = false, failed = false, synced = false),
+    layout: HomeLayout = HomeLayout.DEFAULT,
+    onLayoutChange: (HomeLayout) -> Unit = {},
+    editHintSeen: Boolean = true,
+    onEditUsed: () -> Unit = {},
 ) {
     val term = state.current
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
@@ -89,6 +102,85 @@ fun HomeScreen(
     val counted = term.gwa.gradedUnits.toInt()
     val units = term.gwa.totalUnits.toInt() - droppedUnits(term.subjects)
 
+    var editing by rememberSaveable { mutableStateOf(false) }
+    BackHandler(editing) { editing = false }
+    val startEdit = { if (!editing) { editing = true; onEditUsed() } }
+    val heights = remember { mutableStateMapOf<HomeCard, Int>() }
+    val gap = with(LocalDensity.current) { 12.dp.toPx() }
+    val next = nextUp(state.workItems, zone, today)
+    val exam = state.workItems.filter { it.type.isEvent && !it.done && it.dueDay(zone) >= today }.minByOrNull { it.dueDay(zone) }
+
+    /** Whether a card has something to say; in edit mode every card shows so it can be moved or hidden. */
+    fun hasContent(c: HomeCard) = editing || when (c) {
+        HomeCard.Subjects -> active.isNotEmpty()
+        // The next due item may already be this exam.
+        HomeCard.Exam -> exam != null && exam.id != next?.first?.id
+        else -> true
+    }
+
+    @Composable
+    fun Card(c: HomeCard, m: Modifier) {
+        when (c) {
+            HomeCard.Gwa -> {
+                val showAll = allTerms == 1
+                val all = cumulativeGwa(state.terms)
+                GwaTile(
+                    modifier = m,
+                    showAll = showAll,
+                    onScope = { allTerms = it; coach(CoachEvent.ScopeChanged) },
+                    gwa = (if (showAll) all.gwa else term.gwa.gwa)?.gradeText(),
+                    note = if (showAll) "${state.terms.size} semesters · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
+                    hint = gwaHint(active),
+                    progress = if (showAll || units == 0) null else counted.toFloat() / units,
+                )
+            }
+            HomeCard.Subjects -> {
+                val watch = active.filter(::toWatch)
+                Tile(m) {
+                    // Counts live in the headline and GWA tile; this label only names the list.
+                    Text(if (watch.isEmpty()) "Your subjects" else "To watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                    if (active.isEmpty()) Text("No subjects yet", style = MaterialTheme.typography.titleSmall)
+                    watch.ifEmpty { active }.forEach { WatchRow(it, onClick = { onOpenSubject(it.id) }) }
+                }
+            }
+            HomeCard.Exam -> {
+                Tile(m, onClick = onOpenTasks) {
+                    Text("Next exam", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                    Text(
+                        exam?.let { "${it.title} · ${dueLabel(it, zone, today).substringBefore(" · ")}" } ?: "None on your list",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+            HomeCard.Due -> {
+                Tile(m, onClick = onOpenTasks) {
+                    Text("Next due", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                    if (next != null) {
+                        val day = next.first.dueDay(zone)
+                        Text("${day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale)} ${day.dayOfMonth}", style = MaterialTheme.typography.headlineSmall)
+                        Text(next.first.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(next.second, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text("Nothing due", style = MaterialTheme.typography.titleSmall)
+                        Text("Add a task", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                    }
+                }
+            }
+            HomeCard.Focus -> {
+                Tile(m) {
+                    Text("Focus", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                    Text("$focusMinutes-minute session", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.weight(1f))
+                    Button(
+                        onClick = onStartFocus,
+                        colors = ButtonDefaults.buttonColors(containerColor = AkColor.Tertiary, contentColor = AkColor.OnPrimary),
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Start focus" },
+                    ) { Text("Start", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
+    }
+
     Column(
         modifier
             .fillMaxSize()
@@ -96,6 +188,41 @@ fun HomeScreen(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (editing) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Edit Home", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
+                Button(onClick = { editing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done", style = MaterialTheme.typography.labelLarge) }
+            }
+            Text("Hold a card, then drag it to move it. Tap − to hide it.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.padding(horizontal = 4.dp))
+            val cards = layout.shown
+            cards.forEachIndexed { i, c ->
+                key(c) {
+                    EditableCard(
+                        card = c, index = i, count = cards.size,
+                        onHide = { onLayoutChange(layout.hide(c)) },
+                        onMove = { onLayoutChange(layout.move(c, it)) },
+                        onDragBy = { d ->
+                            // Swap with a neighbour once the card has passed its middle; report the distance used.
+                            val vis = layout.shown
+                            val at = vis.indexOf(c)
+                            val n = vis.getOrNull(if (d > 0) at + 1 else at - 1)
+                            val h = n?.let { (heights[it] ?: 0) + gap } ?: 0f
+                            if (n == null || kotlin.math.abs(d) < h / 2) 0f
+                            else { onLayoutChange(layout.move(c, if (d > 0) 1 else -1)); if (d > 0) h else -h }
+                        },
+                        onHeight = { heights[c] = it },
+                    ) { Card(c, Modifier.fillMaxWidth()) }
+                }
+            }
+            layout.order.filter { it in layout.hidden }.forEach { c ->
+                AddTile("Show ${c.label}", onClick = { onLayoutChange(layout.show(c)) }, modifier = Modifier.fillMaxWidth())
+            }
+            if (layout != HomeLayout.DEFAULT) {
+                TextButton(onClick = { onLayoutChange(HomeLayout.DEFAULT) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Reset to the usual order", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                }
+            }
+        } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("akadi", style = MaterialTheme.typography.headlineSmall, color = AkColor.Primary, modifier = Modifier.padding(start = 4.dp))
             Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
@@ -111,61 +238,27 @@ fun HomeScreen(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp).semantics { heading() },
         )
 
-        val showAll = allTerms == 1
-        val all = cumulativeGwa(state.terms)
-        GwaTile(
-            showAll = showAll,
-            onScope = { allTerms = it; coach(CoachEvent.ScopeChanged) },
-            gwa = (if (showAll) all.gwa else term.gwa.gwa)?.gradeText(),
-            note = if (showAll) "${state.terms.size} semesters · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
-            hint = gwaHint(active),
-            progress = if (showAll || units == 0) null else counted.toFloat() / units,
-        )
-
-        if (active.isNotEmpty()) {
-            val watch = active.filter(::toWatch)
-            Tile(Modifier.fillMaxWidth()) {
-                // Counts live in the headline and GWA tile; this label only names the list.
-                Text(if (watch.isEmpty()) "Your subjects" else "To watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-                watch.ifEmpty { active }.forEach { WatchRow(it, onClick = { onOpenSubject(it.id) }) }
-            }
-        }
-
-        val next = nextUp(state.workItems, zone, today)
-        // Shown only when it adds something: the next due item may already be this exam.
-        val exam = state.workItems.filter { it.type.isEvent && !it.done && it.dueDay(zone) >= today }.minByOrNull { it.dueDay(zone) }
-        if (exam?.id != next?.first?.id) Tile(Modifier.fillMaxWidth(), onClick = onOpenTasks) {
-            Text("Next exam", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-            Text(
-                exam?.let { "${it.title} · ${dueLabel(it, zone, today).substringBefore(" · ")}" } ?: "None on your list",
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTasks) {
-                Text("Next due", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-                if (next != null) {
-                    val day = next.first.dueDay(zone)
-                    Text("${day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale)} ${day.dayOfMonth}", style = MaterialTheme.typography.headlineSmall)
-                    Text(next.first.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(next.second, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val cards = layout.shown.filter(::hasContent)
+            var i = 0
+            while (i < cards.size) {
+                val c = cards[i]
+                val pair = cards.getOrNull(i + 1)
+                // Next due and Focus share a row when they sit next to each other.
+                if (setOf(c, pair) == setOf(HomeCard.Due, HomeCard.Focus)) {
+                    Row(Modifier.height(IntrinsicSize.Min).holdToEdit(startEdit), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Card(c, Modifier.weight(1f).fillMaxHeight())
+                        Card(pair!!, Modifier.weight(1f).fillMaxHeight())
+                    }
+                    i += 2
                 } else {
-                    Text("Nothing due", style = MaterialTheme.typography.titleSmall)
-                    Text("Add a task", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                    Box(Modifier.holdToEdit(startEdit)) { Card(c, Modifier.fillMaxWidth()) }
+                    i++
                 }
             }
-            Tile(Modifier.weight(1f).fillMaxHeight()) {
-                Text("Focus", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-                Text("$focusMinutes-minute session", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = onStartFocus,
-                    colors = ButtonDefaults.buttonColors(containerColor = AkColor.Tertiary, contentColor = AkColor.OnPrimary),
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Start focus" },
-                ) { Text("Start", style = MaterialTheme.typography.labelLarge) }
+            if (!editHintSeen) {
+                Text("Tip: hold a card to move or hide it.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
         }
-
     }
 }
 
@@ -190,8 +283,8 @@ private fun headline(active: List<Subject>): String {
 }
 
 @Composable
-private fun GwaTile(showAll: Boolean, onScope: (Int) -> Unit, gwa: String?, note: String, hint: String, progress: Float?) {
-    Tile(Modifier.fillMaxWidth(), color = AkColor.Inverse, contentColor = AkColor.OnInverse) {
+private fun GwaTile(modifier: Modifier, showAll: Boolean, onScope: (Int) -> Unit, gwa: String?, note: String, hint: String, progress: Float?) {
+    Tile(modifier, color = AkColor.Inverse, contentColor = AkColor.OnInverse) {
         Surface(shape = RoundedCornerShape(50), color = AkColor.InverseRaised) {
             Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 listOf("This term", "All terms").forEachIndexed { i, label ->

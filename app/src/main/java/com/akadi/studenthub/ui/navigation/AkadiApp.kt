@@ -82,6 +82,7 @@ import com.akadi.studenthub.ui.screens.start.NoSubjectsState
 import com.akadi.studenthub.ui.screens.start.NoTermState
 import com.akadi.studenthub.ui.shapes.SubjectShape
 import com.akadi.studenthub.ui.screens.home.HomeScreen
+import com.akadi.studenthub.ui.screens.home.HomeLayout
 import com.akadi.studenthub.ui.screens.subject.SubjectActions
 import com.akadi.studenthub.ui.screens.subject.SubjectScreen
 import com.akadi.studenthub.ui.screens.subjects.SubjectsScreen
@@ -238,6 +239,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onStartFocus = { navController.openTab(Destination.Focus) },
                         onOpenTasks = { navController.openTab(Destination.Tasks) },
                         focusMinutes = settings.pomodoroMinutes,
+                        layout = HomeLayout.decode(settings.homeOrder, settings.homeHidden),
+                        onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
+                        editHintSeen = settings.homeEditSeen == 1,
+                        onEditUsed = { settings.homeEditSeen = 1 },
                         account = accountLabel(userId != null, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
                     )
                 }
