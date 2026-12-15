@@ -6,20 +6,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -36,6 +33,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -137,9 +135,12 @@ internal fun EditableCard(
         // 48dp touch target around a small badge on the card's corner. The page-coloured ring keeps it
         // visible on the dark GWA card, which is the same colour as the badge.
         IconButton(onClick = onHide, modifier = Modifier.align(Alignment.TopStart).offset((-16).dp, (-16).dp).size(48.dp)) {
-            Surface(shape = CircleShape, color = AkColor.Ink, contentColor = AkColor.Bg, border = BorderStroke(2.dp, AkColor.Bg)) {
-                Icon(Icons.Filled.Remove, contentDescription = "Hide ${card.label}", modifier = Modifier.padding(4.dp).size(18.dp))
-            }
+            // A drawn bar, centred exactly; the icon font's minus sits off-centre and is short.
+            Box(
+                Modifier.size(26.dp).border(2.dp, AkColor.Bg, CircleShape).background(AkColor.Ink, CircleShape)
+                    .semantics { contentDescription = "Hide ${card.label}" },
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(width = 14.dp, height = 3.dp).background(AkColor.Bg, RoundedCornerShape(50))) }
         }
     }
 }
