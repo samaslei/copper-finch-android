@@ -33,6 +33,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -141,18 +145,21 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             if (lastPhase == FocusPhase.Work && phase == FocusPhase.Break) sfx(Sfx.Chime)
             lastPhase = phase
         }
-        // How far through the current Pomodoro phase; a stopwatch has no end, so no ring.
+        // How far through the current Pomodoro phase; a stopwatch laps once an hour.
         val ringTarget = active?.remaining(now)?.let { left ->
             val length = if (phase == FocusPhase.Break) active.breakSeconds else active.workSeconds
             if (length == null || length == 0) 0f else 1f - left.toFloat() / length
-        } ?: 0f
-        val ring by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
+        } ?: active?.hourLap(now) ?: 0f
+        val eased by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
+        // The stopwatch moves a tenth of a degree a second, so it needs no easing, and easing would sweep it backwards at each new hour.
+        val ring = if (shownMode == FocusMode.Stopwatch) ringTarget else eased
         val ringColor by animateColorAsState(if (phase == FocusPhase.Break) AkColor.Tertiary else AkColor.Primary, label = "ringColor")
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // No subject: a plain round clock face in the Arch colors, so no subject's shape is borrowed.
             val shape = shownSubject?.shape ?: SubjectShape.Arch
+            val outline = if (shownSubject == null) clockFace() else shape.toComposeShape()
             Box(contentAlignment = Alignment.Center) {
                 // The ring follows the badge's own shape, a little larger, so no corner crosses it.
-                val outline = shape.toComposeShape()
                 Canvas(Modifier.size(276.dp)) {
                     val stroke = 8.dp.toPx()
                     val path = Path().apply {
@@ -162,7 +169,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                     drawPath(path, AkColor.Surface, style = Stroke(stroke))
                     if (ring > 0f) drawPath(ringPart(path, ring, size.width / 2), ringColor, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
-                ShapeBadge(shape, 240.dp) {
+                ShapeBadge(shape, 240.dp, outline = outline) {
                     Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
                 }
             }
@@ -233,6 +240,11 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
     }
 }
 
+/** A circle drawn clockwise from the top, like the subject shapes, so the ring runs the same way. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun clockFace(): Shape = MaterialShapes.Circle.toShape()
+
 /** The part of [outline] a fraction [part] long, clockwise from its top middle, as the timer fills. */
 private fun ringPart(outline: Path, part: Float, middleX: Float): Path {
     val measure = PathMeasure().apply { setPath(outline, false) }
@@ -275,7 +287,7 @@ private fun TodayLog(ended: List<FocusSession>, todaySeconds: Long, state: Akadi
         }
     }
     Text(
-        "Logged when a session ends. The timer keeps time while you're away from the app.",
+        "Logged when a session ends, if it had at least a minute of study. The timer keeps time while you're away from the app.",
         style = MaterialTheme.typography.bodySmall,
         color = AkColor.Muted,
         modifier = Modifier.padding(horizontal = 4.dp),
