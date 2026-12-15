@@ -30,10 +30,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -154,7 +157,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // No subject: a plain round clock face in the Arch colors, so no subject's shape is borrowed.
             val shape = shownSubject?.shape ?: SubjectShape.Arch
-            val outline = if (shownSubject == null) CircleShape else shape.toComposeShape()
+            val outline = if (shownSubject == null) clockFace() else shape.toComposeShape()
             Box(contentAlignment = Alignment.Center) {
                 // The ring follows the badge's own shape, a little larger, so no corner crosses it.
                 Canvas(Modifier.size(276.dp)) {
@@ -236,6 +239,11 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         TodayLog(todays.filter { !it.active }.reversed(), todaySeconds, state, now, zone)
     }
 }
+
+/** A circle drawn clockwise from the top, like the subject shapes, so the ring runs the same way. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun clockFace(): Shape = MaterialShapes.Circle.toShape()
 
 /** The part of [outline] a fraction [part] long, clockwise from its top middle, as the timer fills. */
 private fun ringPart(outline: Path, part: Float, middleX: Float): Path {
