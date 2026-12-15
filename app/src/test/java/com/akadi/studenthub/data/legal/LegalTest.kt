@@ -59,6 +59,19 @@ class LegalTest {
     }
 
     @Test
+    fun wrappedLinesJoinTheirParagraphOrBullet() {
+        val blocks = parseLegal("## Part\nFirst half\nsecond half.\n\nNew paragraph.\n- A bullet\n  that wraps.\n- Next bullet\n| A | B |\nAfter the table.")
+        assertEquals(
+            listOf(
+                LegalBlock.Heading("Part", 2), LegalBlock.Para("First half second half."), LegalBlock.Para("New paragraph."),
+                LegalBlock.Bullet("A bullet that wraps."), LegalBlock.Bullet("Next bullet"), LegalBlock.Bullet("A · B"),
+                LegalBlock.Para("After the table."),
+            ),
+            blocks,
+        )
+    }
+
+    @Test
     fun theSmallMarkdownSubsetParses() {
         val blocks = parseLegal("# Title\n\n## Part\n- **One** point\n| A | B |\n| --- | --- |\n| x | y |\nPlain text.")
         assertEquals(
