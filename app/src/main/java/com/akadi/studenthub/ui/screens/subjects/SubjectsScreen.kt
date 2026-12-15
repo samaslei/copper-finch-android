@@ -22,6 +22,7 @@ import androidx.compose.material3.DatePicker
 import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 import com.akadi.studenthub.ui.components.AkFab
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,11 +124,14 @@ fun SubjectsScreen(
                     contentColor = AkColor.OnPrimaryContainer,
                     modifier = Modifier.semantics { contentDescription = "${term.label}. Change semester" },
                 ) {
-                    Text(
-                        "${term.label} ▾",
-                        Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 14.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    Row(
+                        Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(term.label, style = MaterialTheme.typography.labelLarge)
+                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
+                    }
                 }
             }
         }
