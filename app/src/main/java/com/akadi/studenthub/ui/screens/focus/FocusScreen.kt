@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -149,10 +150,11 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         val ring by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
         val ringColor by animateColorAsState(if (phase == FocusPhase.Break) AkColor.Tertiary else AkColor.Primary, label = "ringColor")
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // No subject: a plain round clock face in the Arch colors, so no subject's shape is borrowed.
             val shape = shownSubject?.shape ?: SubjectShape.Arch
+            val outline = if (shownSubject == null) CircleShape else shape.toComposeShape()
             Box(contentAlignment = Alignment.Center) {
                 // The ring follows the badge's own shape, a little larger, so no corner crosses it.
-                val outline = shape.toComposeShape()
                 Canvas(Modifier.size(276.dp)) {
                     val stroke = 8.dp.toPx()
                     val path = Path().apply {
@@ -162,7 +164,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                     drawPath(path, AkColor.Surface, style = Stroke(stroke))
                     if (ring > 0f) drawPath(ringPart(path, ring, size.width / 2), ringColor, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
-                ShapeBadge(shape, 240.dp) {
+                ShapeBadge(shape, 240.dp, outline = outline) {
                     Text(clock, style = MaterialTheme.typography.displayLarge, color = shape.onFill)
                 }
             }
