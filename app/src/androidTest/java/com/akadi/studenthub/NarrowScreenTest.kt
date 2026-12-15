@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import com.akadi.studenthub.ui.screens.tasks.TasksScreen
 import com.akadi.studenthub.ui.screens.tasks.TaskActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -49,6 +50,22 @@ class NarrowScreenTest {
             node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
             assertFalse("$label is clipped", layouts.first().hasVisualOverflow)
         }
+    }
+
+    @Test
+    fun subjectSwitcherReachesEverySubject() {
+        val term = SampleData.terms.first()
+        val many = (1..9).map { term.subjects.first().copy(id = "s$it", name = "Subject $it") }
+        compose.setContent {
+            AkadiTheme {
+                Box(Modifier.size(360.dp, 640.dp)) {
+                    SubjectScreen(AkadiState(listOf(term.copy(subjects = many))), "s9", SubjectActions(), {})
+                }
+            }
+        }
+        // The open subject is brought into view, and the first can still be scrolled to.
+        compose.onNodeWithContentDescription("Subject 9").assertIsDisplayed().assertWidthIsEqualTo(48.dp)
+        compose.onNodeWithContentDescription("Subject 1").performScrollTo().assertIsDisplayed()
     }
 
     @Test

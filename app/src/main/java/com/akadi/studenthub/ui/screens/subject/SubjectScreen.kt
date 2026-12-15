@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -236,6 +238,13 @@ internal fun weightsText(w: Weights) =
 
 @Composable
 private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit, onPick: (String) -> Unit) {
+    val scroll = rememberScrollState()
+    val index = subjects.indexOfFirst { it.id == subject.id }
+    // Scrolling by the open subject's share of the row always leaves its icon fully in view.
+    LaunchedEffect(index, scroll.maxValue) {
+        // maxValue is Int.MAX_VALUE until the row is laid out.
+        if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * index / (subjects.size - 1))
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -245,7 +254,10 @@ private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit
             onClick = onBack,
             colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
         ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to subjects") }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier.weight(1f).padding(start = 12.dp).horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+        ) {
             subjects.forEach { s ->
                 val on = s.id == subject.id
                 Surface(
