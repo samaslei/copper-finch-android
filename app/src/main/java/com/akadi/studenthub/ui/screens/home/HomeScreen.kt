@@ -57,6 +57,7 @@ import com.akadi.studenthub.grading.Standing
 import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.components.gradeText
 import com.akadi.studenthub.ui.shapes.ShapeBadge
+import com.akadi.studenthub.ui.screens.subjects.subjectBadge
 import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
 
@@ -239,7 +240,7 @@ private fun WatchRow(subject: Subject, onClick: () -> Unit) {
     Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.heightIn(min = 56.dp).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ShapeBadge(subject.shape, 48.dp) {
-                Text(value, style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
+                Text(subjectBadge(subject), style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
             }
             Column(Modifier.weight(1f)) {
                 Text(subject.name, style = MaterialTheme.typography.titleSmall)
