@@ -22,6 +22,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -108,23 +114,15 @@ fun ProfileScreen(
                     color = if (sync.error != null && !sync.running) AkColor.Error else AkColor.Muted,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (sync.configured) {
-                        TextButton(onClick = { scope.launch { sync.run() } }, enabled = !sync.running, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Sync now", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                        }
-                    }
-                    TextButton(onClick = { scope.launch { account.signOut() } }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Sign out", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                    }
+                CardActions {
+                    if (sync.configured) CardTextButton("Sync now", enabled = !sync.running) { scope.launch { sync.run() } }
+                    CardTextButton("Sign out") { scope.launch { account.signOut() } }
                 }
             } else {
                 Text("Guest", style = MaterialTheme.typography.titleLarge)
                 Text("Everything stays on this phone.", style = MaterialTheme.typography.bodyLarge)
                 if (account.configured) {
-                    TextButton(onClick = { signingIn = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Sign in with email", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                    }
+                    CardActions { CardTextButton("Sign in with email") { signingIn = true } }
                 } else {
                     Text("Sign-in isn't set up in this build.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted)
                 }
@@ -210,21 +208,13 @@ fun ProfileScreen(
                     "deleting your account also removes the backup.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Row {
-                TextButton(onClick = { reading = LegalDoc.Privacy }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Privacy Policy", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                }
-                TextButton(onClick = { reading = LegalDoc.Terms }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Terms of Use", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                }
+            CardActions {
+                CardTextButton("Privacy Policy") { reading = LegalDoc.Privacy }
+                CardTextButton("Terms of Use") { reading = LegalDoc.Terms }
             }
-            TextButton(onClick = { askClear = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Clear all data…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
-            }
+            CardActions { CardTextButton("Clear all data…", color = AkColor.Error) { askClear = true } }
             if (account.session != null && sync.configured) {
-                TextButton(onClick = { askDelete = true; deleteError = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Delete account…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
-                }
+                CardActions { CardTextButton("Delete account…", color = AkColor.Error) { askDelete = true; deleteError = null } }
             }
         }
 
@@ -234,9 +224,7 @@ fun ProfileScreen(
                 Column {
                     Text(name, style = MaterialTheme.typography.titleSmall)
                     Text(notice, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
-                    TextButton(onClick = { uri.openUri(link) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Read the license", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                    }
+                    CardActions { CardTextButton("Read the license") { uri.openUri(link) } }
                 }
             }
         }
@@ -315,6 +303,20 @@ private fun Section(title: String) {
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+/** A row of [CardTextButton]s, shifted back by the button's own start padding so labels line up with the card's text. */
+@Composable
+private fun CardActions(content: @Composable RowScope.() -> Unit) {
+    val inset = ButtonDefaults.TextButtonContentPadding.calculateStartPadding(LocalLayoutDirection.current)
+    Row(Modifier.offset(x = -inset), content = content)
+}
+
+@Composable
+private fun CardTextButton(label: String, color: Color = AkColor.Primary, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = color)
     }
 }
 
