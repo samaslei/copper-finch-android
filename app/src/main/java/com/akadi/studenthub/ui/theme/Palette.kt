@@ -15,6 +15,8 @@ object AkColor {
     val Bg = Color(0xFFFFF8F5)
     val Ink = Color(0xFF231914)
     val Muted get() = pick(0xFF53433D, 0xFF2E211C)
+    /** Supporting text under a name: quieter than Muted, still 4.5:1 on SurfaceLow. */
+    val Quiet get() = pick(0xFF75635C, 0xFF53433D)
     val Faint get() = pick(0xFF8A7770, 0xFF53433D)
 
     val Primary get() = pick(0xFFA84A24, 0xFF7A2E0E)

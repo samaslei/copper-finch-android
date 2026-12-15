@@ -16,6 +16,8 @@ import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.pop
 import com.akadi.studenthub.ui.components.StrikeText
 import com.akadi.studenthub.ui.components.AkFab
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,12 +67,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.WorkInput
 import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.data.WorkType
+import com.akadi.studenthub.data.named
 import com.akadi.studenthub.data.titleError
+import com.akadi.studenthub.data.workSections
 import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.screens.subject.AkSheet
 import com.akadi.studenthub.ui.shapes.ShapeBadge
@@ -123,11 +128,12 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
     val zone = ZoneId.systemDefault()
     val now = Instant.now()
     val today = LocalDate.now(zone)
-    val exams = state.workItems.filter { it.type.isEvent }
-    val todos = state.workItems.filter { !it.type.isEvent }.sortedBy { it.done }
-    val open = todos.count { !it.done }
+    var only by rememberSaveable { mutableStateOf<WorkType?>(null) }
+    val sections = workSections(state.workItems).filter { only == null || it.first == only }
+    val lastEvent = sections.lastOrNull { it.first.isEvent }?.first
+    val open = state.workItems.count { !it.type.isEvent && !it.done }
     val weekEnd = endOfWeek(today, WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek)
-    val examsThisWeek = exams.count { !it.done && it.dueDay(zone) in today..weekEnd }
+    val examsThisWeek = state.workItems.count { it.type.isEvent && !it.done && it.dueDay(zone) in today..weekEnd }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
 
@@ -158,27 +164,46 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
                     )
                 }
             }
-            if (exams.isNotEmpty()) {
-                item { Section("Exams") }
-                items(exams, key = { it.id }) { e ->
-                    ExamRow(e, state.subject(e.subjectId.orEmpty()), zone, today, canTick = e.canComplete(now), actions, onOpen = { editing = e.id })
-                }
+            if (state.workItems.isNotEmpty()) {
                 item {
-                    Text(
-                        "Exams unlock once they start, so you can't tick one off early.",
-                        Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AkColor.Muted,
-                    )
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MorphChip("All", selected = only == null, onClick = { only = null })
+                        WorkType.entries.forEach { t -> MorphChip(t.plural, selected = only == t, onClick = { only = t }) }
+                    }
+                }
+                if (sections.isEmpty()) {
+                    item {
+                        Text(
+                            "No ${only?.plural?.lowercase()} yet.",
+                            Modifier.padding(vertical = 24.dp, horizontal = 4.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = AkColor.Muted,
+                        )
+                    }
                 }
             }
-            if (todos.isNotEmpty()) {
-                item { Section("Deadlines") }
-                items(todos, key = { it.id }) { d ->
-                    TodoRow(d, state.subject(d.subjectId.orEmpty()), zone, today, actions, onOpen = { editing = d.id })
+            sections.forEach { (type, rows) ->
+                item(key = type) { Section(type.plural) }
+                items(rows, key = { it.id }) { w ->
+                    val subject = state.subject(w.subjectId.orEmpty())
+                    if (type.isEvent) {
+                        ExamRow(w, subject, zone, today, canTick = w.canComplete(now), actions, onOpen = { editing = w.id })
+                    } else {
+                        TodoRow(w, subject, zone, today, actions, onOpen = { editing = w.id })
+                    }
+                }
+                if (type == lastEvent) {
+                    item {
+                        Text(
+                            "Exams and quizzes unlock once they start, so you can't tick one off early.",
+                            Modifier.padding(horizontal = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AkColor.Muted,
+                        )
+                    }
                 }
             }
-            item { AddTile("Add task", onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
+            item { AddTile("Add", onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
         }
     }
 
@@ -189,7 +214,14 @@ fun TasksScreen(state: AkadiState, actions: TaskActions, modifier: Modifier = Mo
             initial = item,
             subjects = subjects,
             zone = zone,
-            onSave = { input -> actions.save(item?.id, input) { adding = false; editing = null } },
+            onSave = { input ->
+                actions.save(item?.id, input) {
+                    adding = false
+                    editing = null
+                    // Otherwise what was just saved would be missing from the list.
+                    if (only != input.type) only = null
+                }
+            },
             onDelete = item?.let { { actions.delete(it.id); editing = null } },
             onDismiss = { adding = false; editing = null },
         )
@@ -213,6 +245,8 @@ private fun Section(title: String) {
     )
 }
 
+private val itemName @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
+
 @Composable
 private fun ExamRow(e: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDate, canTick: Boolean, actions: TaskActions, onOpen: () -> Unit) {
     val shape = subject?.shape ?: SubjectShape.Arch
@@ -235,11 +269,11 @@ private fun ExamRow(e: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
                 }
             }
             Column(Modifier.weight(1f)) {
-                StrikeText(e.title, e.done, MaterialTheme.typography.titleMedium, AkColor.Ink)
+                StrikeText(e.title, e.done, itemName, AkColor.Ink)
                 Text(
                     if (e.done) "Taken" else "${e.type.label} · ${dueLabel(e, zone, today)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = AkColor.Muted,
+                    color = AkColor.Quiet,
                 )
             }
             if (canTick || e.done) {
@@ -277,11 +311,11 @@ private fun TodoRow(d: WorkItem, subject: Subject?, zone: ZoneId, today: LocalDa
                 colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse),
             )
             Column(Modifier.weight(1f)) {
-                StrikeText(d.title, d.done, MaterialTheme.typography.titleMedium, if (d.done) AkColor.Faint else AkColor.Ink)
+                StrikeText(d.title, d.done, itemName, if (d.done) AkColor.Faint else AkColor.Ink)
                 Text(
-                    listOfNotNull(subject?.name, if (d.done) "Done" else dueLabel(d, zone, today)).joinToString(" · "),
+                    listOfNotNull(d.type.label, subject?.name, if (d.done) "Done" else dueLabel(d, zone, today)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = AkColor.Muted,
+                    color = AkColor.Quiet,
                 )
             }
             if (subject != null) ShapeBadge(subject.shape, 28.dp)
@@ -309,12 +343,12 @@ private fun WorkSheet(
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     val due = LocalDate.ofEpochDay(dueEpochDay)
-    val input = WorkInput(type, title, subjectId, due, minutes)
+    val input = WorkInput(type, title, subjectId, due, minutes).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
     var fails by rememberSaveable { mutableIntStateOf(0) }
     val sfx = LocalSfx.current
 
-    AkSheet(if (initial == null) "New task" else "Edit ${type.label.lowercase()}", onDismiss) {
+    AkSheet("${if (initial == null) "New" else "Edit"} ${type.label.lowercase()}", onDismiss) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             WorkType.entries.forEach { t ->
                 MorphChip(t.label, selected = t == type, onClick = { type = t })
@@ -323,10 +357,14 @@ private fun WorkSheet(
         OutlinedTextField(
             value = title,
             onValueChange = { title = it.take(220) },
-            label = { Text("What's due?") },
+            label = { Text(if (type == WorkType.Deadline) "What's due?" else "What's the ${type.label.lowercase()}?") },
             singleLine = true,
             isError = error != null,
-            supportingText = error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+            supportingText = when {
+                error != null -> { { Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
+                type.isEvent -> { { Text("Optional if you pick a subject.") } }
+                else -> null
+            },
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AkColor.Primary, focusedLabelColor = AkColor.Primary, cursorColor = AkColor.Primary),
             modifier = Modifier.fillMaxWidth().shake(if (error != null) fails else 0),
@@ -345,17 +383,17 @@ private fun WorkSheet(
             listOf("Today" to today, "Tomorrow" to today.plusDays(1), "In a week" to today.plusDays(7)).forEach { (label, day) ->
                 MorphChip(label, selected = due == day, onClick = { dueEpochDay = day.toEpochDay() }, minHeight = 44.dp)
             }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val custom = due != today && due != today.plusDays(1) && due != today.plusDays(7)
             MorphChip(if (custom) due.format(MONTH_DAY) else "Pick a date", selected = custom, onClick = { pickDate = true }, minHeight = 44.dp)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
             MorphChip(
                 minutes?.let { LocalTime.ofSecondOfDay(it * 60L).format(TIME) } ?: "Set a time",
                 selected = minutes != null,
                 onClick = { pickTime = true },
                 minHeight = 44.dp,
             )
+            MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
         }
         Button(
             onClick = {
@@ -364,7 +402,7 @@ private fun WorkSheet(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
-        ) { Text(if (initial == null) "Add task" else "Save changes", style = MaterialTheme.typography.labelLarge) }
+        ) { Text(if (initial == null) "Add ${type.label.lowercase()}" else "Save changes", style = MaterialTheme.typography.labelLarge) }
         if (onDelete != null) {
             TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Delete", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)

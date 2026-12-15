@@ -62,8 +62,8 @@ class NarrowScreenTest {
             }
         }
         // Found by its accessible label, which TalkBack also reads.
-        compose.onNodeWithContentDescription("Add task").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Add").performSemanticsAction(SemanticsActions.OnClick)
         // The sheet's own button, below the fold at 2x text; it needs a scrollable sheet.
-        compose.onNodeWithText("Add task").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Add deadline").performScrollTo().assertIsDisplayed()
     }
 }

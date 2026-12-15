@@ -8,11 +8,11 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** Server `work_items.item_type`. Exams and quizzes are events; tasks and deadlines are to-dos. */
-enum class WorkType(val column: String, val label: String) {
-    Task("task", "Task"),
-    Deadline("deadline", "Deadline"),
-    Exam("exam", "Exam"),
-    Quiz("quiz", "Quiz");
+enum class WorkType(val column: String, val label: String, val plural: String) {
+    Task("task", "Task", "Tasks"),
+    Deadline("deadline", "Deadline", "Deadlines"),
+    Exam("exam", "Exam", "Exams"),
+    Quiz("quiz", "Quiz", "Quizzes");
 
     val isEvent get() = this == Exam || this == Quiz
 }
@@ -45,7 +45,14 @@ data class WorkItem(
     }
 }
 
-/** What the Add task sheet saves. */
+private val SECTION_ORDER = listOf(WorkType.Exam, WorkType.Quiz, WorkType.Deadline, WorkType.Task)
+
+/** The list's non-empty sections, one per type. Done to-dos sink to the end of theirs. */
+fun workSections(items: List<WorkItem>): List<Pair<WorkType, List<WorkItem>>> =
+    SECTION_ORDER.map { type -> type to items.filter { it.type == type }.sortedBy { it.done && !type.isEvent } }
+        .filter { it.second.isNotEmpty() }
+
+/** What the add sheet saves. */
 data class WorkInput(
     val type: WorkType,
     val title: String,
@@ -57,7 +64,12 @@ data class WorkInput(
 
 const val TITLE_MAX = 200
 
+/** An exam or quiz left without a name takes its subject's name. */
+fun WorkInput.named(subject: String?): WorkInput =
+    if (type.isEvent && title.isBlank() && subject != null) copy(title = subject) else this
+
 fun WorkInput.titleError(): String? = when {
+    title.isBlank() && type.isEvent -> "Name the ${type.label.lowercase()} or pick its subject."
     title.isBlank() -> "Say what's due."
     title.trim().length > TITLE_MAX -> "Keep it under $TITLE_MAX characters."
     else -> null
