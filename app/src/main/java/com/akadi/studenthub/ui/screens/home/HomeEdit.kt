@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -133,9 +134,10 @@ internal fun EditableCard(
                 }
             },
         )
-        // 48dp touch target around a small badge that sits on the card's corner.
+        // 48dp touch target around a small badge on the card's corner. The page-coloured ring keeps it
+        // visible on the dark GWA card, which is the same colour as the badge.
         IconButton(onClick = onHide, modifier = Modifier.align(Alignment.TopStart).offset((-16).dp, (-16).dp).size(48.dp)) {
-            Surface(shape = CircleShape, color = AkColor.Ink, contentColor = AkColor.Bg) {
+            Surface(shape = CircleShape, color = AkColor.Ink, contentColor = AkColor.Bg, border = BorderStroke(2.dp, AkColor.Bg)) {
                 Icon(Icons.Filled.Remove, contentDescription = "Hide ${card.label}", modifier = Modifier.padding(4.dp).size(18.dp))
             }
         }
