@@ -43,18 +43,41 @@ sealed interface LegalBlock {
     data class Para(val text: String) : LegalBlock
 }
 
-fun parseLegal(markdown: String): List<LegalBlock> = markdown.lines().mapNotNull { raw ->
-    val line = raw.trim().replace("**", "")
-    when {
-        line.isEmpty() -> null
-        line.startsWith("#") -> LegalBlock.Heading(line.trimStart('#').trim(), line.takeWhile { it == '#' }.length)
-        line.startsWith("- ") -> LegalBlock.Bullet(line.removePrefix("- "))
-        // Table rows read as "cell · cell · cell"; the separator row is dropped.
-        line.startsWith("|") -> line.trim('|').split("|").map(String::trim)
-            .takeUnless { cells -> cells.all { c -> c.all { it == '-' || it == ' ' || it == ':' } } }
-            ?.let { LegalBlock.Bullet(it.joinToString(" · ")) }
-        else -> LegalBlock.Para(line)
+fun parseLegal(markdown: String): List<LegalBlock> {
+    val blocks = mutableListOf<LegalBlock>()
+    // The documents wrap at a fixed width: a line that isn't a new block carries on the paragraph or bullet above it.
+    var open = false
+    markdown.lines().forEach { raw ->
+        val line = raw.trim().replace("**", "")
+        when {
+            line.isEmpty() -> open = false
+            line.startsWith("#") -> {
+                blocks += LegalBlock.Heading(line.trimStart('#').trim(), line.takeWhile { it == '#' }.length)
+                open = false
+            }
+            line.startsWith("- ") -> {
+                blocks += LegalBlock.Bullet(line.removePrefix("- "))
+                open = true
+            }
+            // Table rows read as "cell · cell · cell"; the separator row is dropped.
+            line.startsWith("|") -> {
+                line.trim('|').split("|").map(String::trim)
+                    .takeUnless { cells -> cells.all { c -> c.all { it == '-' || it == ' ' || it == ':' } } }
+                    ?.let { blocks += LegalBlock.Bullet(it.joinToString(" · ")) }
+                open = false
+            }
+            open -> blocks[blocks.lastIndex] = when (val last = blocks.last()) {
+                is LegalBlock.Bullet -> last.copy(text = "${last.text} $line")
+                is LegalBlock.Para -> last.copy(text = "${last.text} $line")
+                is LegalBlock.Heading -> last
+            }
+            else -> {
+                blocks += LegalBlock.Para(line)
+                open = true
+            }
+        }
     }
+    return blocks
 }
 
 @Composable
