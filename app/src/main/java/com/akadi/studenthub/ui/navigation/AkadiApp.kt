@@ -283,6 +283,8 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             setDropped = vm::setDropped,
                             edit = { navController.navigate("subject/$it/edit") },
                             delete = { vm.deleteSubject(it) { navController.popBackStack() } },
+                            saveScores = vm::saveScores,
+                            useScoreGrades = { id, mid, fin -> vm.useScoreGrades(id, mid, fin); sfx(Sfx.Save) },
                         ),
                         onBack = { navController.popBackStack() },
                     )
