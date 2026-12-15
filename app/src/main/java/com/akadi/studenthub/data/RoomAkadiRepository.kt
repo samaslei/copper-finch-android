@@ -138,10 +138,11 @@ class RoomAkadiRepository(
     override suspend fun endFocus(id: String) {
         val row = dao.focusSession(id)?.takeIf { it.endedAt == null } ?: return
         val now = clock()
-        val elapsed = row.toFocusSession().elapsed(now)
+        val session = row.toFocusSession()
+        val elapsed = session.elapsed(now)
         dao.upsertFocusSession(
             row.copy(
-                state = if (elapsed < 1) "cancelled" else "ended",
+                state = if (session.tooShortToLog(now)) "cancelled" else "ended",
                 elapsedSeconds = elapsed,
                 resumedAt = null,
                 endedAt = now.toString(),

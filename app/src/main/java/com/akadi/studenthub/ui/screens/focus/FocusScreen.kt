@@ -277,7 +277,7 @@ private fun TodayLog(ended: List<FocusSession>, todaySeconds: Long, state: Akadi
         }
     }
     Text(
-        "Logged when a session ends. The timer keeps time while you're away from the app.",
+        "Logged when a session ends, if it had at least a minute of study. The timer keeps time while you're away from the app.",
         style = MaterialTheme.typography.bodySmall,
         color = AkColor.Muted,
         modifier = Modifier.padding(horizontal = 4.dp),

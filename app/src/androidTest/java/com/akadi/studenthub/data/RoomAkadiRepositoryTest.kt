@@ -204,7 +204,8 @@ class RoomAkadiRepositoryTest {
         assertFalse(sessions.first { it.id == id }.active)
         assertTrue(sessions.first { it.id == second }.running)
 
-        repo.endFocus(second) // zero seconds: cancelled, so it leaves the log
+        now = now.plusSeconds(59)
+        repo.endFocus(second) // under a minute: cancelled, so it leaves the log
         assertEquals(listOf(id), repo.focusSessions.first().map { it.id })
     }
 

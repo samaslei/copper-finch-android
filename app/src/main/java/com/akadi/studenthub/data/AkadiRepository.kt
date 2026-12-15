@@ -42,7 +42,7 @@ interface AkadiRepository {
     /** Pauses ([run] false) or resumes a session. */
     suspend fun setFocusRunning(id: String, run: Boolean)
 
-    /** Ends a session; one shorter than a second is cancelled instead. */
+    /** Ends a session; one with under a minute of study time is cancelled instead, so it isn't logged. */
     suspend fun endFocus(id: String)
 
     /** Deletes every record on this device. */
