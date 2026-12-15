@@ -32,6 +32,14 @@ class FocusTest {
     }
 
     @Test
+    fun stopwatchLapsOnceAnHour() {
+        val watch = pomo.copy(mode = FocusMode.Stopwatch, workSeconds = null, breakSeconds = null)
+        assertEquals(0.25f, watch.hourLap(at(15 * 60)), 0.0001f)
+        assertEquals(0f, watch.hourLap(at(3600)), 0.0001f)
+        assertEquals(0.5f, watch.hourLap(at(3600 + 30 * 60)), 0.0001f)
+    }
+
+    @Test
     fun breakPhaseCountsDownTheBreak() {
         assertEquals(FocusPhase.Break, pomo.phase(at(26 * 60)))
         assertEquals(4 * 60L, pomo.remaining(at(26 * 60)))

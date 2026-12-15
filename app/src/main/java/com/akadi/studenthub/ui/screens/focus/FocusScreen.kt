@@ -142,12 +142,14 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             if (lastPhase == FocusPhase.Work && phase == FocusPhase.Break) sfx(Sfx.Chime)
             lastPhase = phase
         }
-        // How far through the current Pomodoro phase; a stopwatch has no end, so no ring.
+        // How far through the current Pomodoro phase; a stopwatch laps once an hour.
         val ringTarget = active?.remaining(now)?.let { left ->
             val length = if (phase == FocusPhase.Break) active.breakSeconds else active.workSeconds
             if (length == null || length == 0) 0f else 1f - left.toFloat() / length
-        } ?: 0f
-        val ring by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
+        } ?: active?.hourLap(now) ?: 0f
+        val eased by animateFloatAsState(ringTarget, tween(700, easing = FastOutSlowInEasing), label = "ring")
+        // The stopwatch moves a tenth of a degree a second, so it needs no easing, and easing would sweep it backwards at each new hour.
+        val ring = if (shownMode == FocusMode.Stopwatch) ringTarget else eased
         val ringColor by animateColorAsState(if (phase == FocusPhase.Break) AkColor.Tertiary else AkColor.Primary, label = "ringColor")
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // No subject: a plain round clock face in the Arch colors, so no subject's shape is borrowed.
