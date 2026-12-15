@@ -10,7 +10,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.SwitchDefaults
+import com.akadi.studenthub.ui.components.akSwitchColors
 import androidx.compose.material3.Switch
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
@@ -163,7 +163,7 @@ fun ProfileScreen(
                     Text("Sounds", style = MaterialTheme.typography.bodyLarge)
                     Text("Short sounds for ticks, grades and focus. Off when your phone is on silent.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                 }
-                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+                Switch(on, onCheckedChange = null, colors = akSwitchColors())
             }
         }
 
@@ -185,7 +185,7 @@ fun ProfileScreen(
                     Text("High contrast", style = MaterialTheme.typography.bodyLarge)
                     Text("Darker text, accents and borders.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                 }
-                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+                Switch(on, onCheckedChange = null, colors = akSwitchColors())
             }
         }
 
