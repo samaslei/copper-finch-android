@@ -114,14 +114,12 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
     ) {
         Text("Focus", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FocusMode.entries.forEach { m ->
-                MorphChip(
-                    m.label,
-                    selected = m == shownMode,
-                    onClick = { if (active == null) mode = m },
-                    modifier = Modifier.weight(1f),
-                )
+        // Mode and subject are set before a session starts, so a running one doesn't offer them.
+        if (active == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FocusMode.entries.forEach { m ->
+                    MorphChip(m.label, selected = m == mode, onClick = { mode = m }, modifier = Modifier.weight(1f))
+                }
             }
         }
 
@@ -171,6 +169,13 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             Crossfade(caption, animationSpec = tween(300), label = "caption") {
                 Text(it, style = MaterialTheme.typography.titleMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
+            if (active != null) {
+                Text(
+                    listOfNotNull(active.mode.label, shownSubject?.name).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AkColor.Muted,
+                )
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -214,13 +219,12 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             )
         }
 
-        if (subjects.isNotEmpty()) {
+        if (active == null && subjects.isNotEmpty()) {
             Text("Studying", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val pickId = active?.subjectId ?: subjectId
-                MorphChip("No subject", selected = pickId == null, onClick = { if (active == null) subjectId = null }, minHeight = 44.dp)
+                MorphChip("No subject", selected = subjectId == null, onClick = { subjectId = null }, minHeight = 44.dp)
                 subjects.forEach { s ->
-                    MorphChip(s.name, selected = s.id == pickId, onClick = { if (active == null) subjectId = s.id }, minHeight = 44.dp)
+                    MorphChip(s.name, selected = s.id == subjectId, onClick = { subjectId = s.id }, minHeight = 44.dp)
                 }
             }
         }
