@@ -6,6 +6,10 @@
     <!-- Class reminders: the notification itself, and setting the next one again after a restart. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Class reminders must arrive before the class starts. USE_EXACT_ALARM is for calendar-type apps
+         (a Play policy declaration is needed at upload); SCHEDULE_EXACT_ALARM covers API 31-32. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <application
         android:name=".AkadiApplication"

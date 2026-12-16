@@ -57,8 +57,16 @@ object ClassReminders {
             alarms.cancel(alarm(context, 0))
             return
         }
-        // Inexact but still delivered in Doze, so no exact-alarm permission; a minute late is fine for a note that names the start time.
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at.toEpochMilli(), alarm(context, next.at.toEpochMilli()))
+        val at = next.at.toEpochMilli()
+        val intent = alarm(context, at)
+        // Exact, because an inexact alarm set hours ahead may come up to an hour late, after the class has
+        // started. USE_EXACT_ALARM (API 33+) and SCHEDULE_EXACT_ALARM (31-32) are granted at install; if a
+        // device still refuses, fall back to inexact rather than no reminder.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+        }
     }
 
     /** The alarm went off: shows what's due, then sets the next one. */
