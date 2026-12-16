@@ -42,6 +42,11 @@ object AkColor {
     val TertiaryContainer = Color(0xFFC4ECE6)
     val OnTertiaryContainer = Color(0xFF00201D)
 
+    /** Upcoming work on Home: exam blue, deadline peach, task mint. Dots only; the text beside them names the kind. */
+    val WorkExam = Color(0xFF9CC3D9)
+    val WorkDue = Color(0xFFF4BFA6)
+    val WorkTask = Color(0xFFA9DACB)
+
     val Success = Color(0xFF166534)
     val IncContainer = Color(0xFFFFF4CC)
     val OnIncContainer = Color(0xFF4A3500)
