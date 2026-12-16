@@ -126,9 +126,9 @@ data class WorkItemEntity(
     @ColumnInfo(name = "created_at") val createdAt: String,
     @ColumnInfo(name = "updated_at") val updatedAt: String,
     @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
-    /** LOCAL, not on the server yet: last day (ISO date) of a to-do or assignment over several days in a row. */
+    /** Last day (ISO date) of a to-do or assignment over several days in a row. */
     @ColumnInfo(name = "end_date") val endDate: String? = null,
-    /** LOCAL, not on the server yet: how long a timed to-do runs, in minutes; null means no end time set. */
+    /** How long a timed to-do runs, in minutes; null means no end time set. */
     @ColumnInfo(name = "length_minutes") val lengthMinutes: Int? = null,
 )
 
@@ -173,7 +173,7 @@ data class SubjectScoresEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: String,
 )
 
-/** LOCAL: a subject's weekly class meeting. No server table yet, so it doesn't sync. */
+/** A subject's weekly class meeting. Deleting one sets [archivedAt] so the delete syncs. */
 @Entity(
     tableName = "class_times",
     indices = [Index("subject_uuid")],
@@ -197,6 +197,7 @@ data class ClassTimeEntity(
     @ColumnInfo(name = "remind_minutes") val remindMinutes: Int,
     @ColumnInfo(name = "created_at") val createdAt: String,
     @ColumnInfo(name = "updated_at") val updatedAt: String,
+    @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
 )
 
 data class SubjectWithGrades(
