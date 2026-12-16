@@ -382,6 +382,20 @@ private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifie
     }
 }
 
+private data class RowText(val note: String, val color: Color)
+
+/** What a subject's ShapeBadge shows on every list: its current grade, or DRP / INC / — when it has none. */
+internal fun subjectBadge(s: Subject): String {
+    if (s.dropped) return "DRP"
+    return when (val st = s.standing) {
+        is Standing.Passing -> st.current.gradeText()
+        is Standing.Failing -> st.current.gradeText()
+        is Standing.MidtermOnly -> st.midterm.gradeText()
+        Standing.IncCurrent, Standing.IncLapsed -> "INC"
+        Standing.Ungraded -> "—"
+    }
+}
+
 @Composable
 private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
     val (note, noteColor) = rowText(subject)
@@ -413,20 +427,6 @@ private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
 private fun caption(subject: Subject): String {
     val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
     return listOf(subject.code, "${subject.units} units").filter { it.isNotBlank() }.joinToString(" · ") + extra
-}
-
-private data class RowText(val note: String, val color: Color)
-
-/** What a subject's ShapeBadge shows on every list: its current grade, or DRP / INC / — when it has none. */
-internal fun subjectBadge(s: Subject): String {
-    if (s.dropped) return "DRP"
-    return when (val st = s.standing) {
-        is Standing.Passing -> st.current.gradeText()
-        is Standing.Failing -> st.current.gradeText()
-        is Standing.MidtermOnly -> st.midterm.gradeText()
-        Standing.IncCurrent, Standing.IncLapsed -> "INC"
-        Standing.Ungraded -> "—"
-    }
 }
 
 private fun rowText(s: Subject): RowText {
