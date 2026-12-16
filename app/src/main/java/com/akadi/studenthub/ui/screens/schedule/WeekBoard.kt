@@ -140,19 +140,22 @@ internal fun WeekBoard(
     var top by remember { mutableFloatStateOf(Float.NaN) }
     var headerPx by remember { mutableIntStateOf(0) }
     var filtersPx by remember { mutableIntStateOf(0) }
-    val need = rows.map { cells -> boardRow(days, cells, Int.MAX_VALUE).maxOfOrNull { it.lines } ?: 0 }
+    val full = rows.map { cells -> boardRow(days, cells, Int.MAX_VALUE) }
+    val need = full.map { tiles -> tiles.maxOfOrNull { it.lines } ?: 0 }
+    // the room a to-do's frame adds below what it holds
+    val pads = full.map { tiles -> tiles.maxOfOrNull { it.frameEnds.size } ?: 0 }
     val roomPx = viewBottom - top - headerPx - filtersPx - with(density) { (Gap * 4).toPx() }
     val measured = !viewBottom.isNaN() && !top.isNaN() && headerPx > 0 && filtersPx > 0
     // A row's height when it gets [got] of the [need] lines it wants: the tile's edge and padding,
     // its blocks (33dp each, 3dp apart), and a "+N more" line when it's cut.
-    fun rowDp(got: Int, need: Int): Float {
-        val cut = got < need
-        val blocks = maxOf(1, if (cut) got - 1 else need)
-        return 6f + blocks * 33f + (blocks - 1) * 3f + if (cut) 27f else 0f
+    fun rowDp(i: Int, got: Int): Float {
+        val cut = got < need[i]
+        val blocks = maxOf(1, if (cut) got - 1 else need[i])
+        return 6f + blocks * 33f + (blocks - 1) * 3f + pads[i] * FramePad.value + if (cut) 27f else 0f
     }
-    val fits = { got: List<Int> -> got.indices.sumOf { i -> rowDp(got[i], need[i]).toDouble() } * density.density <= roomPx }
+    val fits = { got: List<Int> -> got.indices.sumOf { i -> rowDp(i, got[i]).toDouble() } * density.density <= roomPx }
     val allowed = if (measured) fitLines(need, fits) else need
-    val base = Part.entries.indices.map { i -> maxOf(Part.entries[i].minTile.value, rowDp(need[i], need[i])) }
+    val base = Part.entries.indices.map { i -> maxOf(Part.entries[i].minTile.value, rowDp(i, need[i])) }
     val roomy = !measured || base.sum() * density.density <= roomPx
     // Room left above the nav bar is shared equally, so the board reaches down to it on a light week
     // (blocks stay packed at the top of their cells); 1dp a row absorbs rounding.
@@ -226,6 +229,8 @@ internal fun WeekBoard(
 /** A row's resting height when the week has room to spare. */
 private val Part.minTile get() = if (this == Part.Evening) 64.dp else 112.dp
 private val BlockPad = 4.dp
+/** How far a to-do's frame sits around what it holds. */
+private val FramePad = 3.dp
 private val BlockText = 12.5.sp
 
 @Composable
@@ -269,25 +274,36 @@ private fun TileView(
             Layout(
                 content = {
                     tile.blocks.forEach { b ->
-                        BlockView(b.entry, tile.days.subList(b.from, b.to + 1), today, nowMinute, visible = shows(b.entry.kind), classes, state, onOpen, Modifier)
+                        BlockView(b.entry, tile.days.subList(b.from, b.to + 1), today, nowMinute, visible = shows(b.entry.kind), frame = b.frameTo >= 0, classes, state, onOpen, Modifier)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { measurables, c ->
                 val g = gap.roundToPx()
+                val pad = FramePad.roundToPx()
                 val lane = (c.maxWidth - g * (n - 1)) / n
+                fun width(b: Block) = (b.to - b.from + 1).let { span -> lane * span + g * (span - 1) }
+                // what a frame holds sits inside its lines
                 val placeables = measurables.mapIndexed { i, m ->
                     val b = tile.blocks[i]
-                    val span = b.to - b.from + 1
-                    m.measure(Constraints.fixedWidth(lane * span + g * (span - 1)))
+                    if (b.frameTo >= 0) null else m.measure(Constraints.fixedWidth(width(b) - if (b.inset) pad * 2 else 0))
                 }
                 val lineHeights = IntArray(tile.lines)
-                placeables.forEachIndexed { i, p -> val l = tile.blocks[i].line; lineHeights[l] = maxOf(lineHeights[l], p.height) }
+                tile.blocks.forEachIndexed { i, b ->
+                    val h = placeables[i]?.height ?: measurables[i].minIntrinsicHeight(width(b))
+                    lineHeights[b.line] = maxOf(lineHeights[b.line], h)
+                }
+                val ends = tile.frameEnds
                 val tops = IntArray(tile.lines)
-                for (l in 1 until tile.lines) tops[l] = tops[l - 1] + lineHeights[l - 1] + g
-                val height = if (tile.lines == 0) 0 else tops.last() + lineHeights.last()
+                for (l in 1 until tile.lines) tops[l] = tops[l - 1] + lineHeights[l - 1] + g + if (l - 1 in ends) pad else 0
+                val height = if (tile.lines == 0) 0 else tops.last() + lineHeights.last() + if (tile.lines - 1 in ends) pad else 0
+                val frames = tile.blocks.mapIndexed { i, b ->
+                    if (b.frameTo < 0) null else measurables[i].measure(Constraints.fixed(width(b), tops[b.frameTo] + lineHeights[b.frameTo] + pad - tops[b.line]))
+                }
                 layout(c.maxWidth, height) {
-                    placeables.forEachIndexed { i, p -> val b = tile.blocks[i]; p.place(b.from * (lane + g), tops[b.line]) }
+                    // frames first, so what they hold is drawn (and tapped) on top
+                    frames.forEachIndexed { i, p -> p?.place(tile.blocks[i].from * (lane + g), tops[tile.blocks[i].line]) }
+                    placeables.forEachIndexed { i, p -> val b = tile.blocks[i]; p?.place(b.from * (lane + g) + if (b.inset) pad else 0, tops[b.line]) }
                 }
             }
             if (tile.hidden > 0) {
@@ -313,6 +329,7 @@ private fun BlockView(
     today: LocalDate,
     nowMinute: Int,
     visible: Boolean,
+    frame: Boolean,
     classes: List<ClassTime>,
     state: AkadiState,
     onOpen: (SheetRequest) -> Unit,
@@ -347,22 +364,24 @@ private fun BlockView(
         is Entry.Work -> {
             val w = e.w
             val label = when (w.kind) { Kind.Exam -> w.type.label; Kind.Assignment -> "Due"; else -> "To-do" }
-            // A to-do planned during a class gets the same red edge as two clashing classes.
-            val clash = w.kind == Kind.Todo && e.start != null && days.any { classDuring(classes, it, e.start!!) != null }
+            // A frame is just lines around what it holds, its times short to fit a column ("2:30–4:30").
+            val shown = if (frame) "${e.start!!.let(::clock).hourMinute()}–${e.end!!.let(::clock).hourMinute()}" else time
             Surface(
                 onClick = { onOpen(SheetRequest(w.kind, workId = w.id)) },
                 enabled = visible,
-                shape = shape,
+                shape = if (frame) RoundedCornerShape(10.dp) else shape,
                 // Work is a white block edged in its kind's colour (as on Show only), so it stands apart
                 // from the filled class blocks; an exam keeps its gold fill.
-                color = if (w.kind == Kind.Exam) w.kind.color else Color.White,
+                color = if (frame) Color.Transparent else if (w.kind == Kind.Exam) w.kind.color else Color.White,
                 contentColor = w.kind.onColor,
-                border = if (w.kind == Kind.Exam) null else BorderStroke(2.dp, if (clash) Color(0xFF8C1D18) else w.kind.color),
-                modifier = base.alpha(if (w.done) 0.45f else 1f).semantics { contentDescription = "$label: ${w.title}, $dayText, $time" + (if (clash) ", during a class" else "") + if (w.done) ", done" else "" },
+                border = if (frame) BorderStroke(2.dp, TodoFrame) else if (w.kind == Kind.Exam) null else BorderStroke(2.dp, w.kind.color),
+                modifier = base.alpha(if (w.done) 0.45f else 1f).semantics {
+                    contentDescription = "$label: ${w.title}, $dayText, " + (if (frame) "${clock(e.start!!)} to ${clock(e.end!!)}" else time) + if (w.done) ", done" else ""
+                },
             ) {
                 Column(Modifier.padding(horizontal = BlockPad, vertical = BlockPad)) {
                     Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = BlockText, textDecoration = if (w.done) TextDecoration.LineThrough else null)
-                    Text(time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = BlockText, color = if (clash) Color(0xFF8C1D18) else Color.Unspecified)
+                    Text(shown, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = BlockText)
                 }
             }
         }

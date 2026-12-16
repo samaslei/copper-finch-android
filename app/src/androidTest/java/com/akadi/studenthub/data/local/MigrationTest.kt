@@ -70,4 +70,19 @@ class MigrationTest {
             }
         }
     }
+
+    @Test
+    fun version7GivesWorkItemsNoEndTime() {
+        helper.createDatabase("m7.db", 6).use {
+            it.execSQL(
+                "INSERT INTO work_items (work_uuid, item_type, title, due_at, status, created_at, updated_at, end_date) " +
+                    "VALUES ('w1', 'task', 'Study', '2026-12-21T07:00:00Z', 'pending', 'x', 'x', '2026-12-22')",
+            )
+        }
+        helper.runMigrationsAndValidate("m7.db", 7, true).use { db ->
+            db.query("SELECT end_date, length_minutes FROM work_items").use { c ->
+                c.moveToFirst(); assertEquals("2026-12-22", c.getString(0)); assertEquals(true, c.isNull(1))
+            }
+        }
+    }
 }

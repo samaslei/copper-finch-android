@@ -172,6 +172,7 @@ internal fun AddSheet(
                                 prefillMinute = request.minute,
                                 subjects = subjects,
                                 classes = classes,
+                                work = state.workItems,
                                 today = today,
                                 zone = zone,
                                 now = now,
@@ -440,6 +441,7 @@ private fun WorkForm(
     prefillMinute: Int?,
     subjects: List<Subject>,
     classes: List<ClassTime>,
+    work: List<WorkItem>,
     today: LocalDate,
     zone: ZoneId,
     now: Instant,
@@ -451,6 +453,9 @@ private fun WorkForm(
     var subjectId by rememberSaveable { mutableStateOf(initial?.subjectId) }
     var dueEpochDay by rememberSaveable { mutableStateOf((initial?.dueDay(zone) ?: prefillDay ?: if (kind == Kind.Todo) today else today.plusDays(1)).toEpochDay()) }
     var minutes by rememberSaveable { mutableStateOf(initial?.startMinute(zone) ?: prefillMinute) }
+    // a to-do's end time, as minutes after its start; null for none
+    var length by rememberSaveable { mutableStateOf(initial?.lengthMinutes) }
+    var pickEndTime by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var fails by rememberSaveable { mutableIntStateOf(0) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
@@ -461,8 +466,10 @@ private fun WorkForm(
     val sfx = LocalSfx.current
     val type = kind.defaultType(quiz)
     val due = LocalDate.ofEpochDay(dueEpochDay)
-    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind != Kind.Exam && span > 1) due.plusDays(span - 1L) else null).named(subjects.firstOrNull { it.id == subjectId }?.name)
+    val ends = length?.takeIf { kind == Kind.Todo && minutes != null && minutes!! + it <= 24 * 60 }
+    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind != Kind.Exam && span > 1) due.plusDays(span - 1L) else null, lengthMinutes = ends).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
+    val clash = if (kind == Kind.Todo) minutes?.let { m -> todoDuring(work, (0 until span).map { due.plusDays(it.toLong()) }, m, m + (ends ?: 1), zone, initial?.id) } else null
 
     if (kind == Kind.Exam) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -535,12 +542,30 @@ private fun WorkForm(
         MorphChip(minutes?.let(::clock) ?: "Set a time", selected = minutes != null, onClick = { pickTime = true }, minHeight = 44.dp)
         MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
     }
-    // A to-do planned during a class: say so before saving, and offer the time it ends.
-    val during = if (kind == Kind.Todo) minutes?.let { classDuring(classes, due, it) } else null
-    if (during != null) {
-        val code = subjects.firstOrNull { it.id == during.subjectId }?.short ?: "a"
-        Text("During your $code class (${clock(during.startMinute)}–${clock(during.endMinute)}).", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF8C1D18))
-        MorphChip("After class · ${clock(during.endMinute)}", selected = false, onClick = { minutes = during.endMinute }, minHeight = 44.dp)
+    // A to-do with a time can also end at a set time.
+    if (kind == Kind.Todo && minutes != null) {
+        val from = minutes!!
+        Label("Ends")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MorphChip("No end time", selected = ends == null, onClick = { length = null }, minHeight = 44.dp)
+            listOf(30, 60, 120).filter { from + it <= 24 * 60 }.forEach { m -> MorphChip(lengthText(m), selected = ends == m, onClick = { length = m }, minHeight = 44.dp) }
+            val custom = ends != null && ends !in listOf(30, 60, 120)
+            MorphChip(if (custom) "Until ${clock(from + ends!!)}" else "Pick a time", selected = custom, onClick = { pickEndTime = true }, minHeight = 44.dp)
+        }
+        if (ends != null) Text("${clock(from)} to ${clock(from + ends)}", style = MaterialTheme.typography.titleSmall)
+    }
+    // A to-do may sit over classes and assignments, not over another to-do: say which, and offer the time after it.
+    if (clash != null) {
+        val r = clash.planned(zone)!!
+        val after = r.first + (clash.lengthMinutes ?: ASSUMED_MINUTES)
+        Text(
+            "Runs into your to-do \"${clash.title}\" (" + (if (clash.lengthMinutes != null) "${clock(r.first)}–${clock(r.last + 1)}" else clock(r.first)) + ").",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF8C1D18),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (after < 24 * 60) MorphChip("After it · ${clock(after)}", selected = false, onClick = { minutes = after }, minHeight = 44.dp)
     }
     if (kind != Kind.Exam) {
         Label("How long")
@@ -556,6 +581,7 @@ private fun WorkForm(
             tried = true
             if (input.titleError() == null) onSave(input) else { fails++; sfx(Sfx.Error) }
         },
+        enabled = clash == null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 6.dp),
         colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
     ) { Text(if (initial == null) "Add ${type.label.lowercase()}" else "Save changes", style = MaterialTheme.typography.labelLarge) }
@@ -601,6 +627,17 @@ private fun WorkForm(
             onDismissRequest = { pickTime = false },
             confirmButton = { TextButton(onClick = { minutes = picker.hour * 60 + picker.minute; pickTime = false }) { Text("OK") } },
             dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Cancel") } },
+        ) { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { TimePicker(picker) } }
+    }
+    if (pickEndTime && minutes != null) {
+        val from = minutes!!
+        val endAt = (from + (ends ?: 60)).coerceAtMost(24 * 60 - 1)
+        val picker = rememberTimePickerState(initialHour = endAt / 60, initialMinute = endAt % 60)
+        DatePickerDialog(
+            onDismissRequest = { pickEndTime = false },
+            // an end at or before the start isn't an end; keep what was there
+            confirmButton = { TextButton(onClick = { (picker.hour * 60 + picker.minute - from).takeIf { it > 0 }?.let { length = it }; pickEndTime = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { pickEndTime = false }) { Text("Cancel") } },
         ) { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { TimePicker(picker) } }
     }
 }

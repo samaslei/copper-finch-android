@@ -122,12 +122,49 @@ class ScheduleModelTest {
         assertEquals(listOf(1, 1, 1), fitLines(listOf(5, 5, 5)) { it.sum() <= 1 })
     }
 
-    @Test fun aToDoDuringAClassFindsThatClass() {
-        val tue = LocalDate.of(2026, 12, 15)
-        assertEquals(calc, classDuring(listOf(ds, calc), tue, 10 * 60))          // at the start
-        assertEquals(calc, classDuring(listOf(ds, calc), tue, 11 * 60 + 29))     // a minute before the end
-        assertEquals(null, classDuring(listOf(ds, calc), tue, 11 * 60 + 30))     // as it ends: free
-        assertEquals(null, classDuring(listOf(ds, calc), tue.plusDays(1), 10 * 60)) // calc doesn't meet Wednesday
+    private val tue = LocalDate.of(2026, 12, 15)
+    private fun at(minute: Int) = tue.atStartOfDay(ZoneOffset.UTC).plusMinutes(minute.toLong()).toInstant()
+    private fun todo(id: String, minute: Int, length: Int? = null) = WorkItem(id, WorkType.Task, id, dueAt = at(minute), lengthMinutes = length)
+
+    @Test fun aToDoWithAnEndTimeKeepsItsLength() {
+        val study = todo("s", 9 * 60, 150)
+        assertEquals(9 * 60 until 11 * 60 + 30, study.planned(ZoneOffset.UTC))
+        assertEquals(11 * 60 + 30, Entry.Work(study, 9 * 60).end)                // the gap after it starts at 11:30
+        assertEquals(10 * 60, Entry.Work(study.copy(lengthMinutes = null), 9 * 60).end) // no end time: an hour, as before
+    }
+
+    @Test fun toDosMayNotOverlapEachOther() {
+        val study = todo("study", 9 * 60, 120)                                   // 9:00 to 11:00
+        val work = listOf(study, todo("call", 14 * 60))                         // 2:00 PM, no end time
+        fun clash(from: Int, to: Int, except: String? = null) = todoDuring(work, listOf(tue), from, to, ZoneOffset.UTC, except)?.id
+        assertEquals("study", clash(10 * 60, 12 * 60))                           // starts inside it
+        assertEquals("study", clash(8 * 60, 9 * 60 + 15))                        // runs into it
+        assertEquals(null, clash(11 * 60, 12 * 60))                              // back to back is fine
+        assertEquals(null, clash(8 * 60, 9 * 60))                                // ends as it starts
+        assertEquals("call", clash(14 * 60, 14 * 60 + 1))                        // same minute as one with no end
+        assertEquals(null, clash(10 * 60, 12 * 60, except = "study"))            // editing itself
+        assertEquals(null, todoDuring(work, listOf(tue.plusDays(1)), 10 * 60, 12 * 60, ZoneOffset.UTC, null)) // another day
+        val done = listOf(study.copy(completedAt = at(0)))
+        assertEquals(null, todoDuring(done, listOf(tue), 10 * 60, 12 * 60, ZoneOffset.UTC, null))           // done ones don't count
+    }
+
+    @Test fun aToDoWithAnEndTimeFramesWhatStartsInIt() {
+        // calc meets 10:00-11:30 Tuesday; study runs 10:00-12:00, with an assignment due at 11:00
+        // and a short to-do at 11:30 that it must not frame; a class at 12:00 is after it
+        val study = todo("study", 10 * 60, 120)
+        val due = WorkItem("due", WorkType.Deadline, "Report", dueAt = at(11 * 60))
+        val quick = todo("quick", 11 * 60 + 30)
+        val noon = ClassTime("noon", "pe", setOf(TUESDAY), 12 * 60, 60)
+        val entries = dayEntries(listOf(calc, noon), listOf(study, due, quick), tue, ZoneOffset.UTC)
+        assertEquals("study", (entries.first() as Entry.Work).w.id)              // the frame comes before calc at 10:00
+        val frame = entries.first()
+        assertEquals(listOf("calc", "due"), entries.filter { frame.frames(it) }.map { (it as? Entry.Meeting)?.c?.id ?: (it as Entry.Work).w.id })
+        val tile = boardRow(listOf(tue), listOf(entries), Int.MAX_VALUE).single()
+        val byId = tile.blocks.associateBy { (it.entry as? Entry.Meeting)?.c?.id ?: (it.entry as Entry.Work).w.id }
+        assertEquals(2, byId.getValue("study").frameTo)                          // its frame ends on the due line
+        assertEquals(listOf(true, true, false, false), listOf("calc", "due", "quick", "noon").map { byId.getValue(it).inset })
+        assertEquals(listOf(2), tile.frameEnds)
+        assertEquals(false, Entry.Work(study.copy(lengthMinutes = null), 10 * 60).frames(entries[1])) // no end time: a plain block
     }
 
 
