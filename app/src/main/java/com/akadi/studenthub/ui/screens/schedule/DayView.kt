@@ -127,7 +127,7 @@ internal fun DayView(
                 else ClassCard(item.c, state, past(item)) { onOpen(SheetRequest(Kind.Class, classId = item.c.id)) }
             }
             is Entry.Work -> TimeRow(clock(start)) {
-                val during = if (item.kind == Kind.Todo) classDuring(classes, day, start)?.let { state.subject(it.subjectId)?.short } else null
+                val during = if (item.kind == Kind.Todo) item.w.planned(zone)?.let { r -> classDuring(classes, day, r.first, r.last + 1) }?.let { state.subject(it.subjectId)?.short } else null
                 WorkCard(item.w, state, zone, now, past(item), actions, onOpen, during)
             }
         }
@@ -232,7 +232,7 @@ private fun NextClassCard(c: ClassTime, state: AkadiState, nowMinute: Int, onOpe
 @Composable
 private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant, past: Boolean, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit, during: String? = null) {
     val subject = w.subjectId?.let(state::subject)
-    val time = w.startMinute(zone)?.let(::clock)
+    val time = w.startMinute(zone)?.let { s -> clock(s) + (w.lengthMinutes?.let { "–" + clock(s + it) } ?: "") }
     val open = { onOpen(SheetRequest(w.kind, workId = w.id)) }
     when (w.kind) {
         Kind.Exam -> Surface(onClick = open, shape = RoundedCornerShape(20.dp), color = AkColor.KindExam, contentColor = AkColor.OnKindExam, modifier = Modifier.fillMaxWidth().alpha(if (past && !w.done) 0.7f else 1f)) {

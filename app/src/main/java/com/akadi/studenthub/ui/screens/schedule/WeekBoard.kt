@@ -348,7 +348,7 @@ private fun BlockView(
             val w = e.w
             val label = when (w.kind) { Kind.Exam -> w.type.label; Kind.Assignment -> "Due"; else -> "To-do" }
             // A to-do planned during a class gets the same red edge as two clashing classes.
-            val clash = w.kind == Kind.Todo && e.start != null && days.any { classDuring(classes, it, e.start!!) != null }
+            val clash = w.kind == Kind.Todo && e.start != null && days.any { classDuring(classes, it, e.start!!, e.start!! + (w.lengthMinutes ?: 1)) != null }
             Surface(
                 onClick = { onOpen(SheetRequest(w.kind, workId = w.id)) },
                 enabled = visible,

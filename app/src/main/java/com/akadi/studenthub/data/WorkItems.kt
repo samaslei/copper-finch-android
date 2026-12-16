@@ -28,6 +28,8 @@ data class WorkItem(
     val completedAt: Instant? = null,
     /** Last day of a to-do or assignment that runs over several days in a row; kept on this phone only for now. */
     val endDate: LocalDate? = null,
+    /** How long a timed to-do runs, in minutes; null when no end time was set. Kept on this phone only for now. */
+    val lengthMinutes: Int? = null,
 ) {
     val done get() = completedAt != null
 
@@ -72,6 +74,8 @@ data class WorkInput(
     val dueMinutes: Int? = null,
     /** Last day of a to-do or assignment over several days in a row; null for one day. */
     val endDate: LocalDate? = null,
+    /** For a timed to-do: minutes until it ends; null for no end time. */
+    val lengthMinutes: Int? = null,
 )
 
 const val TITLE_MAX = 200

@@ -130,4 +130,16 @@ class ScheduleModelTest {
         assertEquals(null, classDuring(listOf(ds, calc), tue.plusDays(1), 10 * 60)) // calc doesn't meet Wednesday
     }
 
+    @Test fun aToDoWithAnEndTimeClashesOverItsWholeRange() {
+        val tue = LocalDate.of(2026, 12, 15)
+        assertEquals(null, classDuring(listOf(calc), tue, 9 * 60))               // 9:00, no end: free
+        assertEquals(calc, classDuring(listOf(calc), tue, 9 * 60, 10 * 60 + 15))  // 9:00 to 10:15 runs into calc
+        assertEquals(null, classDuring(listOf(calc), tue, 9 * 60, 10 * 60))       // ends as calc starts: free
+        val at9 = tue.atStartOfDay(ZoneOffset.UTC).plusMinutes(9 * 60L).toInstant()
+        val study = WorkItem("s", WorkType.Task, "Study", dueAt = at9, lengthMinutes = 150)
+        assertEquals(9 * 60 until 11 * 60 + 30, study.planned(ZoneOffset.UTC))
+        assertEquals(11 * 60 + 30, Entry.Work(study, 9 * 60).end)                // the gap after it starts at 11:30
+        assertEquals(10 * 60, Entry.Work(study.copy(lengthMinutes = null), 9 * 60).end) // no end time: an hour, as before
+    }
+
 }

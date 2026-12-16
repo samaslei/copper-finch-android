@@ -163,7 +163,7 @@ internal val WORK_ITEMS = SyncTable<WorkItemEntity>(
             title = j.need("title"), description = j.str("description"), dueDate = j.str("due_date"),
             dueAt = j.time("due_at"), status = j.need("status"), completedAt = j.time("completed_at"),
             createdAt = j.time("created_at")!!, updatedAt = j.time("updated_at")!!, archivedAt = j.time("archived_at"),
-            endDate = existing?.endDate,
+            endDate = existing?.endDate, lengthMinutes = existing?.lengthMinutes,
         )
     },
 )

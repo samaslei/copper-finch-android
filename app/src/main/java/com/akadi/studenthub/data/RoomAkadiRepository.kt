@@ -59,6 +59,8 @@ class RoomAkadiRepository(
         val uuid = previous?.workUuid ?: newId()
         val dueDate = if (dueAt == null) input.dueDate else null
         val endDate = input.endDate?.takeIf { !input.type.isEvent && it > input.dueDate }
+        // only a to-do with a time has an end, and it stays within its day
+        val length = input.lengthMinutes?.takeIf { input.type == WorkType.Task && input.dueMinutes != null && it > 0 && input.dueMinutes + it <= 24 * 60 }
         // An edit keeps "done" only if the item could have been done then (server check constraint).
         val completedAt = previous?.completedAt?.takeIf {
             WorkItem(uuid, input.type, input.title, dueDate = dueDate, dueAt = dueAt).canComplete(Instant.parse(it))
@@ -77,6 +79,7 @@ class RoomAkadiRepository(
                 createdAt = previous?.createdAt ?: now,
                 updatedAt = now,
                 endDate = endDate?.toString(),
+                lengthMinutes = length,
             ),
         )
         return uuid

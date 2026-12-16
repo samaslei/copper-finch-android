@@ -23,8 +23,8 @@ internal val WorkItem.kind
         WorkType.Task -> Kind.Todo
     }
 
-// shortcut: work items keep only a start time, so exams and timed to-dos count as an hour long
-// for gaps and the week board; store an end time once the add sheet asks for one.
+// shortcut: exams, and to-dos without an end time, keep only a start, so they count as an hour long
+// for gaps; store an exam's end once the add sheet asks for one.
 internal const val ASSUMED_MINUTES = 60
 
 /** One thing on a day: a class meeting, or a work item due that day. [start] is null for all-day items. */
@@ -43,7 +43,7 @@ internal sealed interface Entry {
         override val kind get() = w.kind
 
         /** Deadlines are a moment; exams and to-dos hold their slot. */
-        override val end get() = start?.let { if (kind == Kind.Assignment) it else it + ASSUMED_MINUTES }
+        override val end get() = start?.let { if (kind == Kind.Assignment) it else it + (w.lengthMinutes ?: ASSUMED_MINUTES) }
     }
 }
 
@@ -56,9 +56,12 @@ internal fun dayEntries(classes: List<ClassTime>, work: List<WorkItem>, date: Lo
     return (meetings + due).sortedWith(compareBy({ it.start ?: -1 }, { if (it is Entry.Meeting) 0 else 1 }))
 }
 
-/** The class running at [minute] on [date], if any: a to-do planned then clashes with it. */
-internal fun classDuring(classes: List<ClassTime>, date: LocalDate, minute: Int): ClassTime? =
-    classes.firstOrNull { date.dayOfWeek in it.days && minute >= it.startMinute && minute < it.endMinute }
+/** The class running on [date] between [start] and [end] (just at [start] by default), if any: a to-do planned then clashes with it. */
+internal fun classDuring(classes: List<ClassTime>, date: LocalDate, start: Int, end: Int = start + 1): ClassTime? =
+    classes.firstOrNull { date.dayOfWeek in it.days && start < it.endMinute && it.startMinute < end }
+
+/** Where a to-do with a time sits: from its start to its end time, or just its start when it has none. */
+internal fun WorkItem.planned(zone: ZoneId): IntRange? = startMinute(zone)?.let { s -> s until s + (lengthMinutes ?: 1) }
 
 internal const val DAY_START = 7 * 60
 internal const val DAY_END = 21 * 60
