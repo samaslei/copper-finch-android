@@ -78,6 +78,7 @@ fun MorphChip(
 /** Small read-only tag such as a course code or unit count. */
 @Composable
 fun MetaTag(text: String, modifier: Modifier = Modifier) {
+    if (text.isBlank()) return
     Text(
         text,
         modifier = modifier

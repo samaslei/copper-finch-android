@@ -310,15 +310,20 @@ private fun heroText(s: Subject, target: BigDecimal): HeroText = when (s.status)
     SubjectState.MidtermOnly -> {
         val mid = (s.midterm as PeriodGrade.Value).grade
         val need = GradingEngine.neededFinalGrade(mid, target, s.weights)
-        val value = when (need.status) {
-            NeededStatus.REACHABLE -> need.releasable!!.gradeText()
-            NeededStatus.ANY_PASSING_GRADE -> "Pass"
-            NeededStatus.NOT_REACHABLE -> "—"
+        val (value, line) = when (need.status) {
+            NeededStatus.REACHABLE -> {
+                val give = need.releasable!!
+                val lands = GradingEngine.subjectGrade(s.midterm, PeriodGrade.Value(give), s.weights).finalGrade!!
+                give.gradeText() to
+                    "That or better on the final lands you at ${lands.gradeText()}. Exactly ${need.neededGrade!!.gradeText()} meets it."
+            }
+            NeededStatus.ANY_PASSING_GRADE -> "Pass" to "Even a 3.00 final keeps you at or above ${target.gradeText()}."
+            NeededStatus.NOT_REACHABLE -> {
+                val best = GradingEngine.subjectGrade(s.midterm, PeriodGrade.Value(GradingEngine.GRADE_1_00), s.weights).finalGrade!!
+                "—" to "Out of reach. A perfect 1.00 final gives ${best.gradeText()}. Try a lower target."
+            }
         }
-        HeroText(
-            if (need.status == NeededStatus.REACHABLE) "NEED" else null, value,
-            "Aiming for ${target.gradeText()}", "Midterm in at ${mid.gradeText()}. The final decides the rest.",
-        )
+        HeroText(if (need.status == NeededStatus.REACHABLE) "NEED" else null, value, "Aiming for ${target.gradeText()}", line)
     }
 }
 
@@ -404,7 +409,6 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp) = drawBehind {
 @Composable
 private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal) -> Unit) {
     val mid = (subject.midterm as PeriodGrade.Value).grade
-    val need = GradingEngine.neededFinalGrade(mid, target, subject.weights)
     val toPass = GradingEngine.neededFinalGrade(mid, GradingEngine.GRADE_3_00, subject.weights)
 
     SectionCard(radius = 32.dp) {
@@ -422,36 +426,6 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
                 repeat(5 - row.size) { Box(Modifier.weight(1f)) }
             }
         }
-        val (answer, sentence, bg, ink) = when (need.status) {
-            NeededStatus.REACHABLE -> {
-                val give = need.releasable!!
-                val lands = GradingEngine.subjectGrade(subject.midterm, PeriodGrade.Value(give), subject.weights).finalGrade!!
-                Quad(
-                    give.gradeText(),
-                    "or better on the final lands you at ${lands.gradeText()}. Exactly ${need.neededGrade!!.gradeText()} or better meets ${target.gradeText()}.",
-                    AkColor.Tertiary,
-                    Color.White,
-                )
-            }
-            NeededStatus.ANY_PASSING_GRADE -> Quad("Any pass", "Even a 3.00 final keeps you at or above ${target.gradeText()}.", AkColor.TertiaryContainer, AkColor.OnTertiaryContainer)
-            NeededStatus.NOT_REACHABLE -> {
-                val best = GradingEngine.subjectGrade(subject.midterm, PeriodGrade.Value(GradingEngine.GRADE_1_00), subject.weights).finalGrade!!
-                Quad("Out of reach", "A perfect 1.00 final gives ${best.gradeText()}. Try a lower target.", AkColor.InverseRaised, Color.White)
-            }
-        }
-        Surface(
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 8.dp),
-            color = bg, contentColor = ink,
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(18.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Final-term grade you need", style = MaterialTheme.typography.labelLarge)
-                Text(answer, style = MaterialTheme.typography.displayLarge)
-                Text(sentence, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
         val passText = when (toPass.status) {
             NeededStatus.ANY_PASSING_GRADE -> "any passing final."
             NeededStatus.REACHABLE -> "a ${toPass.releasable!!.gradeText()} final or better."
@@ -460,8 +434,6 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
         Text("To pass: $passText", style = MaterialTheme.typography.bodyMedium)
     }
 }
-
-private data class Quad(val a: String, val b: String, val c: Color, val d: Color)
 
 @Composable
 private fun Breakdown(subject: Subject) {

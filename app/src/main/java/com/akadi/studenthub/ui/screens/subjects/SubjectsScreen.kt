@@ -410,7 +410,7 @@ private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
 
 private fun caption(subject: Subject): String {
     val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
-    return listOf(subject.code, "${subject.units} units").filter { it.isNotEmpty() }.joinToString(" · ") + extra
+    return listOf(subject.code, "${subject.units} units").filter { it.isNotBlank() }.joinToString(" · ") + extra
 }
 
 private data class RowText(val badge: String, val note: String, val color: Color)
