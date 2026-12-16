@@ -1,5 +1,21 @@
 package com.akadi.studenthub.ui.screens.focus
 
+import com.akadi.studenthub.ui.components.animationsOff
+
+import androidx.compose.animation.core.RepeatMode
+
+import androidx.compose.animation.core.infiniteRepeatable
+
+import androidx.compose.animation.core.animateFloat
+
+import androidx.compose.animation.core.rememberInfiniteTransition
+
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.ui.graphics.Color
+
+import androidx.compose.foundation.background
+
 import com.akadi.studenthub.ui.screens.addsubject.Counter
 import kotlin.math.abs
 import com.akadi.studenthub.ui.shapes.toComposeShape
@@ -112,8 +128,10 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
     val todays = state.focusSessions.filter { it.startedAt.atZone(zone).toLocalDate() == today }
     val todaySeconds = todays.sumOf { it.focusedSeconds(now) }
 
+    // The whole screen takes the colour of the subject being studied.
+    val screen by animateColorAsState(shownSubject?.shape?.soft ?: AkColor.Bg, tween(350), label = "screen")
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        modifier.fillMaxSize().background(screen).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Focus", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
@@ -122,7 +140,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         if (active == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FocusMode.entries.forEach { m ->
-                    MorphChip(m.label, selected = m == mode, onClick = { mode = m }, modifier = Modifier.weight(1f))
+                    MorphChip(m.label, selected = m == mode, onClick = { mode = m }, modifier = Modifier.weight(1f), idleColor = Color.White, onIdleColor = AkColor.Ink)
                 }
             }
         }
@@ -158,7 +176,20 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             // No subject: a plain round clock face in the Arch colors, so no subject's shape is borrowed.
             val shape = shownSubject?.shape ?: SubjectShape.Arch
             val outline = if (shownSubject == null) clockFace() else shape.toComposeShape()
-            Box(contentAlignment = Alignment.Center) {
+            // Tilted like the B3 timer; it breathes slowly while a session runs.
+            val breathing = active?.running == true && !animationsOff()
+            val breath by rememberInfiniteTransition(label = "breath").animateFloat(
+                0f, 1f, infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathT",
+            )
+            val k = if (breathing) breath else 0f
+            Box(
+                Modifier.graphicsLayer {
+                    rotationZ = -4f + 3f * k
+                    scaleX = 1f + 0.04f * k
+                    scaleY = 1f + 0.04f * k
+                },
+                contentAlignment = Alignment.Center,
+            ) {
                 // The ring follows the badge's own shape, a little larger, so no corner crosses it.
                 Canvas(Modifier.size(276.dp)) {
                     val stroke = 8.dp.toPx()
@@ -166,7 +197,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                         addOutline(outline.createOutline(Size(size.width - stroke, size.height - stroke), layoutDirection, this@Canvas))
                         translate(Offset(stroke / 2, stroke / 2))
                     }
-                    drawPath(path, AkColor.Surface, style = Stroke(stroke))
+                    drawPath(path, Color.White.copy(alpha = 0.6f), style = Stroke(stroke))
                     if (ring > 0f) drawPath(ringPart(path, ring, size.width / 2), ringColor, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
                 ShapeBadge(shape, 240.dp, outline = outline) {
@@ -191,20 +222,26 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                 "Focus length", "$workMinutes minutes", "Shorter focus", "Longer focus",
                 canLess = workMinutes > 5, canMore = workMinutes < 90,
                 onLess = { actions.setWorkMinutes(workMinutes - 5) }, onMore = { actions.setWorkMinutes(workMinutes + 5) },
+                color = Color.White,
             )
             Counter(
                 "Break length", "$breakMinutes minutes", "Shorter break", "Longer break",
                 canLess = breakMinutes > 1, canMore = breakMinutes < 30,
                 onLess = { actions.setBreakMinutes(breakMinutes - 1) }, onMore = { actions.setBreakMinutes(breakMinutes + 1) },
+                color = Color.White,
             )
         }
 
         if (active == null && subjects.isNotEmpty()) {
             Text("Studying", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MorphChip("No subject", selected = subjectId == null, onClick = { subjectId = null }, minHeight = 44.dp)
+                MorphChip("No subject", selected = subjectId == null, onClick = { subjectId = null }, minHeight = 44.dp, idleColor = Color.White, onIdleColor = AkColor.Ink)
                 subjects.forEach { s ->
-                    MorphChip(s.name, selected = s.id == subjectId, onClick = { subjectId = s.id }, minHeight = 44.dp)
+                    MorphChip(
+                        s.name, selected = s.id == subjectId, onClick = { subjectId = s.id }, minHeight = 44.dp,
+                        idleColor = Color.White, onIdleColor = AkColor.Ink,
+                        leading = { ShapeBadge(s.shape, 24.dp) },
+                    )
                 }
             }
         }
@@ -218,7 +255,8 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                         else -> actions.setRunning(active.id, !active.running)
                     }
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
             ) {
                 Text(
@@ -227,11 +265,16 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
                         active.running -> "Pause"
                         else -> "Resume"
                     },
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
             if (active != null) {
-                OutlinedButton(onClick = { actions.end(active.id) }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                OutlinedButton(
+                    onClick = { actions.end(active.id) },
+                    modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+                ) {
                     Text("End", style = MaterialTheme.typography.labelLarge, color = AkColor.Ink)
                 }
             }
@@ -276,7 +319,7 @@ private fun TodayLog(ended: List<FocusSession>, todaySeconds: Long, state: Akadi
     }
     ended.forEach { f ->
         val subject = state.subject(f.subjectId.orEmpty())
-        Surface(shape = RoundedCornerShape(20.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (subject != null) ShapeBadge(subject.shape, 28.dp)
                 Column(Modifier.weight(1f)) {
