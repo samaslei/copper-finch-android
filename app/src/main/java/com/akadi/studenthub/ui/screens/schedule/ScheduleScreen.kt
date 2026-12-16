@@ -115,7 +115,8 @@ fun ScheduleScreen(
     val scroll = rememberScrollState()
     Box(modifier.fillMaxSize().onGloballyPositioned { viewBottom = it.positionInRoot().y + it.size.height - with(density) { 8.dp.toPx() } }) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
+            // Week already stops 8dp above the nav bar, so it adds no room below: it scrolls only if something is off screen.
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (view == View.Week) 0.dp else 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Header(view, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
