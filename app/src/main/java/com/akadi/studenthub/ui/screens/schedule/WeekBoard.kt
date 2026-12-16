@@ -313,7 +313,8 @@ private fun BlockView(
     onOpen: (SheetRequest) -> Unit,
     modifier: Modifier,
 ) {
-    val over = days.all { it < today || (it == today && (e.end ?: e.start ?: 0) <= nowMinute) }
+    // an all-day item today isn't over until the day ends
+    val over = days.all { it < today || (it == today && (e.end ?: e.start ?: 24 * 60) <= nowMinute) }
     val time = e.start?.let { clock(it) } ?: "All day"
     val shape = RoundedCornerShape(8.dp)
     val dayText = if (days.size > 1) "${days.first().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} to ${days.last().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())}" else days.first().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
