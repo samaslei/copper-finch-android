@@ -24,6 +24,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -119,7 +121,8 @@ fun SubjectScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Header(subject)
+            // The weights tag only shows when the Weights button below doesn't.
+            Header(subject, showWeights = locked || subject.status == SubjectState.Dropped)
             if (locked) com.akadi.studenthub.ui.screens.subjects.LockedBanner()
             Hero(subject, target)
             if (subject.status != SubjectState.Dropped) {
@@ -152,9 +155,11 @@ fun SubjectScreen(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.OnPrimaryContainer),
                     ) { Text("Weights ${weightsText(subject.weights)}", style = MaterialTheme.typography.labelLarge) }
-                    TextButton(onClick = { actions.edit(subject.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text("Edit subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                    }
+                    OutlinedButton(
+                        onClick = { actions.edit(subject.id) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        border = BorderStroke(2.dp, AkColor.PrimaryContainer),
+                    ) { Text("Edit subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary) }
                 }
             }
             Text(
@@ -299,13 +304,13 @@ private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(subject: Subject) {
+private fun Header(subject: Subject, showWeights: Boolean) {
     Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(subject.name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MetaTag(subject.code)
             MetaTag("${subject.units} units")
-            MetaTag(weightsText(subject.weights))
+            if (showWeights) MetaTag(weightsText(subject.weights))
         }
     }
 }
@@ -436,7 +441,7 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
                     MorphChip(
                         m.gradeText(), selected = m.compareTo(target) == 0, onClick = { onTarget(m) },
                         modifier = Modifier.weight(1f),
-                        selectedColor = AkColor.Tertiary, onSelectedColor = Color.White,
+                        selectedColor = subject.shape.fill, onSelectedColor = subject.shape.onFill,
                         idleColor = Color.White, onIdleColor = AkColor.Ink,
                     )
                 }
