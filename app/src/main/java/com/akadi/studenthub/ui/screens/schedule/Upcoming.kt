@@ -96,7 +96,8 @@ private fun span(w: WorkItem, zone: ZoneId, today: LocalDate, word: (LocalDate) 
     val last = w.lastDay(zone)
     return when {
         last == first -> word(first)
-        first < today -> "Until ${word(last).replaceFirstChar { it.lowercase() }.takeIf { last == today } ?: word(last)}"
+        // "until today", "until tomorrow"; a weekday or date keeps its capital ("Until Wed")
+        first < today -> "Until " + word(last).let { if (last <= today.plusDays(1)) it.replaceFirstChar(Char::lowercase) else it }
         else -> "${word(first)}–${word(last)}"
     }
 }
