@@ -9,8 +9,8 @@ import java.time.ZoneOffset
 
 /** Server `work_items.item_type`. Exams and quizzes are events; tasks and deadlines are to-dos. */
 enum class WorkType(val column: String, val label: String, val plural: String) {
-    Task("task", "Task", "Tasks"),
-    Deadline("deadline", "Deadline", "Deadlines"),
+    Task("task", "To-do", "To-dos"),
+    Deadline("deadline", "Assignment", "Assignments"),
     Exam("exam", "Exam", "Exams"),
     Quiz("quiz", "Quiz", "Quizzes");
 
