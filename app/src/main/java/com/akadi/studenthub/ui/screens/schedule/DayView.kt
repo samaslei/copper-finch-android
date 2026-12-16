@@ -244,12 +244,13 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
         }
         else -> {
             val todo = w.kind == Kind.Todo
-            // To-dos and assignments wear their kind's colour, as on Show only and in Upcoming.
+            // To-dos and assignments are white cards edged in their kind's colour, as on the Week board.
             Surface(
                 onClick = open,
                 shape = RoundedCornerShape(20.dp),
-                color = w.kind.color,
+                color = Color.White,
                 contentColor = w.kind.onColor,
+                border = BorderStroke(2.dp, w.kind.color),
                 modifier = Modifier.fillMaxWidth().alpha(if (past || w.done) 0.6f else 1f),
             ) {
                 Row(Modifier.heightIn(min = 52.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
