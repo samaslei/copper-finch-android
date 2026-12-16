@@ -1,5 +1,13 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.components.animationsOff
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +115,8 @@ internal fun whenText(w: WorkItem, zone: ZoneId, today: LocalDate): String {
 }
 
 @Composable
-internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit) {
+internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, only: List<String>, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit) {
+    val still = animationsOff()
     val today = now.atZone(zone).toLocalDate()
     var open by rememberSaveable { mutableStateOf(listOf<String>()) }
     fun items(k: Kind): Pair<List<WorkItem>, Int> {
@@ -123,8 +132,15 @@ internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, actions: Sc
         Kind.Todo to "Nothing to do. Add one with +.",
     ).forEach { (kind, empty) ->
         val (list, count) = items(kind)
-        val expanded = kind.name in open
-        KindCard(kind, count, list, empty, expanded, onToggle = { open = if (expanded) open - kind.name else open + kind.name }) { w, first ->
+        // filtering is for seeing a kind in full, so a card still showing lists everything
+        val filtered = only.isNotEmpty()
+        val expanded = filtered || kind.name in open
+        AnimatedVisibility(
+            visible = !filtered || kind.name in only,
+            enter = if (still) EnterTransition.None else fadeIn() + expandVertically(),
+            exit = if (still) ExitTransition.None else fadeOut() + shrinkVertically(),
+        ) {
+        KindCard(kind, count, list, empty, expanded, canFold = !filtered, onToggle = { open = if (expanded) open - kind.name else open + kind.name }) { w, first ->
             val subject = w.subjectId?.let(state::subject)
             val openIt = { onOpen(SheetRequest(w.kind, workId = w.id)) }
             if (kind == Kind.Exam) {
@@ -132,6 +148,7 @@ internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, actions: Sc
             } else {
                 DueRow(w, subject, now, today, zone, actions, openIt)
             }
+        }
         }
     }
 }
@@ -143,6 +160,7 @@ private fun KindCard(
     items: List<WorkItem>,
     empty: String,
     expanded: Boolean,
+    canFold: Boolean,
     onToggle: () -> Unit,
     row: @Composable (WorkItem, Boolean) -> Unit,
 ) {
@@ -165,7 +183,7 @@ private fun KindCard(
                         row(w, firstOpen && !w.done)
                         if (!w.done) firstOpen = false
                     }
-                    if (more > 0) {
+                    if (more > 0 && canFold) {
                         Text(
                             if (expanded) "Show less" else "$more more",
                             style = MaterialTheme.typography.labelLarge,

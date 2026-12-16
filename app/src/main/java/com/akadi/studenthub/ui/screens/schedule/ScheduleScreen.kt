@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -113,10 +117,18 @@ fun ScheduleScreen(
     val density = LocalDensity.current
     var viewBottom by remember { mutableFloatStateOf(Float.NaN) }
     val scroll = rememberScrollState()
+    // Upcoming's Show only is its own; Week keeps a separate one
+    var upcomingOnly by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var filtersPx by remember { mutableIntStateOf(0) }
     Box(modifier.fillMaxSize().onGloballyPositioned { viewBottom = it.positionInRoot().y + it.size.height - with(density) { 8.dp.toPx() } }) {
         Column(
             // Week already stops 8dp above the nav bar, so it adds no room below: it scrolls only if something is off screen.
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (view == View.Week) 0.dp else 100.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = when (view) {
+                View.Week -> 0.dp
+                // the pinned Show only buttons sit over the end of the list
+                View.Upcoming -> with(density) { filtersPx.toDp() } + 12.dp
+                View.Day -> 100.dp
+            }),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Header(view, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
@@ -127,10 +139,22 @@ fun ScheduleScreen(
             }
             Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 2.dp).semantics { heading() })
             when (view) {
-                View.Upcoming -> Upcoming(state, now, zone, actions, onOpen = { sheet = it })
+                View.Upcoming -> Upcoming(state, now, zone, upcomingOnly, actions, onOpen = { sheet = it })
                 View.Day -> DayView(state, classes, day, now, zone, actions, onDay = { dayEpoch = it.toEpochDay() }, onOpen = { sheet = it })
                 View.Week -> WeekBoard(state, classes, monday, now, zone, viewBottom, scroll, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
             }
+        }
+        if (view == View.Upcoming) {
+            // Pinned above the nav bar like Week's, so the buttons never move as cards fold away;
+            // the list fades out under them.
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { filtersPx = it.height }
+                    .background(Brush.verticalGradient(0f to AkColor.Bg.copy(alpha = 0f), 0.18f to AkColor.Bg))
+                    .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+            ) { Filters(upcomingOnly, onChange = { upcomingOnly = it }, kinds = listOf(Kind.Exam, Kind.Assignment, Kind.Todo)) }
         }
     }
 
