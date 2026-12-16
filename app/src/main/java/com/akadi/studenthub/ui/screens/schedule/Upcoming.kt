@@ -117,7 +117,7 @@ internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, actions: Sc
             if (kind == Kind.Exam) {
                 ExamRow(w, subject?.name, today, zone, canTick = w.canComplete(now), next = first, actions, openIt)
             } else {
-                DueRow(w, subject, today, zone, actions, openIt)
+                DueRow(w, subject, now, today, zone, actions, openIt)
             }
         }
     }
@@ -234,9 +234,10 @@ private fun Countdown(days: Int, next: Boolean) {
 }
 
 @Composable
-private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, today: LocalDate, zone: ZoneId, actions: ScheduleActions, onOpen: () -> Unit) {
+private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now: Instant, today: LocalDate, zone: ZoneId, actions: ScheduleActions, onOpen: () -> Unit) {
     val day = w.dueDay(zone)
-    val overdue = !w.done && day < today
+    // An assignment is late the moment its due time passes; a to-do's time is only a plan, so it is late from the next day.
+    val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.dueAt.isBefore(now) else day < today
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onOpen),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

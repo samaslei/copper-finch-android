@@ -53,8 +53,8 @@ internal fun heroFacts(s: Subject): HeroFacts {
 /** The three kinds of work the Upcoming card lists. */
 internal enum class UpcomingKind(val label: String, val matches: (WorkType) -> Boolean) {
     Exam("Next exam", { it.isEvent }),
-    Due("Next due", { it == WorkType.Deadline }),
-    Task("Next task", { it == WorkType.Task }),
+    Due("Next assignment", { it == WorkType.Deadline }),
+    Task("Next to-do", { it == WorkType.Task }),
 }
 
 /** For each kind, the earliest open item due today or later, or null when there is none. */
