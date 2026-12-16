@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.theme.DisplayFont
+import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
@@ -154,18 +156,19 @@ internal fun WeekBoard(
             Box(Modifier.width(LabelWidth))
             days.forEach { d ->
                 val on = d == today
+                // Same tile as the board's cells (the approved demo); the tap area still reaches 48dp.
                 Surface(
                     onClick = { onDay(d) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (on) AkColor.Inverse else TileColor,
                     border = if (on) null else BorderStroke(1.dp, TileEdge),
                     modifier = Modifier.weight(1f).semantics {
                         contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
                     },
                 ) {
-                    Column(Modifier.heightIn(min = 48.dp).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = if (on) AkColor.InverseMuted else AkColor.Muted)
-                        Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
+                    Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) AkColor.InverseMuted else AkColor.Muted)
+                        Text("${d.dayOfMonth}", fontFamily = DisplayFont, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
                     }
                 }
             }
@@ -175,12 +178,21 @@ internal fun WeekBoard(
             val maxLines = if (allowed[i] < need[i]) (allowed[i] - 1).coerceAtLeast(1) else Int.MAX_VALUE
             val tiles = boardRow(days, rows[i], maxLines)
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(LabelWidth).semantics(mergeDescendants = true) { heading() }, contentAlignment = Alignment.Center) {
+                // the time of day sits in a pill, the same tile as the cells beside it
+                Box(
+                    Modifier
+                        .width(LabelWidth)
+                        .fillMaxHeight()
+                        .background(TileColor, RoundedCornerShape(16.dp))
+                        .border(1.dp, TileEdge, RoundedCornerShape(16.dp))
+                        .semantics(mergeDescendants = true) { heading() },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Layout(
                         content = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(part.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AkColor.Ink, maxLines = 1)
-                                Text(part.range, fontSize = 10.sp, color = AkColor.Muted, maxLines = 1)
+                                Text(part.label, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = AkColor.Ink, maxLines = 1)
+                                Text(part.range, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, color = AkColor.Muted, maxLines = 1)
                             }
                         },
                         measurePolicy = Sideways,
