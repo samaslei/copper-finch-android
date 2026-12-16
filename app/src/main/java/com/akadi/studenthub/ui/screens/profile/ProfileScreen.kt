@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
@@ -147,9 +149,24 @@ fun ProfileScreen(
                     color = if (sync.error != null && !sync.running) AkColor.Error else AkColor.OnPrimaryContainer,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                CardActions {
-                    if (sync.configured) CardTextButton("Sync now", enabled = !sync.running) { scope.launch { sync.run() } }
-                    CardTextButton("Sign out") { scope.launch { account.signOut() } }
+                // Real buttons, not text links: Sync now is filled, Sign out stays outlined so the riskier action is the quieter one.
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (sync.configured) {
+                        Button(
+                            onClick = { scope.launch { sync.run() } },
+                            enabled = !sync.running,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
+                        ) { Text("Sync now", style = MaterialTheme.typography.labelLarge) }
+                    }
+                    OutlinedButton(
+                        onClick = { scope.launch { account.signOut() } },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.5.dp, AkColor.Primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Primary),
+                    ) { Text("Sign out", style = MaterialTheme.typography.labelLarge) }
                 }
             } else if (account.configured) {
                 Button(
