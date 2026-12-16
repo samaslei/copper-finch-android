@@ -73,6 +73,18 @@ interface AkadiDao {
     @Upsert
     suspend fun upsertScores(row: SubjectScoresEntity)
 
+    @Query("SELECT * FROM class_times")
+    fun observeClassTimes(): Flow<List<ClassTimeEntity>>
+
+    @Query("SELECT * FROM class_times WHERE class_uuid = :id")
+    suspend fun classTime(id: String): ClassTimeEntity?
+
+    @Upsert
+    suspend fun upsertClassTime(row: ClassTimeEntity)
+
+    @Query("DELETE FROM class_times WHERE class_uuid = :id")
+    suspend fun deleteClassTime(id: String)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 

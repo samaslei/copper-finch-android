@@ -59,10 +59,24 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
         scores.update { it + (subjectId to sheet) }
     }
 
+    val classes = MutableStateFlow<List<ClassTime>>(emptyList())
+    override val classTimes: StateFlow<List<ClassTime>> = classes
+
+    override suspend fun saveClassTime(id: String?, input: ClassInput): String {
+        check()
+        input.error()?.let { throw RecordRuleException(it) }
+        val classId = id ?: "class-${nextId++}"
+        classes.update { list -> list.filter { it.id != classId } + input.toClassTime(classId) }
+        return classId
+    }
+
+    override suspend fun deleteClassTime(id: String) = classes.update { list -> list.filter { it.id != id } }
+
     override suspend fun clearAll() {
         store.value = emptyList()
         work.value = emptyList()
         focus.value = emptyList()
+        classes.value = emptyList()
     }
 
     override suspend fun deleteWorkItem(id: String) = work.update { list -> list.filter { it.id != id } }

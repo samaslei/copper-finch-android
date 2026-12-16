@@ -1,5 +1,9 @@
 package com.akadi.studenthub.data.local
 
+import com.akadi.studenthub.data.daysFromColumn
+
+import com.akadi.studenthub.data.ClassTime
+
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.Term
 import com.akadi.studenthub.data.WorkItem
@@ -134,6 +138,16 @@ fun Subject.toGradeEntity(previous: SubjectGradeEntity?, gradeUuid: String, now:
         archivedAt = null,
     )
 }
+
+fun ClassTimeEntity.toClassTime() = ClassTime(
+    id = classUuid,
+    subjectId = subjectUuid,
+    days = daysFromColumn(days),
+    startMinute = startMinute,
+    lengthMinutes = lengthMinutes,
+    room = room.orEmpty(),
+    remindMinutes = remindMinutes,
+)
 
 fun WorkItemEntity.toWorkItem() = WorkItem(
     id = workUuid,
