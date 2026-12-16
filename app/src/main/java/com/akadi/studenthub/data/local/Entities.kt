@@ -151,6 +151,24 @@ data class FocusSessionEntity(
     @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
 )
 
+/** LOCAL: a subject's score tracker as one JSON document (ScoreSheet). No server table yet. */
+@Entity(
+    tableName = "subject_scores",
+    foreignKeys = [
+        ForeignKey(
+            entity = SubjectEntity::class,
+            parentColumns = ["subject_uuid"],
+            childColumns = ["subject_uuid"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class SubjectScoresEntity(
+    @PrimaryKey @ColumnInfo(name = "subject_uuid") val subjectUuid: String,
+    val sheet: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+)
+
 data class SubjectWithGrades(
     @Embedded val subject: SubjectEntity,
     @Relation(parentColumn = "subject_uuid", entityColumn = "subject_uuid")
