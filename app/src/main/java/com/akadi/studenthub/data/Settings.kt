@@ -35,6 +35,9 @@ class Settings(private val prefs: SharedPreferences) {
     /** 1 darkens secondary text, accents and borders for stronger contrast. */
     var highContrast by pref("high_contrast", 0)
 
+    /** 1 shows the Subjects screen as a one-column list instead of the grid. */
+    var subjectsList by pref("subjects_list", 0)
+
     val textScale get() = TEXT_SCALES[textSize.coerceIn(TEXT_SCALES.indices)]
 
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))

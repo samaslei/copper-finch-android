@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,14 @@ import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.ui.theme.AkColor
 import java.math.BigDecimal
 import java.math.RoundingMode
+
+/** App switch colours: the off border and thumb use Quiet so the control stays 3:1 on its card. */
+@Composable
+fun akSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedTrackColor = AkColor.Primary,
+    uncheckedBorderColor = AkColor.Quiet,
+    uncheckedThumbColor = AkColor.Quiet,
+)
 
 /** "2.09" style label for any grade value. */
 fun BigDecimal.gradeText(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()
@@ -78,6 +88,7 @@ fun MorphChip(
 /** Small read-only tag such as a course code or unit count. */
 @Composable
 fun MetaTag(text: String, modifier: Modifier = Modifier) {
+    if (text.isBlank()) return
     Text(
         text,
         modifier = modifier
