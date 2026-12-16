@@ -109,7 +109,7 @@ val COACH_STEPS = listOf(
     ),
     CoachStep(
         CoachEvent.ScopeChanged, "See your GWA",
-        "On Home, switch between This term and All terms.",
+        "On Home, tap the GWA card to switch between this term and all terms.",
         CoachPlace.Home,
     ),
     CoachStep(

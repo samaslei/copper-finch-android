@@ -238,7 +238,6 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onOpenProfile = { navController.openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
                         onOpenTasks = { navController.openTab(Destination.Tasks) },
-                        focusMinutes = settings.pomodoroMinutes,
                         layout = HomeLayout.decode(settings.homeOrder, settings.homeHidden),
                         onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
                         editHintSeen = settings.homeEditSeen == 1,

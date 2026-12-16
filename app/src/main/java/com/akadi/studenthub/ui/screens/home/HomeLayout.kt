@@ -2,7 +2,7 @@ package com.akadi.studenthub.ui.screens.home
 
 /** The cards Home can show, in their default order. Don't reorder: saved layouts store these positions. */
 enum class HomeCard(val label: String) {
-    Gwa("GWA"), Subjects("Subjects"), Exam("Next exam"), Due("Next due"), Focus("Focus"),
+    Subjects("Subjects"), Gwa("GWA"), Streak("Streak"), Upcoming("Upcoming"),
 }
 
 /** Which Home cards show, and in what order; the student changes it by holding a card. */
@@ -30,14 +30,15 @@ data class HomeLayout(val order: List<HomeCard>, val hidden: Set<HomeCard> = emp
     companion object {
         val DEFAULT = HomeLayout(HomeCard.entries)
 
-        /** Reads what [encode] wrote; anything unreadable (0 = never saved) falls back to the default order. */
+        /**
+         * Reads what [encode] wrote. An unreadable order (0 = never saved, or one saved for a different
+         * set of cards) gives the usual layout; its hidden bits are dropped too, as they'd name other cards.
+         */
         fun decode(order: Int, hidden: Int): HomeLayout {
             val cards = order.toString().map { HomeCard.entries.getOrNull(it - '1') }
             val valid = cards.size == HomeCard.entries.size && cards.toSet() == HomeCard.entries.toSet()
-            return HomeLayout(
-                if (valid) cards.filterNotNull() else HomeCard.entries,
-                HomeCard.entries.filter { hidden and (1 shl it.ordinal) != 0 }.toSet(),
-            )
+            if (!valid) return DEFAULT
+            return HomeLayout(cards.filterNotNull(), HomeCard.entries.filter { hidden and (1 shl it.ordinal) != 0 }.toSet())
         }
     }
 }
