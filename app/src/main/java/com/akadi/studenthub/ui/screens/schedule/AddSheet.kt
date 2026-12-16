@@ -454,13 +454,13 @@ private fun WorkForm(
     var fails by rememberSaveable { mutableIntStateOf(0) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    // How many days in a row a to-do runs; the end moves with the start date.
+    // How many days in a row a to-do or assignment runs; the end moves with the start date.
     var span by rememberSaveable { mutableIntStateOf(initial?.let { (it.lastDay(zone).toEpochDay() - it.dueDay(zone).toEpochDay()).toInt() + 1 } ?: 1) }
     var pickEnd by rememberSaveable { mutableStateOf(false) }
     val sfx = LocalSfx.current
     val type = kind.defaultType(quiz)
     val due = LocalDate.ofEpochDay(dueEpochDay)
-    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind == Kind.Todo && span > 1) due.plusDays(span - 1L) else null).named(subjects.firstOrNull { it.id == subjectId }?.name)
+    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind != Kind.Exam && span > 1) due.plusDays(span - 1L) else null).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
 
     if (kind == Kind.Exam) {
@@ -527,7 +527,7 @@ private fun WorkForm(
         MorphChip(minutes?.let(::clock) ?: "Set a time", selected = minutes != null, onClick = { pickTime = true }, minHeight = 44.dp)
         MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
     }
-    if (kind == Kind.Todo) {
+    if (kind != Kind.Exam) {
         Label("How long")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             (1..3).forEach { n -> MorphChip(if (n == 1) "1 day" else "$n days", selected = span == n, onClick = { span = n }, minHeight = 44.dp) }

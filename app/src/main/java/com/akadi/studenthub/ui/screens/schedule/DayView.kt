@@ -257,7 +257,15 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
                     Column(Modifier.weight(1f)) {
                         StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, w.kind.onColor)
                         Text(
-                            listOfNotNull(subject?.short, if (todo) (time?.let { "planned $it" } ?: "To-do") else "due ${time ?: "today"}").joinToString(" · "),
+                            listOfNotNull(
+                                subject?.short,
+                                when {
+                                    // over several days: say which ("Today–Thu 2:30 PM"), not "due today"
+                                    w.lastDay(zone) != w.dueDay(zone) -> whenText(w, zone, now.atZone(zone).toLocalDate())
+                                    todo -> time?.let { "planned $it" } ?: "To-do"
+                                    else -> "due ${time ?: "today"}"
+                                },
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = w.kind.onColor.copy(alpha = 0.75f),
                         )

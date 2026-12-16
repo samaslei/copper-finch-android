@@ -82,7 +82,7 @@ internal fun dueLabel(item: WorkItem, zone: ZoneId, today: LocalDate): String {
     return "$date · ${item.startMinute(zone)?.let(::clock) ?: "all day"}"
 }
 
-/** One day as [word] gives it; a to-do over several days as "Mon–Wed", or "Until Wed" once it has started. */
+/** One day as [word] gives it; work over several days as "Mon–Wed", or "Until Wed" once it has started. */
 private fun span(w: WorkItem, zone: ZoneId, today: LocalDate, word: (LocalDate) -> String): String {
     val first = w.dueDay(zone)
     val last = w.lastDay(zone)
@@ -249,8 +249,9 @@ private fun Countdown(days: Int, next: Boolean) {
 @Composable
 private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now: Instant, today: LocalDate, zone: ZoneId, actions: ScheduleActions, onOpen: () -> Unit) {
     val day = w.dueDay(zone)
-    // An assignment is late the moment its due time passes; a to-do's time is only a plan, so it is late from the next day.
-    val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.dueAt.isBefore(now) else w.lastDay(zone) < today
+    // An assignment is late the moment its due time passes (on its last day, if it runs over several);
+    // a to-do's time is only a plan, so it is late from the day after its last.
+    val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.lastDueAt(zone)!!.isBefore(now) else w.lastDay(zone) < today
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onOpen),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

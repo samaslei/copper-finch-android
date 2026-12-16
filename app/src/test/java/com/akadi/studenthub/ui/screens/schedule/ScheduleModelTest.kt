@@ -77,6 +77,11 @@ class ScheduleModelTest {
         assertEquals(true, "pack" in kept && "read" !in kept)
         // with no room for it at all, the days split where it linked them: DS still joins Mon-Wed
         assertEquals(listOf(3, 1, 1), boardRow(days, cells, maxLines = 1).map { it.days.size })
+        // an assignment over days in a row merges the same way, and falls due at its time on the last day
+        val essay = WorkItem("essay", WorkType.Deadline, "Essay", dueAt = at(monday.plusDays(2), 14), endDate = monday.plusDays(4))
+        val essayCells = days.map { d -> dayEntries(emptyList(), listOf(essay), d, zone).filter { Part.of(it.start) == Part.Afternoon } }
+        assertEquals(listOf(1, 1, 3), boardRow(days, essayCells, maxLines = 4).map { it.days.size })
+        assertEquals(at(monday.plusDays(4), 14), essay.lastDueAt(zone))
         // an end before the start counts as one day
         assertEquals(monday, pack.copy(dueDate = monday, endDate = monday.minusDays(1)).lastDay(zone))
     }

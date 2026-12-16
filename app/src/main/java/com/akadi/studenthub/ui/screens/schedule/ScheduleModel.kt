@@ -96,23 +96,23 @@ internal fun boardDays(monday: LocalDate, classes: List<ClassTime>, work: List<W
 /** A block on the board covering columns [from]..[to] of its tile, on line [line]. */
 internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int)
 
-/** The same thing across days: a class, or a to-do that runs over several days. */
+/** The same thing across days: a class, or a to-do or assignment that runs over several days. */
 private val Entry.key: String
     get() = when (this) {
         is Entry.Meeting -> "c" + c.id
         is Entry.Work -> "w" + w.id
     }
 
-/** One tile: a day, or days in a row that share a class or a to-do, which then spans them. */
+/** One tile: a day, or days in a row that share a class or a to-do or assignment, which then spans them. */
 internal data class Tile(val days: List<LocalDate>, val blocks: List<Block>, val hidden: Int) {
     val lines get() = (blocks.maxOfOrNull { it.line } ?: -1) + 1
 }
 
 /**
- * Lays out one board row. Days next to each other that share a class or a to-do merge into one tile;
+ * Lays out one board row. Days next to each other that share a class or work over several days merge into one tile;
  * each day's column stacks its blocks in time order, and a shared block sits below
  * everything earlier in every column it covers. Past [maxLines], one-day to-dos go first,
- * then assignments, then to-dos over several days, latest first; classes and exams always stay.
+ * then one-day assignments, then work over several days, latest first; classes and exams always stay.
  */
 internal fun boardRow(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int, links: (String) -> Boolean = { true }): List<Tile> {
     fun keys(i: Int) = cells[i].map { it.key }.filter(links).toSet()
@@ -156,10 +156,11 @@ private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int)
     }
     var blocks = place(kept)
     while (blocks.any { it.line >= maxLines }) {
-        // one-day to-dos go first, then assignments; a to-do over several days is what the merge is for, so it goes last
+        // one-day to-dos go first, then one-day assignments; work over several days is what the merge is for, so it goes last
         val drop = kept.lastOrNull { it.entry.kind == Kind.Todo && it.from == it.to }
-            ?: kept.lastOrNull { it.entry.kind == Kind.Assignment }
+            ?: kept.lastOrNull { it.entry.kind == Kind.Assignment && it.from == it.to }
             ?: kept.lastOrNull { it.entry.kind == Kind.Todo }
+            ?: kept.lastOrNull { it.entry.kind == Kind.Assignment }
             ?: break
         kept = kept - drop
         hidden++
