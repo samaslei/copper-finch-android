@@ -203,8 +203,10 @@ internal fun Counter(
                     Text(value, style = MaterialTheme.typography.titleLarge)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stepper("−", less, enabled = canLess, onClick = onLess)
-                    Stepper("+", more, enabled = canMore, onClick = onMore)
+                    // Cream buttons vanish on a white row, so they take the peach container there.
+                    val stepper = if (color == Color.White) AkColor.PrimaryContainer else AkColor.Bg
+                    Stepper("−", less, enabled = canLess, onClick = onLess, container = stepper)
+                    Stepper("+", more, enabled = canMore, onClick = onMore, container = stepper)
                 }
             }
             if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted, modifier = Modifier.padding(top = 4.dp))

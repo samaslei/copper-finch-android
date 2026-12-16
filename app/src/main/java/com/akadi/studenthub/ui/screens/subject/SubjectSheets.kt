@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.subject
 
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -139,11 +141,11 @@ internal fun WeightsSheet(subjectName: String, weights: Weights, onChange: (Weig
 }
 
 @Composable
-internal fun Stepper(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun Stepper(symbol: String, description: String, enabled: Boolean, container: Color = AkColor.Bg, onClick: () -> Unit) {
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.size(48.dp).semantics { contentDescription = description },
-        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AkColor.Bg, contentColor = AkColor.Primary),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = container, contentColor = AkColor.Primary),
     ) { Text(symbol, style = MaterialTheme.typography.headlineSmall) }
 }
