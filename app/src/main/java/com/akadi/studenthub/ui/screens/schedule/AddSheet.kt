@@ -505,7 +505,14 @@ private fun WorkForm(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             suggestions.forEachIndexed { i, t ->
                 val m = t.hour * 60 + t.minute
-                val dayText = if (t.toLocalDate() == today) "Today" else t.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                // a weekday alone is ambiguous past this week (a class meeting once a week gave "Thu" twice)
+                val d = t.toLocalDate()
+                val dayText = when {
+                    d == today -> "Today"
+                    d == today.plusDays(1) -> "Tomorrow"
+                    d < today.plusDays(7) -> t.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    else -> d.format(MONTH_DAY)
+                }
                 MorphChip(
                     "${if (i == 0) "Next class" else "Class after"} · $dayText ${clock(m)}",
                     selected = due == t.toLocalDate() && minutes == m,
