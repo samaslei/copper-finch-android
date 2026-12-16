@@ -1,6 +1,7 @@
 package com.akadi.studenthub.ui.screens.home
 
-import android.provider.Settings
+import com.akadi.studenthub.ui.components.animationsOff
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
@@ -30,7 +31,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -68,12 +68,6 @@ internal fun Modifier.holdToEdit(onHold: () -> Unit): Modifier {
         }
 }
 
-/** True when the phone has animations turned off; the wiggle then stays still. */
-@Composable
-private fun animationsOff(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-}
 
 /**
  * A card in edit mode: it wiggles, shows a remove button, ignores its own taps, and is dragged after a hold.

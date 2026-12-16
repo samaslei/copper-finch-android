@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.components
 
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -150,4 +152,11 @@ fun Celebration(onDone: () -> Unit) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(48.dp)) }
         }
     }
+}
+
+/** True when the phone has animations turned off; moving things then stay still. */
+@Composable
+fun animationsOff(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember { android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }

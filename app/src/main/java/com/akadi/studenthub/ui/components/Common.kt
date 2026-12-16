@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+
+import androidx.compose.foundation.layout.Row
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
@@ -8,7 +12,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -64,6 +67,7 @@ fun MorphChip(
     idleColor: Color = AkColor.Surface,
     onIdleColor: Color = AkColor.Muted,
     minHeight: Dp = 48.dp,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     // One rule app-wide so a selected chip never looks unselected on another screen.
     val corner by animateDpAsState(if (selected) 50.dp else 12.dp, label = "chipCorner")
@@ -76,7 +80,12 @@ fun MorphChip(
         color = if (selected) selectedColor else idleColor,
         contentColor = if (selected) onSelectedColor else onIdleColor,
     ) {
-        Box(Modifier.heightIn(min = minHeight).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.heightIn(min = minHeight).padding(start = if (leading != null) 6.dp else 10.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke()
             // Shrink rather than clip: a cut-off "2.25" reads as "2.2" on narrow screens.
             val style = MaterialTheme.typography.labelLarge
             Text(label, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize))

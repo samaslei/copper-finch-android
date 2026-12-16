@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.addsubject
 
+import androidx.compose.ui.graphics.Color
+
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.Sfx
@@ -191,8 +193,9 @@ internal fun Counter(
     onLess: () -> Unit,
     onMore: () -> Unit,
     note: String? = null,
+    color: Color = AkColor.SurfaceLow,
 ) {
-    Surface(shape = RoundedCornerShape(24.dp), color = AkColor.SurfaceLow) {
+    Surface(shape = RoundedCornerShape(24.dp), color = color) {
         Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
