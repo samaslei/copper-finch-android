@@ -52,7 +52,7 @@ internal fun WorkItem.startMinute(zone: ZoneId): Int? = dueAt?.atZone(zone)?.toL
 /** What's on [date]: all-day items first, then by time; classes before work at the same minute. */
 internal fun dayEntries(classes: List<ClassTime>, work: List<WorkItem>, date: LocalDate, zone: ZoneId): List<Entry> {
     val meetings = classes.filter { date.dayOfWeek in it.days }.map { Entry.Meeting(it) }
-    val due = work.filter { it.dueDay(zone) == date }.map { Entry.Work(it, it.startMinute(zone)) }
+    val due = work.filter { it.covers(date, zone) }.map { Entry.Work(it, it.startMinute(zone)) }
     return (meetings + due).sortedWith(compareBy({ it.start ?: -1 }, { if (it is Entry.Meeting) 0 else 1 }))
 }
 
@@ -90,31 +90,42 @@ internal enum class Part(val label: String, val range: String) {
 /** Monday to Friday, plus a weekend day only when something falls on it. */
 internal fun boardDays(monday: LocalDate, classes: List<ClassTime>, work: List<WorkItem>, zone: ZoneId): List<LocalDate> =
     (0L..6L).map { monday.plusDays(it) }.filter { d ->
-        d.dayOfWeek < DayOfWeek.SATURDAY || classes.any { d.dayOfWeek in it.days } || work.any { it.dueDay(zone) == d }
+        d.dayOfWeek < DayOfWeek.SATURDAY || classes.any { d.dayOfWeek in it.days } || work.any { it.covers(d, zone) }
     }
 
 /** A block on the board covering columns [from]..[to] of its tile, on line [line]. */
 internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int)
 
-/** One tile: a day, or days in a row that share a class, which then spans them. */
+/** The same thing across days: a class, or a to-do that runs over several days. */
+private val Entry.key: String
+    get() = when (this) {
+        is Entry.Meeting -> "c" + c.id
+        is Entry.Work -> "w" + w.id
+    }
+
+/** One tile: a day, or days in a row that share a class or a to-do, which then spans them. */
 internal data class Tile(val days: List<LocalDate>, val blocks: List<Block>, val hidden: Int) {
     val lines get() = (blocks.maxOfOrNull { it.line } ?: -1) + 1
 }
 
 /**
- * Lays out one board row. Days next to each other that share a class merge into one tile;
+ * Lays out one board row. Days next to each other that share a class or a to-do merge into one tile;
  * each day's column stacks its blocks in time order, and a shared block sits below
- * everything earlier in every column it covers. Past [maxLines], to-dos go first, then
- * assignments, latest first; classes and exams always stay.
+ * everything earlier in every column it covers. Past [maxLines], one-day to-dos go first,
+ * then assignments, then to-dos over several days, latest first; classes and exams always stay.
  */
-internal fun boardRow(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int): List<Tile> {
-    fun classIds(i: Int) = cells[i].mapNotNull { (it as? Entry.Meeting)?.c?.id }.toSet()
+internal fun boardRow(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int, links: (String) -> Boolean = { true }): List<Tile> {
+    fun keys(i: Int) = cells[i].map { it.key }.filter(links).toSet()
     val tiles = mutableListOf<Tile>()
     var i = 0
     while (i < days.size) {
         var j = i
-        while (j + 1 < days.size && days[j + 1] == days[j].plusDays(1) && (classIds(j) intersect classIds(j + 1)).isNotEmpty()) j++
-        tiles += tile(days.subList(i, j + 1), cells.subList(i, j + 1), maxLines)
+        while (j + 1 < days.size && days[j + 1] == days[j].plusDays(1) && (keys(j) intersect keys(j + 1)).isNotEmpty()) j++
+        val t = tile(days.subList(i, j + 1), cells.subList(i, j + 1), maxLines)
+        // When what linked two of the days didn't fit, split there and lay the parts out again.
+        val shown = t.blocks.map { it.entry.key }.toSet()
+        val linked = (i until j).all { k -> (keys(k) intersect keys(k + 1) intersect shown).isNotEmpty() }
+        tiles += if (linked) listOf(t) else boardRow(days.subList(i, j + 1), cells.subList(i, j + 1), maxLines) { it in shown && links(it) }
         i = j + 1
     }
     return tiles
@@ -125,15 +136,11 @@ private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int)
     val spans = mutableListOf<Span>()
     cells.forEachIndexed { x, cell ->
         cell.forEach { e ->
-            if (e is Entry.Meeting) {
-                // a class already placed from the day before continues; don't place it twice
-                if (x > 0 && cells[x - 1].any { (it as? Entry.Meeting)?.c?.id == e.c.id }) return@forEach
-                var y = x
-                while (y + 1 < cells.size && cells[y + 1].any { (it as? Entry.Meeting)?.c?.id == e.c.id }) y++
-                spans += Span(e, x, y)
-            } else {
-                spans += Span(e, x, x)
-            }
+            // something already placed from the day before continues; don't place it twice
+            if (x > 0 && cells[x - 1].any { it.key == e.key }) return@forEach
+            var y = x
+            while (y + 1 < cells.size && cells[y + 1].any { it.key == e.key }) y++
+            spans += Span(e, x, y)
         }
     }
     val order = compareBy<Span>({ it.entry.start ?: -1 }, { it.from })
@@ -149,7 +156,11 @@ private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int)
     }
     var blocks = place(kept)
     while (blocks.any { it.line >= maxLines }) {
-        val drop = kept.lastOrNull { it.entry.kind == Kind.Todo } ?: kept.lastOrNull { it.entry.kind == Kind.Assignment } ?: break
+        // one-day to-dos go first, then assignments; a to-do over several days is what the merge is for, so it goes last
+        val drop = kept.lastOrNull { it.entry.kind == Kind.Todo && it.from == it.to }
+            ?: kept.lastOrNull { it.entry.kind == Kind.Assignment }
+            ?: kept.lastOrNull { it.entry.kind == Kind.Todo }
+            ?: break
         kept = kept - drop
         hidden++
         blocks = place(kept)
@@ -159,13 +170,14 @@ private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int)
 
 /**
  * Lines each board row may use so the rows together [fit]: the tallest row gives up a line
- * first, and no row drops below one. A row that gets fewer lines than it [need]s shows
+ * first (of equals, the lower one: mornings hold all-day and multi-day items), and no row
+ * drops below one. A row that gets fewer lines than it [need]s shows
  * "+N more" in its last line.
  */
 internal fun fitLines(need: List<Int>, fit: (List<Int>) -> Boolean): List<Int> {
     val got = need.toMutableList()
     while (!fit(got)) {
-        val i = got.indices.filter { got[it] > 1 }.maxByOrNull { got[it] } ?: break
+        val i = got.indices.filter { got[it] > 1 }.reversed().maxByOrNull { got[it] } ?: break
         got[i]--
     }
     return got

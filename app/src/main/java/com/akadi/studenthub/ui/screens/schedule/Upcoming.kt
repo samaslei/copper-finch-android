@@ -72,23 +72,36 @@ private val RowLine = Color(0xFFF1E4DE)
 
 /** "Today · 4:00 PM", "Tomorrow · all day" or "Dec 12 · 9:00 AM"; Home's next-up card uses it. */
 internal fun dueLabel(item: WorkItem, zone: ZoneId, today: LocalDate): String {
-    val day = item.dueDay(zone)
-    val date = when (day) {
-        today -> "Today"
-        today.plusDays(1) -> "Tomorrow"
-        else -> day.format(MONTH_DAY)
+    val date = span(item, zone, today) { day ->
+        when (day) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            else -> day.format(MONTH_DAY)
+        }
     }
     return "$date · ${item.startMinute(zone)?.let(::clock) ?: "all day"}"
 }
 
+/** One day as [word] gives it; a to-do over several days as "Mon–Wed", or "Until Wed" once it has started. */
+private fun span(w: WorkItem, zone: ZoneId, today: LocalDate, word: (LocalDate) -> String): String {
+    val first = w.dueDay(zone)
+    val last = w.lastDay(zone)
+    return when {
+        last == first -> word(first)
+        first < today -> "Until ${word(last).replaceFirstChar { it.lowercase() }.takeIf { last == today } ?: word(last)}"
+        else -> "${word(first)}–${word(last)}"
+    }
+}
+
 /** "Today", "Tomorrow", "Wed" this week, else "Dec 22"; with the time for timed items. */
 internal fun whenText(w: WorkItem, zone: ZoneId, today: LocalDate): String {
-    val day = w.dueDay(zone)
-    val date = when {
-        day == today -> "Today"
-        day == today.plusDays(1) -> "Tomorrow"
-        day > today && day < today.plusDays(7) -> day.format(WEEKDAY)
-        else -> day.format(MONTH_DAY)
+    val date = span(w, zone, today) { day ->
+        when {
+            day == today -> "Today"
+            day == today.plusDays(1) -> "Tomorrow"
+            day > today && day < today.plusDays(7) -> day.format(WEEKDAY)
+            else -> day.format(MONTH_DAY)
+        }
     }
     return w.startMinute(zone)?.let { "$date ${clock(it)}" } ?: date
 }
@@ -101,7 +114,7 @@ internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, actions: Sc
         val mine = state.workItems.filter { it.kind == k }
         val ahead = mine.filter { it.upcoming(now, zone) }.sortedBy { it.dueInstant(zone) }
         // ticked today or later stays, struck through, so a mis-tap can be undone
-        val done = mine.filter { it.done && it.dueDay(zone) >= today }.sortedBy { it.dueInstant(zone) }
+        val done = mine.filter { it.done && it.lastDay(zone) >= today }.sortedBy { it.dueInstant(zone) }
         return ahead + done to ahead.size
     }
     listOf(
@@ -237,7 +250,7 @@ private fun Countdown(days: Int, next: Boolean) {
 private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now: Instant, today: LocalDate, zone: ZoneId, actions: ScheduleActions, onOpen: () -> Unit) {
     val day = w.dueDay(zone)
     // An assignment is late the moment its due time passes; a to-do's time is only a plan, so it is late from the next day.
-    val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.dueAt.isBefore(now) else day < today
+    val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.dueAt.isBefore(now) else w.lastDay(zone) < today
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onOpen),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

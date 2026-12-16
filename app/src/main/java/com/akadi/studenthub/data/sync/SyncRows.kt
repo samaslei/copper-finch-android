@@ -157,12 +157,13 @@ internal val WORK_ITEMS = SyncTable<WorkItemEntity>(
             "created_at" to it.createdAt, "updated_at" to it.updatedAt, "archived_at" to it.archivedAt,
         )
     },
-    fromJson = { j, _ ->
+    fromJson = { j, existing ->
         WorkItemEntity(
             workUuid = j.need("work_uuid"), subjectUuid = j.str("subject_uuid"), itemType = j.need("item_type"),
             title = j.need("title"), description = j.str("description"), dueDate = j.str("due_date"),
             dueAt = j.time("due_at"), status = j.need("status"), completedAt = j.time("completed_at"),
             createdAt = j.time("created_at")!!, updatedAt = j.time("updated_at")!!, archivedAt = j.time("archived_at"),
+            endDate = existing?.endDate,
         )
     },
 )

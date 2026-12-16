@@ -59,7 +59,7 @@ internal enum class UpcomingKind(val label: String, val matches: (WorkType) -> B
 
 /** For each kind, the earliest open item due today or later, or null when there is none. */
 internal fun upcoming(items: List<WorkItem>, zone: ZoneId, today: LocalDate): List<Pair<UpcomingKind, WorkItem?>> {
-    val open = items.filter { !it.done && it.dueDay(zone) >= today }
+    val open = items.filter { !it.done && it.lastDay(zone) >= today }
     return UpcomingKind.entries.map { kind ->
         kind to open.filter { kind.matches(it.type) }.minByOrNull { it.dueInstant(zone) }
     }

@@ -109,14 +109,13 @@ fun ScheduleScreen(
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val classes = state.weekClasses
 
-    // Where the visible area ends in the window, above the floating nav bar; the Week board fits itself above it.
+    // The Schedule area ends where the nav bar starts; the Week board fits itself above that, 8dp clear.
     val density = LocalDensity.current
     var viewBottom by remember { mutableFloatStateOf(Float.NaN) }
     val scroll = rememberScrollState()
-    val barRoom = 100.dp
-    Box(modifier.fillMaxSize().onGloballyPositioned { viewBottom = it.positionInRoot().y + it.size.height - with(density) { barRoom.toPx() } }) {
+    Box(modifier.fillMaxSize().onGloballyPositioned { viewBottom = it.positionInRoot().y + it.size.height - with(density) { 8.dp.toPx() } }) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = barRoom),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Header(view, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })

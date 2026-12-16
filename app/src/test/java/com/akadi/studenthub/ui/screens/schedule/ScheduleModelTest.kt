@@ -58,6 +58,30 @@ class ScheduleModelTest {
     }
 
     @Test
+    fun aToDoOverDaysInARowShowsOnEachAndMergesIntoOneTile() {
+        val days = (0L..4L).map { monday.plusDays(it) }
+        // Wed to Fri, all day; DS meets Wed and Fri but not Thu
+        val pack = WorkItem("pack", WorkType.Task, "Pack for the field trip", dueDate = monday.plusDays(2), endDate = monday.plusDays(4))
+        assertEquals(listOf(false, false, true, true, true), days.map { pack.covers(it, zone) })
+        val cells = days.map { d -> dayEntries(listOf(ds), listOf(pack), d, zone).filter { Part.of(it.start) == Part.Morning } }
+        val tiles = boardRow(days, cells, maxLines = 4)
+        // Mon-Wed share DS, and Wed-Fri share the to-do, so the whole week is one tile
+        assertEquals(listOf(5), tiles.map { it.days.size })
+        val block = tiles.single().blocks.single { (it.entry as? Entry.Work)?.w?.id == "pack" }
+        assertEquals(2 to 4, block.from to block.to)
+        // short of room, a one-day to-do goes before the one that spans the days
+        val read = WorkItem("read", WorkType.Task, "Read", dueDate = monday.plusDays(3))
+        val lab = ClassTime("lab", "lab", setOf(java.time.DayOfWeek.THURSDAY), 9 * 60, 120)
+        val tight = days.map { d -> dayEntries(listOf(ds, lab), listOf(pack, read), d, zone).filter { Part.of(it.start) == Part.Morning } }
+        val kept = boardRow(days, tight, maxLines = 2).flatMap { t -> t.blocks.map { (it.entry as? Entry.Work)?.w?.id } }
+        assertEquals(true, "pack" in kept && "read" !in kept)
+        // with no room for it at all, the days split where it linked them: DS still joins Mon-Wed
+        assertEquals(listOf(3, 1, 1), boardRow(days, cells, maxLines = 1).map { it.days.size })
+        // an end before the start counts as one day
+        assertEquals(monday, pack.copy(dueDate = monday, endDate = monday.minusDays(1)).lastDay(zone))
+    }
+
+    @Test
     fun aFullTileDropsToDosFirstAndKeepsClasses() {
         val mon = listOf(monday)
         val todos = (1..4).map { WorkItem("t$it", WorkType.Task, "Todo $it", dueAt = at(monday, 8 + it)) }
@@ -87,6 +111,8 @@ class ScheduleModelTest {
         // too little room: the tallest rows give up lines first
         assertEquals(listOf(3, 3, 2), fitLines(listOf(4, 4, 2)) { it.sum() <= 8 })
         assertEquals(listOf(2, 1, 1), fitLines(listOf(6, 1, 1)) { it.sum() <= 4 })
+        // of rows equally tall, the lower one gives up a line first
+        assertEquals(listOf(4, 3, 2), fitLines(listOf(4, 4, 2)) { it.sum() <= 9 })
         // never below one line, even when the room is smaller still
         assertEquals(listOf(1, 1, 1), fitLines(listOf(5, 5, 5)) { it.sum() <= 1 })
     }

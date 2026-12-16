@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -453,10 +454,13 @@ private fun WorkForm(
     var fails by rememberSaveable { mutableIntStateOf(0) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
+    // How many days in a row a to-do runs; the end moves with the start date.
+    var span by rememberSaveable { mutableIntStateOf(initial?.let { (it.lastDay(zone).toEpochDay() - it.dueDay(zone).toEpochDay()).toInt() + 1 } ?: 1) }
+    var pickEnd by rememberSaveable { mutableStateOf(false) }
     val sfx = LocalSfx.current
     val type = kind.defaultType(quiz)
     val due = LocalDate.ofEpochDay(dueEpochDay)
-    val input = WorkInput(type, title, subjectId, due, minutes).named(subjects.firstOrNull { it.id == subjectId }?.name)
+    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind == Kind.Todo && span > 1) due.plusDays(span - 1L) else null).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
 
     if (kind == Kind.Exam) {
@@ -523,6 +527,14 @@ private fun WorkForm(
         MorphChip(minutes?.let(::clock) ?: "Set a time", selected = minutes != null, onClick = { pickTime = true }, minHeight = 44.dp)
         MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
     }
+    if (kind == Kind.Todo) {
+        Label("How long")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (1..3).forEach { n -> MorphChip(if (n == 1) "1 day" else "$n days", selected = span == n, onClick = { span = n }, minHeight = 44.dp) }
+            val longer = span > 3
+            MorphChip(if (longer) "Until ${due.plusDays(span - 1L).format(MONTH_DAY)}" else "Until a date", selected = longer, onClick = { pickEnd = true }, minHeight = 44.dp)
+        }
+    }
 
     Button(
         onClick = {
@@ -547,6 +559,25 @@ private fun WorkForm(
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
         ) { DatePicker(picker) }
+    }
+    if (pickEnd) {
+        val first = due.plusDays(1)
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = due.plusDays(maxOf(span, 2) - 1L).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L >= first.toEpochDay()
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickEnd = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    picker.selectedDateMillis?.let { span = (it / 86_400_000L - dueEpochDay).toInt() + 1 }
+                    pickEnd = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickEnd = false }) { Text("Cancel") } },
+        ) { DatePicker(picker, title = { Text("Last day", Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }) }
     }
     if (pickTime) {
         val startAt = minutes ?: (8 * 60)
