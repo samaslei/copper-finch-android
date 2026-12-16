@@ -35,9 +35,6 @@ class Settings(private val prefs: SharedPreferences) {
     /** 1 darkens secondary text, accents and borders for stronger contrast. */
     var highContrast by pref("high_contrast", 0)
 
-    /** 1 shows the Subjects screen as a one-column list instead of the grid. */
-    var subjectsList by pref("subjects_list", 0)
-
     /** Home's card order and hidden cards, as packed by HomeLayout.encode; 0 means the usual layout. */
     var homeOrder by pref("home_order", 0)
     var homeHidden by pref("home_hidden", 0)
