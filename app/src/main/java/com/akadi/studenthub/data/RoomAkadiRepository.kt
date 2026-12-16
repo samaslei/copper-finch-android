@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.akadi.studenthub.data.local.AkadiDatabase
 import com.akadi.studenthub.data.local.SubjectEntity
 import com.akadi.studenthub.data.local.SubjectGradeEntity
+import com.akadi.studenthub.data.local.SubjectScoresEntity
 import com.akadi.studenthub.data.local.SubjectWithGrades
 import com.akadi.studenthub.data.local.TermEntity
 import com.akadi.studenthub.data.local.WorkItemEntity
@@ -149,6 +150,15 @@ class RoomAkadiRepository(
                 updatedAt = now.toString(),
             ),
         )
+    }
+
+    override val scoreSheets: Flow<Map<String, ScoreSheet>> = dao.observeScores().map { rows ->
+        rows.mapNotNull { row -> runCatching { ScoreSheet.fromJson(row.sheet) }.getOrNull()?.let { row.subjectUuid to it } }.toMap()
+    }
+
+    override suspend fun saveScores(subjectId: String, sheet: ScoreSheet) = db.withTransaction {
+        editable(subjectId)
+        dao.upsertScores(SubjectScoresEntity(subjectId, sheet.toJson(), now()))
     }
 
     override suspend fun clearAll() = withContext(Dispatchers.IO) { db.clearAllTables() }

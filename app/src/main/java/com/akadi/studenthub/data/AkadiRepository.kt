@@ -45,6 +45,12 @@ interface AkadiRepository {
     /** Ends a session; one with under a minute of study time is cancelled instead, so it isn't logged. */
     suspend fun endFocus(id: String)
 
+    /** Each subject's score tracker, by subject id; subjects without one are absent. */
+    val scoreSheets: Flow<Map<String, ScoreSheet>>
+
+    /** Saves a subject's score tracker. Refused in archived terms. */
+    suspend fun saveScores(subjectId: String, sheet: ScoreSheet)
+
     /** Deletes every record on this device. */
     suspend fun clearAll()
 

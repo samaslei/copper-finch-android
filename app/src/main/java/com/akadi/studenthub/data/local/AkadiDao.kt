@@ -67,6 +67,12 @@ interface AkadiDao {
     @Upsert
     suspend fun upsertFocusSession(session: FocusSessionEntity)
 
+    @Query("SELECT * FROM subject_scores")
+    fun observeScores(): Flow<List<SubjectScoresEntity>>
+
+    @Upsert
+    suspend fun upsertScores(row: SubjectScoresEntity)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 

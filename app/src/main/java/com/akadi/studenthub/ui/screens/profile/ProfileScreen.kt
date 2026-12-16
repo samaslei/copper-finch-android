@@ -3,11 +3,14 @@ package com.akadi.studenthub.ui.screens.profile
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.SwitchDefaults
+import com.akadi.studenthub.ui.components.akSwitchColors
 import androidx.compose.material3.Switch
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
@@ -56,10 +59,15 @@ import kotlinx.coroutines.launch
 
 /** Notices for what the app ships; the fonts also carry theirs in their metadata (OFL 1.1). */
 private val NOTICES = listOf(
-    Triple("Bricolage Grotesque", "Copyright 2022 The Bricolage Grotesque Project Authors. SIL Open Font License 1.1.", "https://openfontlicense.org"),
-    Triple("Figtree", "Copyright 2022 The Figtree Project Authors. SIL Open Font License 1.1.", "https://openfontlicense.org"),
-    Triple("AndroidX, Jetpack Compose, Room, Kotlin", "Copyright The Android Open Source Project and JetBrains. Apache License 2.0.", "https://www.apache.org/licenses/LICENSE-2.0"),
+    Notice("Bricolage Grotesque", "Copyright 2022 The Bricolage Grotesque Project Authors.", "SIL Open Font License 1.1", "https://openfontlicense.org"),
+    Notice("Figtree", "Copyright 2022 The Figtree Project Authors.", "SIL Open Font License 1.1", "https://openfontlicense.org"),
+    Notice("AndroidX, Jetpack Compose, Room, Kotlin", "Copyright The Android Open Source Project and JetBrains.", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
 )
+
+internal data class Notice(val name: String, val copyright: String, val license: String, val link: String)
+
+/** One entry per licence, in first-seen order, so a shared licence is listed once. */
+internal fun noticesByLicense(notices: List<Notice>): Map<String, List<Notice>> = notices.groupBy { it.license }
 
 @Composable
 fun ProfileScreen(
@@ -155,7 +163,7 @@ fun ProfileScreen(
                     Text("Sounds", style = MaterialTheme.typography.bodyLarge)
                     Text("Short sounds for ticks, grades and focus. Off when your phone is on silent.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                 }
-                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+                Switch(on, onCheckedChange = null, colors = akSwitchColors())
             }
         }
 
@@ -177,7 +185,7 @@ fun ProfileScreen(
                     Text("High contrast", style = MaterialTheme.typography.bodyLarge)
                     Text("Darker text, accents and borders.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                 }
-                Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = AkColor.Primary))
+                Switch(on, onCheckedChange = null, colors = akSwitchColors())
             }
         }
 
@@ -230,11 +238,29 @@ fun ProfileScreen(
 
         Section("Open-source notices")
         Card {
-            NOTICES.forEach { (name, notice, link) ->
-                Column {
-                    Text(name, style = MaterialTheme.typography.titleSmall)
-                    Text(notice, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
-                    TextButton(onClick = { uri.openUri(link) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            noticesByLicense(NOTICES).entries.forEachIndexed { i, (license, libs) ->
+                if (i > 0) HorizontalDivider(color = AkColor.Outline)
+                var open by rememberSaveable(license) { mutableStateOf(false) }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable(role = Role.Button, onClickLabel = if (open) "Hide notices" else "Show notices") { open = !open }
+                        .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                        Text(license, style = MaterialTheme.typography.bodyLarge)
+                        Text(libs.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                    }
+                    Icon(if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = AkColor.Muted)
+                }
+                if (open) {
+                    libs.forEach {
+                        Text(it.name, style = MaterialTheme.typography.titleSmall)
+                        Text(it.copyright, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                    }
+                    TextButton(onClick = { uri.openUri(libs.first().link) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Read the license", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
                     }
                 }

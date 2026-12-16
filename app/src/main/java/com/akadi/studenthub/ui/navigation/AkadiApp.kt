@@ -250,6 +250,8 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onNewTerm = { newTerm = true },
                         onFinishTerm = { vm.finishTerm(it); sfx(Sfx.Finish); celebrate = true },
                         onSetDates = { id, start, end -> vm.setTermDates(id, start, end); coach(CoachEvent.DatesSaved) },
+                        listView = settings.subjectsList == 1,
+                        onListViewChange = { settings.subjectsList = if (it) 1 else 0 },
                     )
                 }
             }
@@ -283,6 +285,8 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             setDropped = vm::setDropped,
                             edit = { navController.navigate("subject/$it/edit") },
                             delete = { vm.deleteSubject(it) { navController.popBackStack() } },
+                            saveScores = vm::saveScores,
+                            useScoreGrades = { id, mid, fin -> vm.useScoreGrades(id, mid, fin); sfx(Sfx.Save) },
                         ),
                         onBack = { navController.popBackStack() },
                     )
