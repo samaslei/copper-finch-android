@@ -48,6 +48,12 @@ import com.akadi.studenthub.ui.theme.AkColor
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
+import com.akadi.studenthub.R
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 
 // Every animation here runs on Compose's clock, so the phone's "Remove animations" setting turns them off.
 
@@ -160,3 +166,46 @@ fun animationsOff(): Boolean {
     val resolver = LocalContext.current.contentResolver
     return remember { android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
+
+/**
+ * The opening moment: on copper, the cap drops in and its tassel swings, then the screen fades
+ * away over the app. Doesn't block taps; skipped when animations are off.
+ */
+@Composable
+fun LaunchIntro(onDone: () -> Unit) {
+    val drop = remember { Animatable(0f) }
+    val swing = remember { Animatable(0f) }
+    val gone = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { drop.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
+        delay(240)
+        launch { for (to in listOf(16f, -8f, 4f, 0f)) swing.animateTo(to, tween(170)) }
+        delay(650)
+        gone.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+        onDone()
+    }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = 1f - gone.value; scaleX = 1f + gone.value * 0.12f; scaleY = scaleX }.background(Color(0xFFA84A24)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(288.dp).graphicsLayer {
+            // a small toss up and back down, from where the system splash left the icon
+            val up = kotlin.math.sin(drop.value * kotlin.math.PI).toFloat()
+            translationY = -up * 26.dp.toPx(); rotationZ = -up * 8f
+        }) {
+            Image(painterResource(R.drawable.intro_cap), contentDescription = null, modifier = Modifier.fillMaxSize())
+            // the tassel hangs from the button in the middle of the board
+            Image(painterResource(R.drawable.intro_tassel), contentDescription = null, modifier = Modifier.fillMaxSize().graphicsLayer {
+                transformOrigin = TransformOrigin(0.497f, 0.424f); rotationZ = swing.value
+            })
+        }
+    }
+}
+
+/** Rises 14dp into place once, [order] × 60ms after the cards before it, when [play]; for Home's cards on launch. */
+fun Modifier.riseIn(order: Int, play: Boolean, delayMs: Int = 0): Modifier = if (!play) this else composed {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, tween(380, delayMillis = delayMs + order * 60, easing = FastOutSlowInEasing)) }
+    graphicsLayer { translationY = (1f - p.value) * 14f * density; alpha = p.value }
+}
+

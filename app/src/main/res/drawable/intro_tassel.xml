@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFE08A"
+        android:pathData="M53.67 45.77 75.87 49.12Q77.12 49.31 77.12 50.57V63.01L77.69 63.55L80.21 63.64Q80.49 63.65 80.5 63.93L80.59 66.45L82.3 68.29Q82.49 68.49 82.3 68.7L80.59 70.53L80.5 73.05Q80.49 73.34 80.21 73.35L77.69 73.43L75.86 75.14Q75.65 75.34 75.44 75.14L73.61 73.43L71.09 73.35Q70.81 73.34 70.8 73.05L70.71 70.53L69 68.7Q68.81 68.49 69 68.29L70.71 66.45L70.8 63.93Q70.81 63.65 71.09 63.64L73.61 63.55L74.18 63.01V51.83L53.24 48.67Q52.51 48.56 52.2 48.14Q51.9 47.72 52.01 47Q52.22 45.55 53.67 45.77Z" />
+</vector>
