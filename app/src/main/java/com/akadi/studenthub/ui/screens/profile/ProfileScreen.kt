@@ -1,5 +1,27 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.material3.Button
+
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+
+import androidx.compose.material3.toShape
+
+import androidx.compose.material3.MaterialShapes
+
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.foundation.layout.Box
+
+import androidx.compose.foundation.background
+
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
@@ -44,11 +66,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -104,11 +124,16 @@ fun ProfileScreen(
     ) {
         Text("Profile", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
 
-        Card {
+        AccountCard {
             val session = account.session
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar((session?.email ?: "Guest").first().uppercaseChar())
+                Column {
+                    Text(if (session != null) "Signed in" else "Guest", style = MaterialTheme.typography.titleLarge)
+                    Text(session?.email ?: "Everything stays on this phone.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             if (session != null) {
-                Text("Signed in", style = MaterialTheme.typography.titleLarge)
-                Text(session.email, style = MaterialTheme.typography.bodyLarge)
                 val status = when {
                     !sync.configured -> "Sync isn't set up in this build. Your records are on this phone."
                     sync.running -> "Syncing…"
@@ -119,138 +144,129 @@ fun ProfileScreen(
                 Text(
                     status,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (sync.error != null && !sync.running) AkColor.Error else AkColor.Muted,
+                    color = if (sync.error != null && !sync.running) AkColor.Error else AkColor.OnPrimaryContainer,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 CardActions {
                     if (sync.configured) CardTextButton("Sync now", enabled = !sync.running) { scope.launch { sync.run() } }
                     CardTextButton("Sign out") { scope.launch { account.signOut() } }
                 }
+            } else if (account.configured) {
+                Button(
+                    onClick = { signingIn = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
+                ) { Text("Sign in with email", style = MaterialTheme.typography.labelLarge) }
             } else {
-                Text("Guest", style = MaterialTheme.typography.titleLarge)
-                Text("Everything stays on this phone.", style = MaterialTheme.typography.bodyLarge)
-                if (account.configured) {
-                    CardActions { CardTextButton("Sign in with email") { signingIn = true } }
-                } else {
-                    Text("Sign-in isn't set up in this build.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted)
-                }
+                Text("Sign-in isn't set up in this build.", style = MaterialTheme.typography.bodyMedium)
             }
         }
 
-        Section("Grading")
-        Card {
-            Row2("Scale", "1.00 best · 5.00 fail")
-            Row2("Passing grade", "3.00")
+        Group("Grading") {
+            Card {
+                Row2("Scale", "1.00 best · 5.00 fail")
+                Row2("Passing grade", "3.00")
+            }
+            val w = settings.midtermWeight
+            Counter(
+                "Default weights", "$w / ${100 - w}", "Less midterm weight", "More midterm weight",
+                canLess = w > 0, canMore = w < 100,
+                onLess = { settings.midtermWeight = w - 5; coach(CoachEvent.SettingChanged) }, onMore = { settings.midtermWeight = w + 5; coach(CoachEvent.SettingChanged) },
+                note = "Midterm / final for new subjects. Each subject can still change its own.",
+                color = Color.White,
+            )
         }
-        val w = settings.midtermWeight
-        Counter(
-            "Default weights", "$w / ${100 - w}", "Less midterm weight", "More midterm weight",
-            canLess = w > 0, canMore = w < 100,
-            onLess = { settings.midtermWeight = w - 5; coach(CoachEvent.SettingChanged) }, onMore = { settings.midtermWeight = w + 5; coach(CoachEvent.SettingChanged) },
-            note = "Midterm / final for new subjects. Each subject can still change its own.",
-        )
 
-        Section("Sound")
-        Card {
-            val on = settings.sound == 1
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { settings.sound = if (it) 1 else 0 },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Sounds", style = MaterialTheme.typography.bodyLarge)
-                    Text("Short sounds for ticks, grades and focus. Off when your phone is on silent.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
-                }
-                Switch(on, onCheckedChange = null, colors = akSwitchColors())
+        Group("Sound") {
+            Card {
+                val on = settings.sound == 1
+                SwitchRow("Sounds", "Short sounds for ticks, grades and focus. Off when your phone is on silent.", on) { settings.sound = if (it) 1 else 0 }
             }
         }
 
-        Section("Accessibility")
-        val size = settings.textSize
-        Counter(
-            "Text size", Settings.TEXT_SIZES[size.coerceIn(Settings.TEXT_SIZES.indices)], "Smaller text", "Bigger text",
-            canLess = size > 0, canMore = size < Settings.TEXT_SIZES.lastIndex,
-            onLess = { settings.textSize = size - 1 }, onMore = { settings.textSize = size + 1 },
-            note = "Adds to your phone's own font size.",
-        )
-        Card {
-            val on = settings.highContrast == 1
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { settings.highContrast = if (it) 1 else 0 },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("High contrast", style = MaterialTheme.typography.bodyLarge)
-                    Text("Darker text, accents and borders.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
-                }
-                Switch(on, onCheckedChange = null, colors = akSwitchColors())
+        Group("Accessibility") {
+            val size = settings.textSize
+            Counter(
+                "Text size", Settings.TEXT_SIZES[size.coerceIn(Settings.TEXT_SIZES.indices)], "Smaller text", "Bigger text",
+                canLess = size > 0, canMore = size < Settings.TEXT_SIZES.lastIndex,
+                onLess = { settings.textSize = size - 1 }, onMore = { settings.textSize = size + 1 },
+                note = "Adds to your phone's own font size.",
+                color = Color.White,
+            )
+            Card {
+                SwitchRow("High contrast", "Darker text, accents and borders.", settings.highContrast == 1) { settings.highContrast = if (it) 1 else 0 }
             }
         }
 
-        Section("Help and feedback")
-        Card {
-            LinkRow("Replay the guide", "Walk through every feature again.", onReplayTour)
-            HorizontalDivider(color = AkColor.Outline)
+        Group("Help and feedback") {
+            Card { LinkRow("Replay the guide", "Walk through every feature again.", onReplayTour) }
             val canSend = account.session != null && sync.configured
-            LinkRow(
-                "Send feedback or report a bug",
-                when {
-                    canSend -> "Found a bug or have an idea? Tell the team."
-                    account.session == null -> "Sign in to send a report from the app."
-                    else -> "Sending reports isn't set up in this build."
-                },
-                onClick = if (canSend) ({ giving = true; thanked = false }) else null,
-            )
-            if (thanked) {
-                Text("Thank you, your report was received.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            }
-        }
-
-        Section("Your data")
-        Card {
-            Text(
-                "Your terms, grades, tasks and focus sessions are stored in this app's private storage. " +
-                    "Akadi uses the network only if you sign in: then your email goes to its sign-in provider, " +
-                    "Supabase, and your records are backed up to your Akadi account so they can sync. Nothing is " +
-                    "shared, sold or tracked. Clearing data removes the records from this phone and signs you out; " +
-                    "deleting your account also removes the backup.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            CardActions {
-                CardTextButton("Privacy Policy") { reading = LegalDoc.Privacy }
-                CardTextButton("Terms of Use") { reading = LegalDoc.Terms }
-            }
-            CardActions { CardTextButton("Clear all data…", color = AkColor.Error) { askClear = true } }
-            if (account.session != null && sync.configured) {
-                CardActions { CardTextButton("Delete account…", color = AkColor.Error) { askDelete = true; deleteError = null } }
-            }
-        }
-
-        Section("Open-source notices")
-        Card {
-            noticesByLicense(NOTICES).entries.forEachIndexed { i, (license, libs) ->
-                if (i > 0) HorizontalDivider(color = AkColor.Outline)
-                var open by rememberSaveable(license) { mutableStateOf(false) }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clickable(role = Role.Button, onClickLabel = if (open) "Hide notices" else "Show notices") { open = !open }
-                        .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                        Text(license, style = MaterialTheme.typography.bodyLarge)
-                        Text(libs.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
-                    }
-                    Icon(if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = AkColor.Muted)
+            Card {
+                LinkRow(
+                    "Send feedback or report a bug",
+                    when {
+                        canSend -> "Found a bug or have an idea? Tell the team."
+                        account.session == null -> "Sign in to send a report from the app."
+                        else -> "Sending reports isn't set up in this build."
+                    },
+                    onClick = if (canSend) ({ giving = true; thanked = false }) else null,
+                )
+                if (thanked) {
+                    Text("Thank you, your report was received.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                if (open) {
-                    libs.forEach {
-                        Text(it.name, style = MaterialTheme.typography.titleSmall)
-                        Text(it.copyright, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+            }
+        }
+
+        Group("Your data") {
+            Card {
+                Text(
+                    "Your terms, grades, tasks and focus sessions are stored in this app's private storage. " +
+                        "Akadi uses the network only if you sign in: then your email goes to its sign-in provider, " +
+                        "Supabase, and your records are backed up to your Akadi account so they can sync. Nothing is " +
+                        "shared, sold or tracked. Clearing data removes the records from this phone and signs you out; " +
+                        "deleting your account also removes the backup.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                CardActions {
+                    CardTextButton("Privacy Policy") { reading = LegalDoc.Privacy }
+                    CardTextButton("Terms of Use") { reading = LegalDoc.Terms }
+                }
+            }
+            Card {
+                CardActions { CardTextButton("Clear all data…", color = AkColor.Error) { askClear = true } }
+                if (account.session != null && sync.configured) {
+                    CardActions { CardTextButton("Delete account…", color = AkColor.Error) { askDelete = true; deleteError = null } }
+                }
+            }
+        }
+
+        Group("Open-source notices") {
+            Card {
+                noticesByLicense(NOTICES).entries.forEachIndexed { i, (license, libs) ->
+                    if (i > 0) HorizontalDivider(color = AkColor.Outline)
+                    var open by rememberSaveable(license) { mutableStateOf(false) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clickable(role = Role.Button, onClickLabel = if (open) "Hide notices" else "Show notices") { open = !open }
+                            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                            Text(license, style = MaterialTheme.typography.bodyLarge)
+                            Text(libs.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                        }
+                        Icon(if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = AkColor.Muted)
                     }
-                    CardActions { CardTextButton("Read the license") { uri.openUri(libs.first().link) } }
+                    if (open) {
+                        libs.forEach {
+                            Text(it.name, style = MaterialTheme.typography.titleSmall)
+                            Text(it.copyright, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                        }
+                        CardActions { CardTextButton("Read the license") { uri.openUri(libs.first().link) } }
+                    }
                 }
             }
         }
@@ -320,15 +336,54 @@ fun ProfileScreen(
     }
 }
 
+/** A soft panel with its heading inside and white rows under it, as in the redesign. */
 @Composable
-private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() })
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(28.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() })
+            content()
+        }
+    }
+}
+
+/** A white row inside a [Group]. */
+@Composable
+private fun Card(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(20.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** The account on a peach card, the one warm block at the top. */
+@Composable
+private fun AccountCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(30.dp), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+/** A soft star with the account's initial. Decorative: the name beside it says who it is. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Avatar(initial: Char) {
+    Box(
+        Modifier.size(64.dp).clip(MaterialShapes.SoftBurst.toShape()).background(AkColor.PrimaryLight).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) { Text(initial.toString(), style = MaterialTheme.typography.headlineSmall, color = AkColor.OnPrimaryContainer) }
 }
 
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(28.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+private fun SwitchRow(title: String, note: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        }
+        Switch(on, onCheckedChange = null, colors = akSwitchColors())
     }
 }
 
