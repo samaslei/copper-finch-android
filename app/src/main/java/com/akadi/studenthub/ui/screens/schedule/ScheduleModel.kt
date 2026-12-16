@@ -56,6 +56,10 @@ internal fun dayEntries(classes: List<ClassTime>, work: List<WorkItem>, date: Lo
     return (meetings + due).sortedWith(compareBy({ it.start ?: -1 }, { if (it is Entry.Meeting) 0 else 1 }))
 }
 
+/** The class running at [minute] on [date], if any: a to-do planned then clashes with it. */
+internal fun classDuring(classes: List<ClassTime>, date: LocalDate, minute: Int): ClassTime? =
+    classes.firstOrNull { date.dayOfWeek in it.days && minute >= it.startMinute && minute < it.endMinute }
+
 internal const val DAY_START = 7 * 60
 internal const val DAY_END = 21 * 60
 

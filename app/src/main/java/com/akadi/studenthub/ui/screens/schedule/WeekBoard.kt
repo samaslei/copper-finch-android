@@ -131,7 +131,8 @@ internal fun WeekBoard(
     var only by rememberSaveable { mutableStateOf(listOf<String>()) }
     val shows = { k: Kind -> k == Kind.Exam || only.isEmpty() || k.name in only }
     val perDay = days.associateWith { dayEntries(classes, state.workItems, it, zone) }
-    val rows = Part.entries.map { part -> days.map { d -> perDay.getValue(d).filter { Part.of(it.start) == part } } }
+    // Only things with a time sit on the board; all-day items live in Day and Upcoming.
+    val rows = Part.entries.map { part -> days.map { d -> perDay.getValue(d).filter { it.start != null && Part.of(it.start) == part } } }
 
     // The rows share the room between the day headers and Show only, so the whole board stays
     // above the nav bar: lines that don't fit become "+N more".
@@ -342,6 +343,8 @@ private fun BlockView(
         is Entry.Work -> {
             val w = e.w
             val label = when (w.kind) { Kind.Exam -> w.type.label; Kind.Assignment -> "Due"; else -> "To-do" }
+            // A to-do planned during a class gets the same red edge as two clashing classes.
+            val clash = w.kind == Kind.Todo && e.start != null && days.any { classDuring(classes, it, e.start!!) != null }
             Surface(
                 onClick = { onOpen(SheetRequest(w.kind, workId = w.id)) },
                 enabled = visible,
@@ -350,12 +353,12 @@ private fun BlockView(
                 // from the filled class blocks; an exam keeps its gold fill.
                 color = if (w.kind == Kind.Exam) w.kind.color else Color.White,
                 contentColor = w.kind.onColor,
-                border = if (w.kind == Kind.Exam) null else BorderStroke(2.dp, w.kind.color),
-                modifier = base.alpha(if (w.done) 0.45f else 1f).semantics { contentDescription = "$label: ${w.title}, $dayText, $time" + if (w.done) ", done" else "" },
+                border = if (w.kind == Kind.Exam) null else BorderStroke(2.dp, if (clash) Color(0xFF8C1D18) else w.kind.color),
+                modifier = base.alpha(if (w.done) 0.45f else 1f).semantics { contentDescription = "$label: ${w.title}, $dayText, $time" + (if (clash) ", during a class" else "") + if (w.done) ", done" else "" },
             ) {
                 Column(Modifier.padding(horizontal = BlockPad, vertical = BlockPad)) {
                     Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = BlockText, textDecoration = if (w.done) TextDecoration.LineThrough else null)
-                    Text(time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = BlockText)
+                    Text(time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = BlockText, color = if (clash) Color(0xFF8C1D18) else Color.Unspecified)
                 }
             }
         }
