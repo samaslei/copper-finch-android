@@ -130,4 +130,12 @@ class ScheduleModelTest {
         assertEquals(null, classDuring(listOf(ds, calc), tue.plusDays(1), 10 * 60)) // calc doesn't meet Wednesday
     }
 
+
+    @Test fun workAlreadyUnderWaySaysUntilInLowerCase() {
+        val today = LocalDate.of(2026, 12, 17)
+        fun until(last: LocalDate) = whenText(WorkItem("s", WorkType.Task, "Study", dueDate = today.minusDays(1), endDate = last), ZoneOffset.UTC, today)
+        assertEquals("Until today", until(today))
+        assertEquals("Until tomorrow", until(today.plusDays(1)))
+        assertEquals("Until Sat", until(today.plusDays(2)))
+    }
 }
