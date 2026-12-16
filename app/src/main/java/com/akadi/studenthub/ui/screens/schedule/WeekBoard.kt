@@ -152,7 +152,11 @@ internal fun WeekBoard(
     }
     val fits = { got: List<Int> -> got.indices.sumOf { i -> rowDp(got[i], need[i]).toDouble() } * density.density <= roomPx }
     val allowed = if (measured) fitLines(need, fits) else need
-    val roomy = !measured || Part.entries.indices.sumOf { i -> maxOf(Part.entries[i].minTile.value, rowDp(need[i], need[i])).toDouble() } * density.density <= roomPx
+    val base = Part.entries.indices.map { i -> maxOf(Part.entries[i].minTile.value, rowDp(need[i], need[i])) }
+    val roomy = !measured || base.sum() * density.density <= roomPx
+    // Room left above the nav bar is shared equally, so the board reaches down to it on a light week
+    // (blocks stay packed at the top of their cells); 1dp a row absorbs rounding.
+    val share = if (measured && roomy) ((roomPx / density.density - base.sum()) / base.size - 1f).coerceAtLeast(0f) else 0f
 
     // Blocks pack 3dp apart like the approved demo. Each is a full column wide and about 33dp tall,
     // so Material's 48dp touch padding (which left a dead band under every block) is turned off here.
@@ -207,7 +211,7 @@ internal fun WeekBoard(
                     tiles.forEach { tile ->
                         TileView(
                             tile, today, nowMinute, shows, classes, state,
-                            minHeight = if (roomy) part.minTile else 56.dp,
+                            minHeight = if (roomy) (base[part.ordinal] + share).dp else 56.dp,
                             onOpen = onOpen, onMore = onMore,
                             modifier = Modifier.weight(tile.days.size.toFloat()).fillMaxHeight(),
                         )
