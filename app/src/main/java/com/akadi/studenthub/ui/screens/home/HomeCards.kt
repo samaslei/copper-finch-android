@@ -157,16 +157,18 @@ private fun SubjectStrip(subjects: List<Subject>, selectedId: String, onSelect: 
         subjects.forEach { s ->
             val on = s.id == selectedId
             val badge = subjectBadge(s)
+            val outline = s.shape.toComposeShape()
+            // The ring and the press ripple follow the subject's own shape.
             Box(
                 Modifier.size(52.dp)
-                    .border(2.dp, if (on) AkColor.OnPrimary else Color.Transparent, RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(outline)
+                    .border(2.dp, if (on) AkColor.OnPrimary else Color.Transparent, outline)
                     .selectable(selected = on, role = Role.Tab) { onSelect(s.id) }
                     .semantics { contentDescription = "${s.name}, $badge" },
                 contentAlignment = Alignment.Center,
             ) {
                 // The subject's light tint: several full fills (copper, teal, brown) vanish on this band.
-                Box(Modifier.size(42.dp).clip(s.shape.toComposeShape()).background(s.shape.soft), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clip(outline).background(s.shape.soft), contentAlignment = Alignment.Center) {
                     Text(badge, style = MaterialTheme.typography.labelMedium, color = s.shape.onSoft)
                 }
             }
