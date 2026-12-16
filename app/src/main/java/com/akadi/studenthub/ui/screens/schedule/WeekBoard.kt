@@ -1,11 +1,18 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +78,6 @@ import androidx.compose.ui.unit.sp
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.ClassTime
 import com.akadi.studenthub.ui.components.animationsOff
-import com.akadi.studenthub.ui.shapes.ShapeBadge
 import com.akadi.studenthub.ui.theme.AkColor
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -109,6 +115,8 @@ internal fun WeekBoard(
     monday: LocalDate,
     now: Instant,
     zone: ZoneId,
+    viewBottom: Float,
+    scroll: ScrollState,
     onDay: (LocalDate) -> Unit,
     onOpen: (SheetRequest) -> Unit,
     onMore: () -> Unit,
@@ -119,9 +127,30 @@ internal fun WeekBoard(
     var only by rememberSaveable { mutableStateOf(listOf<String>()) }
     val shows = { k: Kind -> k == Kind.Exam || only.isEmpty() || k.name in only }
     val perDay = days.associateWith { dayEntries(classes, state.workItems, it, zone) }
+    val rows = Part.entries.map { part -> days.map { d -> perDay.getValue(d).filter { Part.of(it.start) == part } } }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+    // The rows share the room between the day headers and Show only, so the whole board stays
+    // above the nav bar: lines that don't fit become "+N more".
+    val density = LocalDensity.current
+    var top by remember { mutableFloatStateOf(Float.NaN) }
+    var headerPx by remember { mutableIntStateOf(0) }
+    var filtersPx by remember { mutableIntStateOf(0) }
+    val need = rows.map { cells -> boardRow(days, cells, Int.MAX_VALUE).maxOfOrNull { it.lines } ?: 0 }
+    val roomPx = viewBottom - top - headerPx - filtersPx - with(density) { (Gap * 4).toPx() }
+    val measured = !viewBottom.isNaN() && !top.isNaN() && headerPx > 0 && filtersPx > 0
+    // A row's height when it gets [got] of the [need] lines it wants: the tile's edge and padding,
+    // its blocks (each tap area at least 48dp tall), and a "+N more" line when it's cut.
+    fun rowDp(got: Int, need: Int): Float {
+        val cut = got < need
+        val blocks = maxOf(1, if (cut) got - 1 else need)
+        return 6f + blocks * 48f + (blocks - 1) * 3f + if (cut) 35f else 0f
+    }
+    val fits = { got: List<Int> -> got.indices.sumOf { i -> rowDp(got[i], need[i]).toDouble() } * density.density <= roomPx }
+    val allowed = if (measured) fitLines(need, fits) else need
+    val roomy = !measured || Part.entries.indices.sumOf { i -> maxOf(Part.entries[i].minTile.value, rowDp(need[i], need[i])).toDouble() } * density.density <= roomPx
+
+    Column(Modifier.onGloballyPositioned { top = it.positionInRoot().y + scroll.value }, verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Row(Modifier.onSizeChanged { headerPx = it.height }, horizontalArrangement = Arrangement.spacedBy(Gap)) {
             Box(Modifier.width(LabelWidth))
             days.forEach { d ->
                 val on = d == today
@@ -141,9 +170,10 @@ internal fun WeekBoard(
                 }
             }
         }
-        Part.entries.forEach { part ->
-            val cells = days.map { d -> perDay.getValue(d).filter { Part.of(it.start) == part } }
-            val tiles = boardRow(days, cells, maxLines = if (part == Part.Evening) 2 else 4)
+        Part.entries.forEachIndexed { i, part ->
+            // a cut row keeps its last line for "+N more"
+            val maxLines = if (allowed[i] < need[i]) (allowed[i] - 1).coerceAtLeast(1) else Int.MAX_VALUE
+            val tiles = boardRow(days, rows[i], maxLines)
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(LabelWidth).semantics(mergeDescendants = true) { heading() }, contentAlignment = Alignment.Center) {
                     Layout(
@@ -159,16 +189,21 @@ internal fun WeekBoard(
                 tiles.forEach { tile ->
                     TileView(
                         tile, today, nowMinute, shows, classes, state,
-                        minHeight = if (part == Part.Evening) 64.dp else 112.dp,
+                        minHeight = if (roomy) part.minTile else 56.dp,
                         onOpen = onOpen, onMore = onMore,
                         modifier = Modifier.weight(tile.days.size.toFloat()).fillMaxHeight(),
                     )
                 }
             }
         }
-        Filters(only, onChange = { only = it })
+        Column(Modifier.onSizeChanged { filtersPx = it.height }) { Filters(only, onChange = { only = it }) }
     }
 }
+
+/** A row's resting height when the week has room to spare. */
+private val Part.minTile get() = if (this == Part.Evening) 64.dp else 112.dp
+private val BlockPad = 4.dp
+private val BlockText = 12.5.sp
 
 @Composable
 private fun TileView(
@@ -264,7 +299,7 @@ private fun BlockView(
     val time = e.start?.let { clock(it) } ?: "All day"
     val shape = RoundedCornerShape(8.dp)
     val dayText = if (days.size > 1) "${days.first().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} to ${days.last().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())}" else days.first().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    val base = modifier.heightIn(min = 30.dp).then(if (visible) Modifier.alpha(if (over) 0.5f else 1f) else Modifier.alpha(0f).clearAndSetSemantics {})
+    val base = modifier.then(if (visible) Modifier.alpha(if (over) 0.5f else 1f) else Modifier.alpha(0f).clearAndSetSemantics {})
     when (e) {
         is Entry.Meeting -> {
             val s = state.subject(e.c.subjectId) ?: return
@@ -278,12 +313,10 @@ private fun BlockView(
                 border = if (clash) BorderStroke(1.5.dp, Color(0xFF8C1D18)) else null,
                 modifier = base.semantics { contentDescription = "${s.name}, $dayText, ${classLine(e.c)}" + if (clash) ", overlaps another class" else "" },
             ) {
-                Column(Modifier.padding(horizontal = 5.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ShapeBadge(s.shape, 10.dp)
-                        Text(s.short, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 13.sp)
-                    }
-                    Text(if (clash) "$time · overlap" else time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = 12.sp, color = if (clash) Color(0xFF8C1D18) else Color.Unspecified)
+                // The code in full; the block's fill already carries the subject colour, so no shape dot.
+                Column(Modifier.padding(horizontal = BlockPad, vertical = BlockPad)) {
+                    Text(s.short, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = BlockText)
+                    Text(if (clash) "$time · overlap" else time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = BlockText, color = if (clash) Color(0xFF8C1D18) else Color.Unspecified)
                 }
             }
         }
@@ -299,9 +332,9 @@ private fun BlockView(
                 border = when (w.kind) { Kind.Assignment -> BorderStroke(1.5.dp, AkColor.Ink); Kind.Todo -> BorderStroke(1.5.dp, AkColor.Muted); else -> null },
                 modifier = base.alpha(if (w.done) 0.45f else 1f).semantics { contentDescription = "$label: ${w.title}, $dayText, $time" + if (w.done) ", done" else "" },
             ) {
-                Column(Modifier.padding(horizontal = 5.dp, vertical = 4.dp)) {
-                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 13.sp, textDecoration = if (w.done) TextDecoration.LineThrough else null)
-                    Text(time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = 12.sp)
+                Column(Modifier.padding(horizontal = BlockPad, vertical = BlockPad)) {
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = BlockText, textDecoration = if (w.done) TextDecoration.LineThrough else null)
+                    Text(time, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = BlockText)
                 }
             }
         }

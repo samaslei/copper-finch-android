@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,9 +109,14 @@ fun ScheduleScreen(
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val classes = state.weekClasses
 
-    Box(modifier.fillMaxSize()) {
+    // Where the visible area ends in the window, above the floating nav bar; the Week board fits itself above it.
+    val density = LocalDensity.current
+    var viewBottom by remember { mutableFloatStateOf(Float.NaN) }
+    val scroll = rememberScrollState()
+    val barRoom = 100.dp
+    Box(modifier.fillMaxSize().onGloballyPositioned { viewBottom = it.positionInRoot().y + it.size.height - with(density) { barRoom.toPx() } }) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = barRoom),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Header(view, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
@@ -120,7 +129,7 @@ fun ScheduleScreen(
             when (view) {
                 View.Upcoming -> Upcoming(state, now, zone, actions, onOpen = { sheet = it })
                 View.Day -> DayView(state, classes, day, now, zone, actions, onDay = { dayEpoch = it.toEpochDay() }, onOpen = { sheet = it })
-                View.Week -> WeekBoard(state, classes, monday, now, zone, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
+                View.Week -> WeekBoard(state, classes, monday, now, zone, viewBottom, scroll, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
             }
         }
     }

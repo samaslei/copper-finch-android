@@ -80,4 +80,14 @@ class ScheduleModelTest {
         val next = nextMeetings(listOf(ds), "ds", from)
         assertEquals(listOf(monday.plusDays(1).atTime(7, 30), monday.plusDays(2).atTime(7, 30)), next)
     }
+
+    @Test fun rowsShareTheRoomOnScreen() {
+        // everything fits: each row keeps what it needs
+        assertEquals(listOf(4, 4, 2), fitLines(listOf(4, 4, 2)) { it.sum() <= 10 })
+        // too little room: the tallest rows give up lines first
+        assertEquals(listOf(3, 3, 2), fitLines(listOf(4, 4, 2)) { it.sum() <= 8 })
+        assertEquals(listOf(2, 1, 1), fitLines(listOf(6, 1, 1)) { it.sum() <= 4 })
+        // never below one line, even when the room is smaller still
+        assertEquals(listOf(1, 1, 1), fitLines(listOf(5, 5, 5)) { it.sum() <= 1 })
+    }
 }

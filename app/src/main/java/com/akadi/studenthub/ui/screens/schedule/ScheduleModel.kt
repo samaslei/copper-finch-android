@@ -157,6 +157,20 @@ private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int)
     return Tile(days, blocks, hidden)
 }
 
+/**
+ * Lines each board row may use so the rows together [fit]: the tallest row gives up a line
+ * first, and no row drops below one. A row that gets fewer lines than it [need]s shows
+ * "+N more" in its last line.
+ */
+internal fun fitLines(need: List<Int>, fit: (List<Int>) -> Boolean): List<Int> {
+    val got = need.toMutableList()
+    while (!fit(got)) {
+        val i = got.indices.filter { got[it] > 1 }.maxByOrNull { got[it] } ?: break
+        got[i]--
+    }
+    return got
+}
+
 /** Whole days until [day], for an exam's countdown pill. */
 internal fun daysUntil(day: LocalDate, today: LocalDate) = (day.toEpochDay() - today.toEpochDay()).toInt()
 
