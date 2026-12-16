@@ -38,6 +38,13 @@ class Settings(private val prefs: SharedPreferences) {
     /** 1 shows the Subjects screen as a one-column list instead of the grid. */
     var subjectsList by pref("subjects_list", 0)
 
+    /** Home's card order and hidden cards, as packed by HomeLayout.encode; 0 means the usual layout. */
+    var homeOrder by pref("home_order", 0)
+    var homeHidden by pref("home_hidden", 0)
+
+    /** 1 once the student has held a Home card, so the tip about it stops showing. */
+    var homeEditSeen by pref("home_edit_seen", 0)
+
     val textScale get() = TEXT_SCALES[textSize.coerceIn(TEXT_SCALES.indices)]
 
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))
