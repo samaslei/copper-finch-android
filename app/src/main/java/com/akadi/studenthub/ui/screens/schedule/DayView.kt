@@ -244,21 +244,22 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
         }
         else -> {
             val todo = w.kind == Kind.Todo
+            // To-dos and assignments wear their kind's colour, as on Show only and in Upcoming.
             Surface(
                 onClick = open,
                 shape = RoundedCornerShape(20.dp),
-                color = if (todo) AkColor.Bg else Color.White,
-                border = if (todo) null else BorderStroke(1.5.dp, AkColor.Ink),
-                modifier = Modifier.fillMaxWidth().then(if (todo) Modifier.dashed(AkColor.Muted) else Modifier).alpha(if (past || w.done) 0.6f else 1f),
+                color = w.kind.color,
+                contentColor = w.kind.onColor,
+                modifier = Modifier.fillMaxWidth().alpha(if (past || w.done) 0.6f else 1f),
             ) {
                 Row(Modifier.heightIn(min = 52.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(w.done, { actions.toggle(w.id, it) }, Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not done" else "done"}" }, colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse))
+                    Checkbox(w.done, { actions.toggle(w.id, it) }, Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not done" else "done"}" }, colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse, uncheckedColor = w.kind.onColor))
                     Column(Modifier.weight(1f)) {
-                        StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, if (w.done) AkColor.Faint else AkColor.Ink)
+                        StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, w.kind.onColor)
                         Text(
                             listOfNotNull(subject?.short, if (todo) (time?.let { "planned $it" } ?: "To-do") else "due ${time ?: "today"}").joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
-                            color = AkColor.Quiet,
+                            color = w.kind.onColor.copy(alpha = 0.75f),
                         )
                     }
                 }
