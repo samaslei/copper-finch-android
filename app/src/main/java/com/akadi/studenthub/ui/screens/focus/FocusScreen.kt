@@ -185,6 +185,31 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             }
         }
 
+        // Lengths are set before a Pomodoro starts; a running one keeps the lengths it started with.
+        if (active == null && shownMode == FocusMode.Pomodoro) {
+            Counter(
+                "Focus length", "$workMinutes minutes", "Shorter focus", "Longer focus",
+                canLess = workMinutes > 5, canMore = workMinutes < 90,
+                onLess = { actions.setWorkMinutes(workMinutes - 5) }, onMore = { actions.setWorkMinutes(workMinutes + 5) },
+            )
+            Counter(
+                "Break length", "$breakMinutes minutes", "Shorter break", "Longer break",
+                canLess = breakMinutes > 1, canMore = breakMinutes < 30,
+                onLess = { actions.setBreakMinutes(breakMinutes - 1) }, onMore = { actions.setBreakMinutes(breakMinutes + 1) },
+            )
+        }
+
+        if (active == null && subjects.isNotEmpty()) {
+            Text("Studying", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MorphChip("No subject", selected = subjectId == null, onClick = { subjectId = null }, minHeight = 44.dp)
+                subjects.forEach { s ->
+                    MorphChip(s.name, selected = s.id == subjectId, onClick = { subjectId = s.id }, minHeight = 44.dp)
+                }
+            }
+        }
+
+        // Start comes after the choices it uses, so it is the last control before a session.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = {
@@ -208,30 +233,6 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             if (active != null) {
                 OutlinedButton(onClick = { actions.end(active.id) }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text("End", style = MaterialTheme.typography.labelLarge, color = AkColor.Ink)
-                }
-            }
-        }
-
-        // Lengths are set before a Pomodoro starts; a running one keeps the lengths it started with.
-        if (active == null && shownMode == FocusMode.Pomodoro) {
-            Counter(
-                "Focus length", "$workMinutes minutes", "Shorter focus", "Longer focus",
-                canLess = workMinutes > 5, canMore = workMinutes < 90,
-                onLess = { actions.setWorkMinutes(workMinutes - 5) }, onMore = { actions.setWorkMinutes(workMinutes + 5) },
-            )
-            Counter(
-                "Break length", "$breakMinutes minutes", "Shorter break", "Longer break",
-                canLess = breakMinutes > 1, canMore = breakMinutes < 30,
-                onLess = { actions.setBreakMinutes(breakMinutes - 1) }, onMore = { actions.setBreakMinutes(breakMinutes + 1) },
-            )
-        }
-
-        if (active == null && subjects.isNotEmpty()) {
-            Text("Studying", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MorphChip("No subject", selected = subjectId == null, onClick = { subjectId = null }, minHeight = 44.dp)
-                subjects.forEach { s ->
-                    MorphChip(s.name, selected = s.id == subjectId, onClick = { subjectId = s.id }, minHeight = 44.dp)
                 }
             }
         }
