@@ -88,6 +88,20 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.akadi.studenthub.data.Subject
 
 /** "25:00", or "1:05:00" past an hour. */
 internal fun clockText(seconds: Long): String {
@@ -234,16 +248,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
 
         if (active == null && subjects.isNotEmpty()) {
             Text("Studying", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MorphChip("No subject", selected = subjectId == null, onClick = { subjectId = null }, minHeight = 44.dp, idleColor = Color.White, onIdleColor = AkColor.Ink)
-                subjects.forEach { s ->
-                    MorphChip(
-                        s.name, selected = s.id == subjectId, onClick = { subjectId = s.id }, minHeight = 44.dp,
-                        idleColor = Color.White, onIdleColor = AkColor.Ink,
-                        leading = { ShapeBadge(s.shape, 24.dp) },
-                    )
-                }
-            }
+            SubjectPicker(subjects, subjectId) { subjectId = it }
         }
 
         // Start comes after the choices it uses, so it is the last control before a session.
@@ -336,4 +341,82 @@ private fun TodayLog(ended: List<FocusSession>, todaySeconds: Long, state: Akadi
         color = AkColor.Muted,
         modifier = Modifier.padding(horizontal = 4.dp),
     )
+}
+
+/**
+ * One row naming the subject; it opens a list in place. Chips sized by long names left ragged rows,
+ * so each subject gets a full-width line with its code in a fixed column.
+ */
+@Composable
+private fun SubjectPicker(subjects: List<Subject>, selectedId: String?, onPick: (String?) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val picked = subjects.firstOrNull { it.id == selectedId }
+    val turn by animateFloatAsState(if (open) 180f else 0f, tween(if (animationsOff()) 0 else 200), label = "chevron")
+    Surface(shape = RoundedCornerShape(16.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(onClickLabel = if (open) "Close the subject list" else "Choose a subject") { open = !open }
+                    .semantics { stateDescription = if (open) "List open" else "List closed" }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                picked?.let { ShapeBadge(it.shape, 24.dp) }
+                Column(Modifier.weight(1f)) {
+                    if (picked != null && picked.code.isNotBlank()) {
+                        Text(picked.code, style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                    }
+                    Text(
+                        picked?.name ?: "No subject",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = AkColor.Muted, modifier = Modifier.graphicsLayer { rotationZ = turn })
+            }
+            AnimatedVisibility(open) {
+                Column(Modifier.selectableGroup().padding(bottom = 6.dp)) {
+                    HorizontalDivider(color = AkColor.SurfaceLow)
+                    PickerRow(null, "No subject", "", selectedId == null) { onPick(null); open = false }
+                    subjects.forEach { s ->
+                        PickerRow(s.shape, s.code, s.name, s.id == selectedId) { onPick(s.id); open = false }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerRow(shape: SubjectShape?, code: String, name: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .background(if (selected) AkColor.SurfaceLow else Color.Transparent)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (shape != null) ShapeBadge(shape, 22.dp)
+        // codes line up in one column; a subject with no code shows its name there instead
+        val first = code.ifBlank { name }
+        Text(
+            first,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (name.isNotBlank() && code.isNotBlank()) Modifier.width(76.dp) else Modifier.weight(1f),
+        )
+        if (name.isNotBlank() && code.isNotBlank()) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
+    }
 }
