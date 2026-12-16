@@ -55,4 +55,19 @@ class MigrationTest {
             db.query("SELECT COUNT(*) FROM class_times").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         }
     }
+
+    @Test
+    fun version6GivesWorkItemsAnEmptyEndDate() {
+        helper.createDatabase("m6.db", 5).use {
+            it.execSQL(
+                "INSERT INTO work_items (work_uuid, item_type, title, due_date, status, created_at, updated_at) " +
+                    "VALUES ('w1', 'task', 'Read chapter 5', '2026-12-21', 'pending', 'x', 'x')",
+            )
+        }
+        helper.runMigrationsAndValidate("m6.db", 6, true).use { db ->
+            db.query("SELECT title, end_date FROM work_items").use { c ->
+                c.moveToFirst(); assertEquals("Read chapter 5", c.getString(0)); assertEquals(true, c.isNull(1))
+            }
+        }
+    }
 }

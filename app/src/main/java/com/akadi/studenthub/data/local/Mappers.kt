@@ -157,6 +157,7 @@ fun WorkItemEntity.toWorkItem() = WorkItem(
     dueDate = dueDate?.let(LocalDate::parse),
     dueAt = dueAt?.let(Instant::parse),
     completedAt = completedAt?.let(Instant::parse),
+    endDate = endDate?.let(LocalDate::parse),
 )
 
 /** Server status for a type: events are `scheduled`, to-dos `pending`, either `completed`. */

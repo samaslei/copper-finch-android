@@ -126,6 +126,8 @@ data class WorkItemEntity(
     @ColumnInfo(name = "created_at") val createdAt: String,
     @ColumnInfo(name = "updated_at") val updatedAt: String,
     @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
+    /** LOCAL, not on the server yet: last day (ISO date) of a to-do or assignment over several days in a row. */
+    @ColumnInfo(name = "end_date") val endDate: String? = null,
 )
 
 @Entity(tableName = "focus_sessions", indices = [Index("subject_uuid")])

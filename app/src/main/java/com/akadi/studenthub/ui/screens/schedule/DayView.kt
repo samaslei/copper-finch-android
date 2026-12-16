@@ -265,7 +265,17 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
                         StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, w.kind.onColor)
                         Text(
                             buildAnnotatedString {
-                                append(listOfNotNull(subject?.short, if (todo) (time?.let { "planned $it" } ?: "To-do") else "due ${time ?: "today"}").joinToString(" · "))
+                                append(
+                                    listOfNotNull(
+                                        subject?.short,
+                                        when {
+                                            // over several days: say which ("Today–Thu 2:30 PM"), not "due today"
+                                            w.lastDay(zone) != w.dueDay(zone) -> whenText(w, zone, now.atZone(zone).toLocalDate())
+                                            todo -> time?.let { "planned $it" } ?: "To-do"
+                                            else -> "due ${time ?: "today"}"
+                                        },
+                                    ).joinToString(" · "),
+                                )
                                 // planned during a class: say which, in the clash red
                                 if (during != null) withStyle(SpanStyle(color = Color(0xFF8C1D18), fontWeight = FontWeight.SemiBold)) { append(" · during $during") }
                             },

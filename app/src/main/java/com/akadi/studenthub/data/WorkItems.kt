@@ -26,6 +26,8 @@ data class WorkItem(
     val dueDate: LocalDate? = null,
     val dueAt: Instant? = null,
     val completedAt: Instant? = null,
+    /** Last day of a to-do or assignment that runs over several days in a row; kept on this phone only for now. */
+    val endDate: LocalDate? = null,
 ) {
     val done get() = completedAt != null
 
@@ -33,6 +35,14 @@ data class WorkItem(
     fun dueInstant(zone: ZoneId): Instant = dueAt ?: dueDate!!.atStartOfDay(zone).toInstant()
 
     fun dueDay(zone: ZoneId): LocalDate = dueAt?.atZone(zone)?.toLocalDate() ?: dueDate!!
+
+    /** The last day it's on; the due day unless it runs over several days (an end before the start is ignored). */
+    fun lastDay(zone: ZoneId): LocalDate = endDate?.takeIf { it > dueDay(zone) } ?: dueDay(zone)
+
+    fun covers(day: LocalDate, zone: ZoneId) = day >= dueDay(zone) && day <= lastDay(zone)
+
+    /** For a timed entry, its time on the last day: when an assignment over several days falls due. */
+    fun lastDueAt(zone: ZoneId): Instant? = dueAt?.atZone(zone)?.with(lastDay(zone))?.toInstant()
 
     /**
      * Exams and quizzes can't be ticked before they happen. Date-only events follow the
@@ -60,6 +70,8 @@ data class WorkInput(
     val dueDate: LocalDate,
     /** Minutes after midnight, local time; null for a date-only entry. */
     val dueMinutes: Int? = null,
+    /** Last day of a to-do or assignment over several days in a row; null for one day. */
+    val endDate: LocalDate? = null,
 )
 
 const val TITLE_MAX = 200
