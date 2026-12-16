@@ -202,7 +202,6 @@ private fun GwaTile(showAll: Boolean, onScope: (Int) -> Unit, gwa: String?, note
                         onSelectedColor = AkColor.Ink,
                         idleColor = AkColor.InverseRaised,
                         onIdleColor = AkColor.InverseMuted,
-                        selectedIsPill = true,
                         minHeight = 40.dp,
                     )
                 }
