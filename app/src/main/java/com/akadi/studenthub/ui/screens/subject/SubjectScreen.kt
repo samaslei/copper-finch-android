@@ -3,7 +3,6 @@ package com.akadi.studenthub.ui.screens.subject
 import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -146,28 +145,15 @@ fun SubjectScreen(
                     onUse = if (locked) null else { mid, fin -> actions.useScoreGrades(subject.id, mid, fin) },
                 )
             }
-            if (subject.status != SubjectState.Dropped && !locked) {
+            if (!locked) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
+                    if (subject.status != SubjectState.Dropped) FilledTonalButton(
                         onClick = { sheet = SheetKind.Weights },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.OnPrimaryContainer),
                     ) { Text("Weights ${weightsText(subject.weights)}", style = MaterialTheme.typography.labelLarge) }
-                    OutlinedButton(
-                        onClick = { askDrop = true; coach(CoachEvent.DropAsked) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        border = BorderStroke(2.dp, AkColor.ErrorOutline),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Error),
-                    ) { Text("Drop subject", style = MaterialTheme.typography.labelLarge) }
-                }
-            }
-            if (!locked) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { actions.edit(subject.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text("Edit subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                    }
-                    TextButton(onClick = { askDelete = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text("Delete subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
                     }
                 }
             }
@@ -177,6 +163,19 @@ fun SubjectScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = AkColor.Muted,
             )
+            if (!locked) {
+                HorizontalDivider(color = AkColor.Outline)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (subject.status != SubjectState.Dropped) {
+                        TextButton(onClick = { askDrop = true; coach(CoachEvent.DropAsked) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text("Drop subject…", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted)
+                        }
+                    }
+                    TextButton(onClick = { askDelete = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("Delete subject…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
+                    }
+                }
+            }
         }
     }
 
