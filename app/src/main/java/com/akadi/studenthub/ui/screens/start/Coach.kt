@@ -109,12 +109,12 @@ val COACH_STEPS = listOf(
     ),
     CoachStep(
         CoachEvent.WorkSaved, "Add something due",
-        "On Tasks, add a task, deadline, exam or quiz with its date. A time and a subject are optional.",
+        "On Schedule, tap + to add an assignment, exam or to-do with its date. A time and a subject are optional.",
         CoachPlace.Tasks, already = { it.workItems.isNotEmpty() },
     ),
     CoachStep(
         CoachEvent.WorkTicked, "Tick it off",
-        "Tick an item when it's done, and tap again to undo. Exams and quizzes unlock once they start.",
+        "On Upcoming, tick an item when it's done, and tap again to undo. Exams and quizzes unlock once they start.",
         CoachPlace.Tasks,
     ),
     CoachStep(

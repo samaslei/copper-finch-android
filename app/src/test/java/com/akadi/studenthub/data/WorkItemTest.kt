@@ -1,6 +1,6 @@
 package com.akadi.studenthub.data
 
-import com.akadi.studenthub.ui.screens.tasks.dueLabel
+import com.akadi.studenthub.ui.screens.schedule.dueLabel
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate

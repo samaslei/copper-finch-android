@@ -3,8 +3,8 @@ package com.akadi.studenthub
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
-import com.akadi.studenthub.ui.screens.tasks.TasksScreen
-import com.akadi.studenthub.ui.screens.tasks.TaskActions
+import com.akadi.studenthub.ui.screens.schedule.ScheduleScreen
+import com.akadi.studenthub.ui.screens.schedule.ScheduleActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.performScrollTo
@@ -74,13 +74,13 @@ class NarrowScreenTest {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
                 AkadiTheme {
-                    Box(Modifier.size(360.dp, 640.dp)) { TasksScreen(AkadiState(SampleData.terms), TaskActions()) }
+                    Box(Modifier.size(360.dp, 640.dp)) { ScheduleScreen(AkadiState(SampleData.terms), ScheduleActions()) }
                 }
             }
         }
         // Found by its accessible label, which TalkBack also reads.
-        compose.onNodeWithContentDescription("Add").performSemanticsAction(SemanticsActions.OnClick)
-        // The sheet's own button, below the fold at 2x text; it needs a scrollable sheet.
-        compose.onNodeWithText("Add deadline").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Add a class, assignment, exam or to-do").performSemanticsAction(SemanticsActions.OnClick)
+        // The class form's own button (it shows what is missing), below the fold at 2x text; it needs a scrollable sheet.
+        compose.onNodeWithText("Pick at least one day").performScrollTo().assertIsDisplayed()
     }
 }

@@ -1,0 +1,176 @@
+package com.akadi.studenthub.ui.screens.schedule
+
+import com.akadi.studenthub.data.ClassTime
+import com.akadi.studenthub.data.WorkItem
+import com.akadi.studenthub.data.WorkType
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** The four kinds on the schedule; each keeps one colour everywhere. */
+internal enum class Kind(val label: String, val plural: String) {
+    Class("Class", "Classes"),
+    Assignment("Assignment", "Assignments"),
+    Exam("Exam", "Exams"),
+    Todo("To-do", "To-dos"),
+}
+
+internal val WorkItem.kind
+    get() = when (type) {
+        WorkType.Exam, WorkType.Quiz -> Kind.Exam
+        WorkType.Deadline -> Kind.Assignment
+        WorkType.Task -> Kind.Todo
+    }
+
+// shortcut: work items keep only a start time, so exams and timed to-dos count as an hour long
+// for gaps and the week board; store an end time once the add sheet asks for one.
+internal const val ASSUMED_MINUTES = 60
+
+/** One thing on a day: a class meeting, or a work item due that day. [start] is null for all-day items. */
+internal sealed interface Entry {
+    val start: Int?
+    val end: Int?
+    val kind: Kind
+
+    data class Meeting(val c: ClassTime) : Entry {
+        override val start get() = c.startMinute
+        override val end get() = c.endMinute
+        override val kind get() = Kind.Class
+    }
+
+    data class Work(val w: WorkItem, override val start: Int?) : Entry {
+        override val kind get() = w.kind
+
+        /** Deadlines are a moment; exams and to-dos hold their slot. */
+        override val end get() = start?.let { if (kind == Kind.Assignment) it else it + ASSUMED_MINUTES }
+    }
+}
+
+internal fun WorkItem.startMinute(zone: ZoneId): Int? = dueAt?.atZone(zone)?.toLocalTime()?.let { it.hour * 60 + it.minute }
+
+/** What's on [date]: all-day items first, then by time; classes before work at the same minute. */
+internal fun dayEntries(classes: List<ClassTime>, work: List<WorkItem>, date: LocalDate, zone: ZoneId): List<Entry> {
+    val meetings = classes.filter { date.dayOfWeek in it.days }.map { Entry.Meeting(it) }
+    val due = work.filter { it.dueDay(zone) == date }.map { Entry.Work(it, it.startMinute(zone)) }
+    return (meetings + due).sortedWith(compareBy({ it.start ?: -1 }, { if (it is Entry.Meeting) 0 else 1 }))
+}
+
+internal const val DAY_START = 7 * 60
+internal const val DAY_END = 21 * 60
+
+/** Free stretches of an hour or more between 7 AM and 9 PM; on today they start from [nowMinute]. */
+internal fun freeGaps(entries: List<Entry>, nowMinute: Int? = null): List<IntRange> {
+    var from = maxOf(DAY_START, nowMinute?.let { (it + 29) / 30 * 30 } ?: 0)
+    val out = mutableListOf<IntRange>()
+    entries.filter { it.start != null && it.end!! > it.start!! }.sortedBy { it.start }.forEach { e ->
+        if (e.start!! - from >= 60) out += from until e.start!!
+        from = maxOf(from, e.end!!)
+    }
+    if (DAY_END - from >= 60) out += from until DAY_END
+    return out
+}
+
+/** Morning, afternoon and evening rows of the week board. */
+internal enum class Part(val label: String, val range: String) {
+    Morning("Morning", "6 AM–12 PM"),
+    Afternoon("Afternoon", "12–5 PM"),
+    Evening("Evening", "5–11 PM");
+
+    companion object {
+        /** All-day items sit in the morning, where the day starts. */
+        fun of(minute: Int?) = when {
+            minute == null || minute < 12 * 60 -> Morning
+            minute < 17 * 60 -> Afternoon
+            else -> Evening
+        }
+    }
+}
+
+/** Monday to Friday, plus a weekend day only when something falls on it. */
+internal fun boardDays(monday: LocalDate, classes: List<ClassTime>, work: List<WorkItem>, zone: ZoneId): List<LocalDate> =
+    (0L..6L).map { monday.plusDays(it) }.filter { d ->
+        d.dayOfWeek < DayOfWeek.SATURDAY || classes.any { d.dayOfWeek in it.days } || work.any { it.dueDay(zone) == d }
+    }
+
+/** A block on the board covering columns [from]..[to] of its tile, on line [line]. */
+internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int)
+
+/** One tile: a day, or days in a row that share a class, which then spans them. */
+internal data class Tile(val days: List<LocalDate>, val blocks: List<Block>, val hidden: Int) {
+    val lines get() = (blocks.maxOfOrNull { it.line } ?: -1) + 1
+}
+
+/**
+ * Lays out one board row. Days next to each other that share a class merge into one tile;
+ * each day's column stacks its blocks in time order, and a shared block sits below
+ * everything earlier in every column it covers. Past [maxLines], to-dos go first, then
+ * assignments, latest first; classes and exams always stay.
+ */
+internal fun boardRow(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int): List<Tile> {
+    fun classIds(i: Int) = cells[i].mapNotNull { (it as? Entry.Meeting)?.c?.id }.toSet()
+    val tiles = mutableListOf<Tile>()
+    var i = 0
+    while (i < days.size) {
+        var j = i
+        while (j + 1 < days.size && days[j + 1] == days[j].plusDays(1) && (classIds(j) intersect classIds(j + 1)).isNotEmpty()) j++
+        tiles += tile(days.subList(i, j + 1), cells.subList(i, j + 1), maxLines)
+        i = j + 1
+    }
+    return tiles
+}
+
+private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int): Tile {
+    data class Span(val entry: Entry, val from: Int, val to: Int)
+    val spans = mutableListOf<Span>()
+    cells.forEachIndexed { x, cell ->
+        cell.forEach { e ->
+            if (e is Entry.Meeting) {
+                // a class already placed from the day before continues; don't place it twice
+                if (x > 0 && cells[x - 1].any { (it as? Entry.Meeting)?.c?.id == e.c.id }) return@forEach
+                var y = x
+                while (y + 1 < cells.size && cells[y + 1].any { (it as? Entry.Meeting)?.c?.id == e.c.id }) y++
+                spans += Span(e, x, y)
+            } else {
+                spans += Span(e, x, x)
+            }
+        }
+    }
+    val order = compareBy<Span>({ it.entry.start ?: -1 }, { it.from })
+    var kept = spans.sortedWith(order)
+    var hidden = 0
+    fun place(list: List<Span>): List<Block> {
+        val bottom = IntArray(days.size)
+        return list.map { s ->
+            val line = (s.from..s.to).maxOf { bottom[it] }
+            for (k in s.from..s.to) bottom[k] = line + 1
+            Block(s.entry, s.from, s.to, line)
+        }
+    }
+    var blocks = place(kept)
+    while (blocks.any { it.line >= maxLines }) {
+        val drop = kept.lastOrNull { it.entry.kind == Kind.Todo } ?: kept.lastOrNull { it.entry.kind == Kind.Assignment } ?: break
+        kept = kept - drop
+        hidden++
+        blocks = place(kept)
+    }
+    return Tile(days, blocks, hidden)
+}
+
+/** Whole days until [day], for an exam's countdown pill. */
+internal fun daysUntil(day: LocalDate, today: LocalDate) = (day.toEpochDay() - today.toEpochDay()).toInt()
+
+/** Still to come, or not done yet: past deadlines and to-dos stay until they're ticked. */
+internal fun WorkItem.upcoming(now: Instant, zone: ZoneId): Boolean = when {
+    kind == Kind.Exam -> !done && (dueAt?.plusSeconds(ASSUMED_MINUTES * 60L)?.isAfter(now) ?: (dueDay(zone) >= now.atZone(zone).toLocalDate()))
+    else -> !done
+}
+
+/** The next [count] times [subjectId] meets after [from], for "due next class" suggestions. */
+internal fun nextMeetings(classes: List<ClassTime>, subjectId: String, from: java.time.LocalDateTime, count: Int = 2): List<java.time.LocalDateTime> =
+    (0L..13L).asSequence()
+        .map { from.toLocalDate().plusDays(it) }
+        .flatMap { d -> classes.filter { it.subjectId == subjectId && d.dayOfWeek in it.days }.sortedBy { it.startMinute }.map { d.atStartOfDay().plusMinutes(it.startMinute.toLong()) } }
+        .filter { it.isAfter(from) }
+        .take(count)
+        .toList()

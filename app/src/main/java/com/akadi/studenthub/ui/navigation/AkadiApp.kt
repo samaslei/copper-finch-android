@@ -67,13 +67,13 @@ import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.AkadiUiState
 import com.akadi.studenthub.data.AkadiViewModel
 import com.akadi.studenthub.data.NewSubject
-import com.akadi.studenthub.ui.screens.tasks.TaskActions
+import com.akadi.studenthub.ui.screens.schedule.ScheduleActions
 import com.akadi.studenthub.ui.screens.focus.FocusActions
 import com.akadi.studenthub.ui.screens.focus.FocusScreen
 import com.akadi.studenthub.ui.screens.profile.ProfileScreen
 import com.akadi.studenthub.AkadiApplication
 import androidx.compose.ui.platform.LocalContext
-import com.akadi.studenthub.ui.screens.tasks.TasksScreen
+import com.akadi.studenthub.ui.screens.schedule.ScheduleScreen
 import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
 import com.akadi.studenthub.ui.screens.start.EmptyState
 import com.akadi.studenthub.ui.screens.start.LoadingState
@@ -237,7 +237,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onOpenSubject = openSubject,
                         onOpenProfile = { navController.openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
-                        onOpenTasks = { navController.openTab(Destination.Tasks) },
+                        onOpenTasks = { navController.openTab(Destination.Schedule) },
                         layout = HomeLayout.decode(settings.homeOrder, settings.homeHidden),
                         onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
                         editHintSeen = settings.homeEditSeen == 1,
@@ -310,13 +310,15 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     }
                 }
             }
-            composable(Destination.Tasks.route) {
-                if (state == null) LoadingState() else TasksScreen(
+            composable(Destination.Schedule.route) {
+                if (state == null) LoadingState() else ScheduleScreen(
                     state,
-                    TaskActions(
+                    ScheduleActions(
                         toggle = { id, done -> vm.setWorkDone(id, done); if (done) { sfx(Sfx.Tick); coach(CoachEvent.WorkTicked) } },
-                        save = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
-                        delete = vm::deleteWorkItem,
+                        saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
+                        deleteWork = vm::deleteWorkItem,
+                        saveClass = { id, input, done -> vm.saveClassTime(id, input) { done() } },
+                        deleteClass = vm::deleteClassTime,
                     ),
                 )
             }
@@ -382,7 +384,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                                 ?.let { openSubject(it.id) } ?: navController.openTab(Destination.Subjects)
                             CoachPlace.Subjects -> navController.openTab(Destination.Subjects)
                             CoachPlace.Home -> navController.openTab(Destination.Home)
-                            CoachPlace.Tasks -> navController.openTab(Destination.Tasks)
+                            CoachPlace.Tasks -> navController.openTab(Destination.Schedule)
                             CoachPlace.Focus -> navController.openTab(Destination.Focus)
                             CoachPlace.Profile -> navController.openTab(Destination.Profile)
                         }

@@ -42,8 +42,21 @@ object AkColor {
     val TertiaryContainer = Color(0xFFC4ECE6)
     val OnTertiaryContainer = Color(0xFF00201D)
 
-    /** Upcoming work on Home: exam blue, deadline peach, task mint. Dots only; the text beside them names the kind. */
-    val WorkExam = Color(0xFF9CC3D9)
+    /**
+     * Schedule kinds (palette B "Highlighter"): each kind keeps one colour everywhere.
+     * Light fills with dark text; terracotta stays for actions and urgency.
+     */
+    val KindClass = Color(0xFF9CC3D9)
+    val OnKindClass = Color(0xFF0C3A50)
+    val KindAssignment = Color(0xFFF4BFA6)
+    val OnKindAssignment = Color(0xFF4A1B0C)
+    val KindExam = Color(0xFFF2CF6B)
+    val OnKindExam = Color(0xFF3D2B00)
+    val KindTodo = Color(0xFFA9DACB)
+    val OnKindTodo = Color(0xFF04342C)
+
+    /** Upcoming work on Home: the same kind colours as Schedule. Dots only; the text beside them names the kind. */
+    val WorkExam = KindExam
     val WorkDue = Color(0xFFF4BFA6)
     val WorkTask = Color(0xFFA9DACB)
 

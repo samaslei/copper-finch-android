@@ -58,7 +58,7 @@ import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.components.Tile
 import com.akadi.studenthub.ui.components.gradeText
 import com.akadi.studenthub.ui.screens.subjects.subjectBadge
-import com.akadi.studenthub.ui.screens.tasks.dueLabel
+import com.akadi.studenthub.ui.screens.schedule.dueLabel
 import com.akadi.studenthub.ui.shapes.toComposeShape
 import com.akadi.studenthub.ui.theme.AkColor
 import java.time.LocalDate
@@ -263,7 +263,7 @@ internal fun StreakTile(streak: FocusStreak, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** The next exam, deadline and task on one connected timeline; opens Tasks. */
+/** The next exam, deadline and task on one connected timeline; opens Schedule. */
 @Composable
 internal fun UpcomingCard(
     rows: List<Pair<UpcomingKind, WorkItem?>>,
