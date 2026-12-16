@@ -87,6 +87,10 @@ import com.akadi.studenthub.ui.screens.subject.SubjectActions
 import com.akadi.studenthub.ui.screens.subject.SubjectScreen
 import com.akadi.studenthub.ui.screens.subjects.SubjectsScreen
 import com.akadi.studenthub.ui.theme.AkColor
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.akadi.studenthub.reminders.ClassReminders
 
 private const val SUBJECT_ROUTE = "subject/{id}"
 private const val ADD_SUBJECT_ROUTE = "subjects/new"
@@ -102,7 +106,11 @@ private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
 }
 
 @Composable
-fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
+fun AkadiApp(
+    vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory),
+    openRoute: String? = null,
+    onOpened: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
@@ -117,6 +125,9 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val account = container.account
     val sync = container.sync
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // Refused or not, reminders keep being scheduled; they just aren't shown.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     // Auto sync: when the app opens or comes back, right after signing in, and a few seconds after any change.
     val userId = account.session?.userId
     val canSync = userId != null && sync.configured
@@ -317,7 +328,16 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         toggle = { id, done -> vm.setWorkDone(id, done); if (done) { sfx(Sfx.Tick); coach(CoachEvent.WorkTicked) } },
                         saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
                         deleteWork = vm::deleteWorkItem,
-                        saveClass = { id, input, done -> vm.saveClassTime(id, input) { done() } },
+                        saveClass = { id, input, done ->
+                            vm.saveClassTime(id, input) {
+                                done()
+                                // Ask once, when a saved class first has a reminder to show.
+                                if (input.remindMinutes > 0 && settings.notifyAsked == 0 && ClassReminders.needsPermission(context)) {
+                                    settings.notifyAsked = 1
+                                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        },
                         deleteClass = vm::deleteClassTime,
                     ),
                 )
@@ -360,6 +380,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                     onReplayTour = { settings.tourDone = 0; settings.tourStep = 0 },
                 )
             }
+        }
+        // After NavHost, so its graph is set before a tapped reminder opens a tab.
+        LaunchedEffect(openRoute) {
+            Destination.entries.firstOrNull { it.route == openRoute }?.let { navController.openTab(it); onOpened() }
         }
 
         if (stepIndex in COACH_STEPS.indices) {

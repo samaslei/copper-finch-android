@@ -12,6 +12,16 @@ import com.akadi.studenthub.data.auth.UrlHttp
 import com.akadi.studenthub.data.sync.AkadiApi
 import com.akadi.studenthub.data.sync.Sync
 import com.akadi.studenthub.data.local.AkadiDatabase
+import com.akadi.studenthub.data.AkadiState
+import com.akadi.studenthub.reminders.ClassReminders
+import com.akadi.studenthub.reminders.ReminderPlan
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /** Objects shared by the whole app, created once and lazily. */
 class AppContainer(context: Context) {
@@ -35,5 +45,14 @@ class AkadiApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        ClassReminders.createChannel(this)
+        // Any change to classes, subjects or term dates, from a screen or a sync, sets the next reminder again.
+        val repo = container.repository
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            combine(repo.terms, repo.classTimes) { terms, classes -> ReminderPlan.of(AkadiState(terms, classTimes = classes)) }
+                .distinctUntilChanged()
+                .catch { }
+                .collect { ClassReminders.schedule(this@AkadiApplication, it) }
+        }
     }
 }
