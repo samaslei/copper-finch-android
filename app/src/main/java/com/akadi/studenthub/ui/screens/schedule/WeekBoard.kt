@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import com.akadi.studenthub.ui.theme.DisplayFont
@@ -392,13 +393,13 @@ private val Kind.icon: ImageVector
     get() = when (this) {
         Kind.Class -> Icons.Outlined.School
         Kind.Assignment -> Icons.AutoMirrored.Outlined.Assignment
-        else -> Icons.Outlined.TaskAlt
+        Kind.Exam -> Icons.Outlined.Lock
+        Kind.Todo -> Icons.Outlined.TaskAlt
     }
 
-/** Show only: several kinds can be on; exams always show. Hidden kinds wear a closed eye. */
+/** Show only: several kinds can be on (on Week, exams always show). Hidden kinds wear a closed eye. */
 @Composable
-private fun Filters(only: List<String>, onChange: (List<String>) -> Unit) {
-    val kinds = listOf(Kind.Class, Kind.Assignment, Kind.Todo)
+internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Assignment, Kind.Todo)) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Show only", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, modifier = Modifier.weight(1f).semantics { heading() })
         if (only.isNotEmpty()) {
