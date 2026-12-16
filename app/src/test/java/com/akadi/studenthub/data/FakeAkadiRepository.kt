@@ -51,6 +51,14 @@ class FakeAkadiRepository(initial: List<Term> = SampleData.terms) : AkadiReposit
         list.map { if (it.id == id) it.copy(bankedSeconds = it.elapsed(now), resumedAt = null, endedAt = now) else it }
     }
 
+    val scores = MutableStateFlow<Map<String, ScoreSheet>>(emptyMap())
+    override val scoreSheets: StateFlow<Map<String, ScoreSheet>> = scores
+
+    override suspend fun saveScores(subjectId: String, sheet: ScoreSheet) {
+        check()
+        scores.update { it + (subjectId to sheet) }
+    }
+
     override suspend fun clearAll() {
         store.value = emptyList()
         work.value = emptyList()

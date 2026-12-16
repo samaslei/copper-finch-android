@@ -27,6 +27,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -41,6 +42,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -96,6 +101,8 @@ fun SubjectsScreen(
     onFinishTerm: (String) -> Unit,
     onSetDates: (String, LocalDate?, LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
+    listView: Boolean = false,
+    onListViewChange: (Boolean) -> Unit = {},
 ) {
     var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
     val term = state.terms.firstOrNull { it.id == viewingId } ?: state.currentOrNull ?: state.terms.first()
@@ -137,20 +144,29 @@ fun SubjectsScreen(
         }
         item {
             val dates = termDatesLabel(term.startsOn, term.endsOn)
-            Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val units = term.subjects.filter { !it.dropped }.sumOf { it.units }
-                Text(
-                    "${term.subjects.size} ${if (term.subjects.size == 1) "subject" else "subjects"} · $units units",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = AkColor.Muted,
-                )
-                TextButton(
-                    onClick = { sheet = TermSheet.Dates },
-                    modifier = Modifier.heightIn(min = 48.dp).semantics {
-                        contentDescription = if (dates == null) "Add semester dates" else "Semester dates: $dates. Change"
-                    },
-                ) {
-                    Text(dates ?: "Add dates", style = MaterialTheme.typography.labelLarge, color = if (dates == null) AkColor.Primary else AkColor.Muted)
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    val units = term.subjects.filter { !it.dropped }.sumOf { it.units }
+                    Text(
+                        "${term.subjects.size} ${if (term.subjects.size == 1) "subject" else "subjects"} · $units units",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = AkColor.Muted,
+                    )
+                    TextButton(
+                        onClick = { sheet = TermSheet.Dates },
+                        modifier = Modifier.heightIn(min = 48.dp).semantics {
+                            contentDescription = if (dates == null) "Add semester dates" else "Semester dates: $dates. Change"
+                        },
+                    ) {
+                        Text(dates ?: "Add dates", style = MaterialTheme.typography.labelLarge, color = if (dates == null) AkColor.Primary else AkColor.Muted)
+                    }
+                }
+                IconButton(onClick = { onListViewChange(!listView) }, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        if (listView) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.ViewList,
+                        contentDescription = if (listView) "Show as grid" else "Show as list",
+                        tint = AkColor.Muted,
+                    )
                 }
             }
         }
@@ -167,19 +183,24 @@ fun SubjectsScreen(
             }
         }
         if (term.archived) item { LockedBanner() }
-        // Two tiles a row; the add tile fills the last gap, so one subject never leaves half the row empty.
-        val cells: List<Subject?> = if (term.archived) rows else rows + null
-        items(cells.chunked(2), key = { row -> row.joinToString { it?.id ?: "add" } }) { row ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { subject ->
-                    val cell = Modifier.weight(1f).fillMaxHeight()
-                    if (subject != null) {
-                        SubjectTile(subject, onClick = { onOpenSubject(subject.id) }, modifier = cell)
-                    } else {
-                        AddTile("Add subject", onClick = onAddSubject, modifier = cell, minHeight = 148.dp)
+        if (listView) {
+            items(rows, key = { it.id }) { subject -> SubjectRow(subject, onClick = { onOpenSubject(subject.id) }) }
+            if (!term.archived) item { AddTile("Add subject", onClick = onAddSubject, modifier = Modifier.fillMaxWidth()) }
+        } else {
+            // Two tiles a row; the add tile fills the last gap, so one subject never leaves half the row empty.
+            val cells: List<Subject?> = if (term.archived) rows else rows + null
+            items(cells.chunked(2), key = { row -> row.joinToString { it?.id ?: "add" } }) { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { subject ->
+                        val cell = Modifier.weight(1f).fillMaxHeight()
+                        if (subject != null) {
+                            SubjectTile(subject, onClick = { onOpenSubject(subject.id) }, modifier = cell)
+                        } else {
+                            AddTile("Add subject", onClick = onAddSubject, modifier = cell, minHeight = 148.dp)
+                        }
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         if (rows.isEmpty() && filter != Filter.All) {
@@ -348,23 +369,68 @@ internal fun LockedBanner(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val (badge, note, noteColor) = rowText(subject)
+    val (note, noteColor) = rowText(subject)
+    val badge = subjectBadge(subject)
     Tile(modifier.alpha(if (subject.dropped) 0.6f else 1f), onClick = onClick) {
         ShapeBadge(subject.shape, 56.dp) {
             Text(badge, style = MaterialTheme.typography.titleMedium, color = subject.shape.onFill)
         }
         Text(subject.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
-        val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
-        Text(listOf(subject.code, "${subject.units} units").filter { it.isNotEmpty() }.joinToString(" · ") + extra, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        Text(caption(subject), style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
         Spacer(Modifier.weight(1f))
         Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
     }
 }
 
-private data class RowText(val badge: String, val note: String, val color: Color)
+private data class RowText(val note: String, val color: Color)
+
+/** What a subject's ShapeBadge shows on every list: its current grade, or DRP / INC / — when it has none. */
+internal fun subjectBadge(s: Subject): String {
+    if (s.dropped) return "DRP"
+    return when (val st = s.standing) {
+        is Standing.Passing -> st.current.gradeText()
+        is Standing.Failing -> st.current.gradeText()
+        is Standing.MidtermOnly -> st.midterm.gradeText()
+        Standing.IncCurrent, Standing.IncLapsed -> "INC"
+        Standing.Ungraded -> "—"
+    }
+}
+
+@Composable
+private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
+    val (note, noteColor) = rowText(subject)
+    val badge = subjectBadge(subject)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = AkColor.SurfaceLow,
+        contentColor = AkColor.Ink,
+        modifier = Modifier.fillMaxWidth().alpha(if (subject.dropped) 0.6f else 1f),
+    ) {
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShapeBadge(subject.shape, 44.dp) {
+                Text(badge, style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(subject.name, style = MaterialTheme.typography.titleSmall)
+                Text(caption(subject), style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+            }
+            Text(note, Modifier.widthIn(max = 128.dp), style = MaterialTheme.typography.labelMedium, color = noteColor, textAlign = TextAlign.End)
+        }
+    }
+}
+
+private fun caption(subject: Subject): String {
+    val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
+    return listOf(subject.code, "${subject.units} units").filter { it.isNotBlank() }.joinToString(" · ") + extra
+}
 
 private fun rowText(s: Subject): RowText {
-    if (s.dropped) return RowText("DRP", "Dropped · not in GWA", AkColor.Muted)
+    if (s.dropped) return RowText("Dropped · not in GWA", AkColor.Muted)
     return when (val st = s.standing) {
         is Standing.Passing -> {
             val note = if (st.nextMilestone != null && st.gapToMilestone != null) {
@@ -372,9 +438,9 @@ private fun rowText(s: Subject): RowText {
             } else {
                 "Top mark"
             }
-            RowText(st.current.gradeText(), note, AkColor.Success)
+            RowText(note, AkColor.Success)
         }
-        is Standing.Failing -> RowText(st.current.gradeText(), "${st.gapToPassing.gradeText()} below passing", AkColor.Error)
+        is Standing.Failing -> RowText("${st.gapToPassing.gradeText()} below passing", AkColor.Error)
         is Standing.MidtermOnly -> {
             val need = st.neededForNextMilestone
             val note = if (need != null && st.nextMilestone != null) {
@@ -382,10 +448,10 @@ private fun rowText(s: Subject): RowText {
             } else {
                 "Waiting for the final"
             }
-            RowText(st.midterm.gradeText(), note, AkColor.Primary)
+            RowText(note, AkColor.Primary)
         }
-        Standing.IncCurrent, Standing.IncLapsed -> RowText("INC", "Pending · not in GWA", AkColor.IncText)
-        Standing.Ungraded -> RowText("—", "No grades yet", AkColor.Muted)
+        Standing.IncCurrent, Standing.IncLapsed -> RowText("Pending · not in GWA", AkColor.IncText)
+        Standing.Ungraded -> RowText("No grades yet", AkColor.Muted)
     }
 }
 
