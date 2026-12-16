@@ -148,12 +148,10 @@ fun HomeScreen(
         }
 
         if (active.isNotEmpty()) {
-            val watch = active.filter { it.status == SubjectState.MidtermOnly || it.status == SubjectState.Inc || it.standing is Standing.Failing }
+            val watch = active.filter(::toWatch)
             Tile(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (watch.isEmpty()) "All on track" else "${watch.size} to watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-                    Text("${active.size} ${if (active.size == 1) "subject" else "subjects"} · $units units", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-                }
+                // Counts live in the headline and GWA tile; this label only names the list.
+                Text(if (watch.isEmpty()) "Your subjects" else "To watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
                 watch.ifEmpty { active }.forEach { WatchRow(it, onClick = { onOpenSubject(it.id) }) }
             }
         }
@@ -177,12 +175,13 @@ private fun gwaHint(active: List<Subject>): String =
         ?.let { "Add a final grade to ${it.name} to see your estimate." }
         ?: if (active.isEmpty()) "Add your subjects on the Subjects tab to see your estimate." else "Finish a subject's grades to see your estimate."
 
+private fun toWatch(s: Subject) =
+    s.status == SubjectState.MidtermOnly || s.status == SubjectState.Inc || s.standing is Standing.Failing
+
 private val WORDS = listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
 
 private fun headline(active: List<Subject>): String {
-    val watch = active.count { s ->
-        s.status == SubjectState.MidtermOnly || (s.standing as? Standing.Failing) != null
-    }
+    val watch = active.count(::toWatch)
     val n = WORDS.getOrElse(active.size) { active.size.toString() }
     val noun = if (active.size == 1) "subject" else "subjects"
     return if (watch == 0) "$n $noun. All on track." else "$n $noun. ${WORDS.getOrElse(watch) { "$watch" }} to watch."
