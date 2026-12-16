@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -529,6 +530,13 @@ private fun WorkForm(
         MorphChip(if (custom) due.format(MONTH_DAY) else "Pick a date", selected = custom, onClick = { pickDate = true }, minHeight = 44.dp)
         MorphChip(minutes?.let(::clock) ?: "Set a time", selected = minutes != null, onClick = { pickTime = true }, minHeight = 44.dp)
         MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
+    }
+    // A to-do planned during a class: say so before saving, and offer the time it ends.
+    val during = if (kind == Kind.Todo) minutes?.let { classDuring(classes, due, it) } else null
+    if (during != null) {
+        val code = subjects.firstOrNull { it.id == during.subjectId }?.short ?: "a"
+        Text("During your $code class (${clock(during.startMinute)}–${clock(during.endMinute)}).", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF8C1D18))
+        MorphChip("After class · ${clock(during.endMinute)}", selected = false, onClick = { minutes = during.endMinute }, minHeight = 44.dp)
     }
 
     Button(

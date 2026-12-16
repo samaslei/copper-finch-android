@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +126,10 @@ internal fun DayView(
                 if (item == next) NextClassCard(item.c, state, nowMinute) { onOpen(SheetRequest(Kind.Class, classId = item.c.id)) }
                 else ClassCard(item.c, state, past(item)) { onOpen(SheetRequest(Kind.Class, classId = item.c.id)) }
             }
-            is Entry.Work -> TimeRow(clock(start)) { WorkCard(item.w, state, zone, now, past(item), actions, onOpen) }
+            is Entry.Work -> TimeRow(clock(start)) {
+                val during = if (item.kind == Kind.Todo) classDuring(classes, day, start)?.let { state.subject(it.subjectId)?.short } else null
+                WorkCard(item.w, state, zone, now, past(item), actions, onOpen, during)
+            }
         }
     }
     if (!nowShown) NowLine(nowMinute)
@@ -224,7 +230,7 @@ private fun NextClassCard(c: ClassTime, state: AkadiState, nowMinute: Int, onOpe
 }
 
 @Composable
-private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant, past: Boolean, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit) {
+private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant, past: Boolean, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit, during: String? = null) {
     val subject = w.subjectId?.let(state::subject)
     val time = w.startMinute(zone)?.let(::clock)
     val open = { onOpen(SheetRequest(w.kind, workId = w.id)) }
@@ -258,7 +264,11 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
                     Column(Modifier.weight(1f)) {
                         StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, w.kind.onColor)
                         Text(
-                            listOfNotNull(subject?.short, if (todo) (time?.let { "planned $it" } ?: "To-do") else "due ${time ?: "today"}").joinToString(" · "),
+                            buildAnnotatedString {
+                                append(listOfNotNull(subject?.short, if (todo) (time?.let { "planned $it" } ?: "To-do") else "due ${time ?: "today"}").joinToString(" · "))
+                                // planned during a class: say which, in the clash red
+                                if (during != null) withStyle(SpanStyle(color = Color(0xFF8C1D18), fontWeight = FontWeight.SemiBold)) { append(" · during $during") }
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = w.kind.onColor.copy(alpha = 0.75f),
                         )

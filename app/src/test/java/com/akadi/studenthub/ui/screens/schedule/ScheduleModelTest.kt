@@ -90,4 +90,13 @@ class ScheduleModelTest {
         // never below one line, even when the room is smaller still
         assertEquals(listOf(1, 1, 1), fitLines(listOf(5, 5, 5)) { it.sum() <= 1 })
     }
+
+    @Test fun aToDoDuringAClassFindsThatClass() {
+        val tue = LocalDate.of(2026, 12, 15)
+        assertEquals(calc, classDuring(listOf(ds, calc), tue, 10 * 60))          // at the start
+        assertEquals(calc, classDuring(listOf(ds, calc), tue, 11 * 60 + 29))     // a minute before the end
+        assertEquals(null, classDuring(listOf(ds, calc), tue, 11 * 60 + 30))     // as it ends: free
+        assertEquals(null, classDuring(listOf(ds, calc), tue.plusDays(1), 10 * 60)) // calc doesn't meet Wednesday
+    }
+
 }
