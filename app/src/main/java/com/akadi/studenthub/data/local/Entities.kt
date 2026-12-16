@@ -169,6 +169,32 @@ data class SubjectScoresEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: String,
 )
 
+/** LOCAL: a subject's weekly class meeting. No server table yet, so it doesn't sync. */
+@Entity(
+    tableName = "class_times",
+    indices = [Index("subject_uuid")],
+    foreignKeys = [
+        ForeignKey(
+            entity = SubjectEntity::class,
+            parentColumns = ["subject_uuid"],
+            childColumns = ["subject_uuid"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class ClassTimeEntity(
+    @PrimaryKey @ColumnInfo(name = "class_uuid") val classUuid: String,
+    @ColumnInfo(name = "subject_uuid") val subjectUuid: String,
+    /** ISO day numbers, "1,3" for Monday and Wednesday. */
+    val days: String,
+    @ColumnInfo(name = "start_minute") val startMinute: Int,
+    @ColumnInfo(name = "length_minutes") val lengthMinutes: Int,
+    val room: String? = null,
+    @ColumnInfo(name = "remind_minutes") val remindMinutes: Int,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+)
+
 data class SubjectWithGrades(
     @Embedded val subject: SubjectEntity,
     @Relation(parentColumn = "subject_uuid", entityColumn = "subject_uuid")

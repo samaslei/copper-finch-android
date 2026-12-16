@@ -41,4 +41,18 @@ class MigrationTest {
             db.query("SELECT COUNT(*) FROM subject_scores").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         }
     }
+
+    @Test
+    fun version5AddsAnEmptyClassTimesTable() {
+        helper.createDatabase("m5.db", 4).use {
+            it.execSQL(
+                "INSERT INTO terms (term_uuid, setup_uuid, name, state, is_current, created_at, updated_at) " +
+                    "VALUES ('t1', 's', '1st Sem 2026–27', 'active', 1, 'x', 'x')",
+            )
+        }
+        helper.runMigrationsAndValidate("m5.db", 5, true).use { db ->
+            db.query("SELECT COUNT(*) FROM terms").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+            db.query("SELECT COUNT(*) FROM class_times").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+    }
 }

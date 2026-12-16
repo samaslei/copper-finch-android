@@ -10,6 +10,8 @@ import com.akadi.studenthub.data.local.SubjectWithGrades
 import com.akadi.studenthub.data.local.TermEntity
 import com.akadi.studenthub.data.local.WorkItemEntity
 import com.akadi.studenthub.data.local.FocusSessionEntity
+import com.akadi.studenthub.data.local.ClassTimeEntity
+import com.akadi.studenthub.data.local.toClassTime
 import com.akadi.studenthub.data.local.toFocusSession
 import com.akadi.studenthub.data.local.toWorkItem
 import com.akadi.studenthub.data.local.workStatus
@@ -160,6 +162,34 @@ class RoomAkadiRepository(
         editable(subjectId)
         dao.upsertScores(SubjectScoresEntity(subjectId, sheet.toJson(), now()))
     }
+
+    override val classTimes: Flow<List<ClassTime>> = dao.observeClassTimes().map { rows ->
+        rows.map { it.toClassTime() }.sortedBy { it.startMinute }
+    }
+
+    override suspend fun saveClassTime(id: String?, input: ClassInput): String = db.withTransaction {
+        input.error()?.let { throw RecordRuleException(it) }
+        editable(input.subjectId)
+        val previous = id?.let { dao.classTime(it) ?: throw RecordRuleException("That class time no longer exists.") }
+        val now = now()
+        val uuid = previous?.classUuid ?: newId()
+        dao.upsertClassTime(
+            ClassTimeEntity(
+                classUuid = uuid,
+                subjectUuid = input.subjectId,
+                days = input.days.toColumn(),
+                startMinute = input.startMinute,
+                lengthMinutes = input.lengthMinutes,
+                room = input.room.trim().ifEmpty { null },
+                remindMinutes = input.remindMinutes,
+                createdAt = previous?.createdAt ?: now,
+                updatedAt = now,
+            ),
+        )
+        uuid
+    }
+
+    override suspend fun deleteClassTime(id: String) = dao.deleteClassTime(id)
 
     override suspend fun clearAll() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
