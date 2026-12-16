@@ -237,6 +237,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onOpenProfile = { navController.openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
                         onOpenTasks = { navController.openTab(Destination.Tasks) },
+                        focusMinutes = settings.pomodoroMinutes,
                         account = accountLabel(userId != null, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
                     )
                 }

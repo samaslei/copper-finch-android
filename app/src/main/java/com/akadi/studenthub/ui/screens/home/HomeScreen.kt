@@ -77,6 +77,7 @@ fun HomeScreen(
     onStartFocus: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenTasks: () -> Unit = {},
+    focusMinutes: Int = 25,
     account: String = accountLabel(signedIn = false, failed = false, synced = false),
 ) {
     val term = state.current
@@ -121,8 +122,26 @@ fun HomeScreen(
             progress = if (showAll || units == 0) null else counted.toFloat() / units,
         )
 
+        if (active.isNotEmpty()) {
+            val watch = active.filter(::toWatch)
+            Tile(Modifier.fillMaxWidth()) {
+                // Counts live in the headline and GWA tile; this label only names the list.
+                Text(if (watch.isEmpty()) "Your subjects" else "To watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                watch.ifEmpty { active }.forEach { WatchRow(it, onClick = { onOpenSubject(it.id) }) }
+            }
+        }
+
+        val next = nextUp(state.workItems, zone, today)
+        // Shown only when it adds something: the next due item may already be this exam.
+        val exam = state.workItems.filter { it.type.isEvent && !it.done && it.dueDay(zone) >= today }.minByOrNull { it.dueDay(zone) }
+        if (exam?.id != next?.first?.id) Tile(Modifier.fillMaxWidth(), onClick = onOpenTasks) {
+            Text("Next exam", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+            Text(
+                exam?.let { "${it.title} · ${dueLabel(it, zone, today).substringBefore(" · ")}" } ?: "None on your list",
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val next = nextUp(state.workItems, zone, today)
             Tile(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTasks) {
                 Text("Next due", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
                 if (next != null) {
@@ -135,9 +154,9 @@ fun HomeScreen(
                     Text("Add a task", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
                 }
             }
-            Tile(Modifier.weight(1f).fillMaxHeight(), color = AkColor.TertiaryContainer, contentColor = AkColor.OnTertiaryContainer) {
-                Text("Focus", style = MaterialTheme.typography.labelMedium)
-                Text("Pomodoro timer", style = MaterialTheme.typography.titleSmall)
+            Tile(Modifier.weight(1f).fillMaxHeight()) {
+                Text("Focus", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
+                Text("$focusMinutes-minute session", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = onStartFocus,
@@ -147,23 +166,6 @@ fun HomeScreen(
             }
         }
 
-        if (active.isNotEmpty()) {
-            val watch = active.filter(::toWatch)
-            Tile(Modifier.fillMaxWidth()) {
-                // Counts live in the headline and GWA tile; this label only names the list.
-                Text(if (watch.isEmpty()) "Your subjects" else "To watch", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-                watch.ifEmpty { active }.forEach { WatchRow(it, onClick = { onOpenSubject(it.id) }) }
-            }
-        }
-
-        val exam = state.workItems.filter { it.type.isEvent && !it.done && it.dueDay(zone) >= today }.minByOrNull { it.dueDay(zone) }
-        Tile(Modifier.fillMaxWidth(), color = AkColor.Surface, onClick = onOpenTasks) {
-            Text("Next exam", style = MaterialTheme.typography.labelMedium, color = AkColor.Muted)
-            Text(
-                exam?.let { "${it.title} · ${dueLabel(it, zone, today).substringBefore(" · ")}" } ?: "None on your list",
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
     }
 }
 
