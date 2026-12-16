@@ -369,7 +369,8 @@ internal fun LockedBanner(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val (badge, note, noteColor) = rowText(subject)
+    val (note, noteColor) = rowText(subject)
+    val badge = subjectBadge(subject)
     Tile(modifier.alpha(if (subject.dropped) 0.6f else 1f), onClick = onClick) {
         ShapeBadge(subject.shape, 56.dp) {
             Text(badge, style = MaterialTheme.typography.titleMedium, color = subject.shape.onFill)
@@ -381,9 +382,24 @@ private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifie
     }
 }
 
+private data class RowText(val note: String, val color: Color)
+
+/** What a subject's ShapeBadge shows on every list: its current grade, or DRP / INC / — when it has none. */
+internal fun subjectBadge(s: Subject): String {
+    if (s.dropped) return "DRP"
+    return when (val st = s.standing) {
+        is Standing.Passing -> st.current.gradeText()
+        is Standing.Failing -> st.current.gradeText()
+        is Standing.MidtermOnly -> st.midterm.gradeText()
+        Standing.IncCurrent, Standing.IncLapsed -> "INC"
+        Standing.Ungraded -> "—"
+    }
+}
+
 @Composable
 private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
-    val (badge, note, noteColor) = rowText(subject)
+    val (note, noteColor) = rowText(subject)
+    val badge = subjectBadge(subject)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -413,10 +429,8 @@ private fun caption(subject: Subject): String {
     return listOf(subject.code, "${subject.units} units").filter { it.isNotBlank() }.joinToString(" · ") + extra
 }
 
-private data class RowText(val badge: String, val note: String, val color: Color)
-
 private fun rowText(s: Subject): RowText {
-    if (s.dropped) return RowText("DRP", "Dropped · not in GWA", AkColor.Muted)
+    if (s.dropped) return RowText("Dropped · not in GWA", AkColor.Muted)
     return when (val st = s.standing) {
         is Standing.Passing -> {
             val note = if (st.nextMilestone != null && st.gapToMilestone != null) {
@@ -424,9 +438,9 @@ private fun rowText(s: Subject): RowText {
             } else {
                 "Top mark"
             }
-            RowText(st.current.gradeText(), note, AkColor.Success)
+            RowText(note, AkColor.Success)
         }
-        is Standing.Failing -> RowText(st.current.gradeText(), "${st.gapToPassing.gradeText()} below passing", AkColor.Error)
+        is Standing.Failing -> RowText("${st.gapToPassing.gradeText()} below passing", AkColor.Error)
         is Standing.MidtermOnly -> {
             val need = st.neededForNextMilestone
             val note = if (need != null && st.nextMilestone != null) {
@@ -434,10 +448,10 @@ private fun rowText(s: Subject): RowText {
             } else {
                 "Waiting for the final"
             }
-            RowText(st.midterm.gradeText(), note, AkColor.Primary)
+            RowText(note, AkColor.Primary)
         }
-        Standing.IncCurrent, Standing.IncLapsed -> RowText("INC", "Pending · not in GWA", AkColor.IncText)
-        Standing.Ungraded -> RowText("—", "No grades yet", AkColor.Muted)
+        Standing.IncCurrent, Standing.IncLapsed -> RowText("Pending · not in GWA", AkColor.IncText)
+        Standing.Ungraded -> RowText("No grades yet", AkColor.Muted)
     }
 }
 
