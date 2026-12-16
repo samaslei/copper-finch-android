@@ -49,7 +49,6 @@ import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.SubjectState
 import com.akadi.studenthub.data.cumulativeGwa
 import com.akadi.studenthub.data.focusStreak
-import com.akadi.studenthub.grading.Standing
 import com.akadi.studenthub.ui.components.gradeText
 import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
@@ -92,7 +91,7 @@ fun HomeScreen(
     val gap = with(LocalDensity.current) { 12.dp.toPx() }
     // The hero starts on the first subject that needs watching; a tap on another shape moves it.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val inFocus = active.firstOrNull { it.id == picked } ?: active.firstOrNull(::toWatch) ?: active.firstOrNull()
+    val inFocus = active.firstOrNull { it.id == picked } ?: active.firstOrNull { it.toWatch } ?: active.firstOrNull()
 
     /** Whether a card has something to say; in edit mode every card shows so it can be moved or hidden. */
     fun hasContent(c: HomeCard) = editing || c != HomeCard.Subjects || active.isNotEmpty()
@@ -214,13 +213,10 @@ private fun gwaHint(active: List<Subject>): String =
         ?.let { "Add a final grade to ${it.name} to see your estimate." }
         ?: if (active.isEmpty()) "Add your subjects on the Subjects tab to see your estimate." else "Finish a subject's grades to see your estimate."
 
-private fun toWatch(s: Subject) =
-    s.status == SubjectState.MidtermOnly || s.status == SubjectState.Inc || s.standing is Standing.Failing
-
 private val WORDS = listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
 
 private fun headline(active: List<Subject>): String {
-    val watch = active.count(::toWatch)
+    val watch = active.count { it.toWatch }
     val n = WORDS.getOrElse(active.size) { active.size.toString() }
     val noun = if (active.size == 1) "subject" else "subjects"
     return if (watch == 0) "$n $noun. All on track." else "$n $noun. ${WORDS.getOrElse(watch) { "$watch" }} to watch."

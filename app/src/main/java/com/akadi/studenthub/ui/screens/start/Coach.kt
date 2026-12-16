@@ -42,7 +42,7 @@ import com.akadi.studenthub.ui.theme.AkColor
 
 /** Things a student does that the tutorial waits for. Screens report them through [LocalCoach]. */
 enum class CoachEvent {
-    TermCreated, SubjectAdded, DatesSaved, GradeSet, TargetPicked, DropAsked, FilterChanged,
+    TermCreated, SubjectAdded, DatesSaved, GradeSet, TargetPicked, DropAsked,
     FinishAsked, ScopeChanged, WorkSaved, WorkTicked, FocusStarted, SettingChanged,
 }
 
@@ -78,7 +78,7 @@ val COACH_STEPS = listOf(
     ),
     CoachStep(
         CoachEvent.DatesSaved, "Add its dates",
-        "On Subjects, tap Add dates under the title, pick a start and an end, then Save dates. Both are optional.",
+        "On Subjects, tap the semester next to the title, then Add semester dates. Pick a start and an end, then Save dates. Both are optional.",
         CoachPlace.Subjects, already = { s -> s.currentOrNull?.let { it.startsOn != null || it.endsOn != null } == true },
     ),
     CoachStep(
@@ -96,11 +96,6 @@ val COACH_STEPS = listOf(
         CoachEvent.DropAsked, "Dropping a subject",
         "On a subject, scroll down and tap Drop subject to see what it does, then tap Keep it. A dropped subject is left out of your GWA.",
         CoachPlace.Subject,
-    ),
-    CoachStep(
-        CoachEvent.FilterChanged, "Filter your subjects",
-        "On Subjects, tap a filter such as Passing, INC or Dropped.",
-        CoachPlace.Subjects,
     ),
     CoachStep(
         CoachEvent.FinishAsked, "Finishing a semester",
