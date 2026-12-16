@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
 import com.akadi.studenthub.ui.theme.DisplayFont
 import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalDensity
@@ -141,74 +143,78 @@ internal fun WeekBoard(
     val roomPx = viewBottom - top - headerPx - filtersPx - with(density) { (Gap * 4).toPx() }
     val measured = !viewBottom.isNaN() && !top.isNaN() && headerPx > 0 && filtersPx > 0
     // A row's height when it gets [got] of the [need] lines it wants: the tile's edge and padding,
-    // its blocks (each tap area at least 48dp tall), and a "+N more" line when it's cut.
+    // its blocks (33dp each, 3dp apart), and a "+N more" line when it's cut.
     fun rowDp(got: Int, need: Int): Float {
         val cut = got < need
         val blocks = maxOf(1, if (cut) got - 1 else need)
-        return 6f + blocks * 48f + (blocks - 1) * 3f + if (cut) 35f else 0f
+        return 6f + blocks * 33f + (blocks - 1) * 3f + if (cut) 27f else 0f
     }
     val fits = { got: List<Int> -> got.indices.sumOf { i -> rowDp(got[i], need[i]).toDouble() } * density.density <= roomPx }
     val allowed = if (measured) fitLines(need, fits) else need
     val roomy = !measured || Part.entries.indices.sumOf { i -> maxOf(Part.entries[i].minTile.value, rowDp(need[i], need[i])).toDouble() } * density.density <= roomPx
 
-    Column(Modifier.onGloballyPositioned { top = it.positionInRoot().y + scroll.value }, verticalArrangement = Arrangement.spacedBy(Gap)) {
-        Row(Modifier.onSizeChanged { headerPx = it.height }, horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            Box(Modifier.width(LabelWidth))
-            days.forEach { d ->
-                val on = d == today
-                // Same tile as the board's cells (the approved demo); the tap area still reaches 48dp.
-                Surface(
-                    onClick = { onDay(d) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (on) AkColor.Inverse else TileColor,
-                    border = if (on) null else BorderStroke(1.dp, TileEdge),
-                    modifier = Modifier.weight(1f).semantics {
-                        contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
-                    },
-                ) {
-                    Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) AkColor.InverseMuted else AkColor.Muted)
-                        Text("${d.dayOfMonth}", fontFamily = DisplayFont, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
+    // Blocks pack 3dp apart like the approved demo. Each is a full column wide and about 33dp tall,
+    // so Material's 48dp touch padding (which left a dead band under every block) is turned off here.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Column(Modifier.onGloballyPositioned { top = it.positionInRoot().y + scroll.value }, verticalArrangement = Arrangement.spacedBy(Gap)) {
+            Row(Modifier.onSizeChanged { headerPx = it.height }, horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                Box(Modifier.width(LabelWidth))
+                days.forEach { d ->
+                    val on = d == today
+                    // Same tile as the board's cells, 40dp tall as in the approved demo.
+                    Surface(
+                        onClick = { onDay(d) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (on) AkColor.Inverse else TileColor,
+                        border = if (on) null else BorderStroke(1.dp, TileEdge),
+                        modifier = Modifier.weight(1f).semantics {
+                            contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
+                        },
+                    ) {
+                        Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) AkColor.InverseMuted else AkColor.Muted)
+                            Text("${d.dayOfMonth}", fontFamily = DisplayFont, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
+                        }
                     }
                 }
             }
-        }
-        Part.entries.forEachIndexed { i, part ->
-            // a cut row keeps its last line for "+N more"
-            val maxLines = if (allowed[i] < need[i]) (allowed[i] - 1).coerceAtLeast(1) else Int.MAX_VALUE
-            val tiles = boardRow(days, rows[i], maxLines)
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
-                // the time of day sits in a pill, the same tile as the cells beside it
-                Box(
-                    Modifier
-                        .width(LabelWidth)
-                        .fillMaxHeight()
-                        .background(TileColor, RoundedCornerShape(16.dp))
-                        .border(1.dp, TileEdge, RoundedCornerShape(16.dp))
-                        .semantics(mergeDescendants = true) { heading() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Layout(
-                        content = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(part.label, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = AkColor.Ink, maxLines = 1)
-                                Text(part.range, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, color = AkColor.Muted, maxLines = 1)
-                            }
-                        },
-                        measurePolicy = Sideways,
-                    )
-                }
-                tiles.forEach { tile ->
-                    TileView(
-                        tile, today, nowMinute, shows, classes, state,
-                        minHeight = if (roomy) part.minTile else 56.dp,
-                        onOpen = onOpen, onMore = onMore,
-                        modifier = Modifier.weight(tile.days.size.toFloat()).fillMaxHeight(),
-                    )
+            Part.entries.forEachIndexed { i, part ->
+                // a cut row keeps its last line for "+N more"
+                val maxLines = if (allowed[i] < need[i]) (allowed[i] - 1).coerceAtLeast(1) else Int.MAX_VALUE
+                val tiles = boardRow(days, rows[i], maxLines)
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
+                    // the time of day sits in a pill, the same tile as the cells beside it
+                    Box(
+                        Modifier
+                            .width(LabelWidth)
+                            .fillMaxHeight()
+                            .background(TileColor, RoundedCornerShape(16.dp))
+                            .border(1.dp, TileEdge, RoundedCornerShape(16.dp))
+                            .semantics(mergeDescendants = true) { heading() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Layout(
+                            content = {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(part.label, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = AkColor.Ink, maxLines = 1)
+                                    Text(part.range, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, color = AkColor.Muted, maxLines = 1)
+                                }
+                            },
+                            measurePolicy = Sideways,
+                        )
+                    }
+                    tiles.forEach { tile ->
+                        TileView(
+                            tile, today, nowMinute, shows, classes, state,
+                            minHeight = if (roomy) part.minTile else 56.dp,
+                            onOpen = onOpen, onMore = onMore,
+                            modifier = Modifier.weight(tile.days.size.toFloat()).fillMaxHeight(),
+                        )
+                    }
                 }
             }
+            Column(Modifier.onSizeChanged { filtersPx = it.height }) { Filters(only, onChange = { only = it }) }
         }
-        Column(Modifier.onSizeChanged { filtersPx = it.height }) { Filters(only, onChange = { only = it }) }
     }
 }
 
@@ -283,12 +289,12 @@ private fun TileView(
                 Text(
                     "+${tile.hidden} more",
                     fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = AkColor.Primary,
                     modifier = Modifier
                         .clickable(role = Role.Button, onClickLabel = "Open Upcoming", onClick = onMore)
-                        .heightIn(min = 32.dp)
-                        .padding(horizontal = 2.dp, vertical = 8.dp),
+                        .padding(horizontal = 2.dp, vertical = 5.dp),
                 )
             }
         }
