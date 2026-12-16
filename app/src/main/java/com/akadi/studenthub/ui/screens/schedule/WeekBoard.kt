@@ -345,10 +345,11 @@ private fun BlockView(
                 onClick = { onOpen(SheetRequest(w.kind, workId = w.id)) },
                 enabled = visible,
                 shape = shape,
-                // Each kind wears its own colour, as on Show only; work keeps a thin edge so it never reads as a class.
-                color = w.kind.color,
+                // Work is a white block edged in its kind's colour (as on Show only), so it stands apart
+                // from the filled class blocks; an exam keeps its gold fill.
+                color = if (w.kind == Kind.Exam) w.kind.color else Color.White,
                 contentColor = w.kind.onColor,
-                border = if (w.kind == Kind.Exam) null else BorderStroke(1.5.dp, w.kind.onColor),
+                border = if (w.kind == Kind.Exam) null else BorderStroke(2.dp, w.kind.color),
                 modifier = base.alpha(if (w.done) 0.45f else 1f).semantics { contentDescription = "$label: ${w.title}, $dayText, $time" + if (w.done) ", done" else "" },
             ) {
                 Column(Modifier.padding(horizontal = BlockPad, vertical = BlockPad)) {
