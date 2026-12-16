@@ -172,6 +172,7 @@ internal fun AddSheet(
                                 prefillMinute = request.minute,
                                 subjects = subjects,
                                 classes = classes,
+                                work = state.workItems,
                                 today = today,
                                 zone = zone,
                                 now = now,
@@ -440,6 +441,7 @@ private fun WorkForm(
     prefillMinute: Int?,
     subjects: List<Subject>,
     classes: List<ClassTime>,
+    work: List<WorkItem>,
     today: LocalDate,
     zone: ZoneId,
     now: Instant,
@@ -467,6 +469,7 @@ private fun WorkForm(
     val ends = length?.takeIf { kind == Kind.Todo && minutes != null && minutes!! + it <= 24 * 60 }
     val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind != Kind.Exam && span > 1) due.plusDays(span - 1L) else null, lengthMinutes = ends).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
+    val clash = if (kind == Kind.Todo) minutes?.let { m -> todoDuring(work, (0 until span).map { due.plusDays(it.toLong()) }, m, m + (ends ?: 1), zone, initial?.id) } else null
 
     if (kind == Kind.Exam) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -551,12 +554,18 @@ private fun WorkForm(
         }
         if (ends != null) Text("${clock(from)} to ${clock(from + ends)}", style = MaterialTheme.typography.titleSmall)
     }
-    // A to-do planned during a class: say so before saving, and offer the time it ends.
-    val during = if (kind == Kind.Todo) minutes?.let { classDuring(classes, due, it, it + (ends ?: 1)) } else null
-    if (during != null) {
-        val code = subjects.firstOrNull { it.id == during.subjectId }?.short ?: "a"
-        Text("During your $code class (${clock(during.startMinute)}–${clock(during.endMinute)}).", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF8C1D18))
-        MorphChip("After class · ${clock(during.endMinute)}", selected = false, onClick = { minutes = during.endMinute }, minHeight = 44.dp)
+    // A to-do may sit over classes and assignments, not over another to-do: say which, and offer the time after it.
+    if (clash != null) {
+        val r = clash.planned(zone)!!
+        val after = r.first + (clash.lengthMinutes ?: ASSUMED_MINUTES)
+        Text(
+            "Runs into your to-do \"${clash.title}\" (" + (if (clash.lengthMinutes != null) "${clock(r.first)}–${clock(r.last + 1)}" else clock(r.first)) + ").",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF8C1D18),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (after < 24 * 60) MorphChip("After it · ${clock(after)}", selected = false, onClick = { minutes = after }, minHeight = 44.dp)
     }
     if (kind != Kind.Exam) {
         Label("How long")
@@ -572,6 +581,7 @@ private fun WorkForm(
             tried = true
             if (input.titleError() == null) onSave(input) else { fails++; sfx(Sfx.Error) }
         },
+        enabled = clash == null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 6.dp),
         colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
     ) { Text(if (initial == null) "Add ${type.label.lowercase()}" else "Save changes", style = MaterialTheme.typography.labelLarge) }

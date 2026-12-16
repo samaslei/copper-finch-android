@@ -49,17 +49,42 @@ internal sealed interface Entry {
 
 internal fun WorkItem.startMinute(zone: ZoneId): Int? = dueAt?.atZone(zone)?.toLocalTime()?.let { it.hour * 60 + it.minute }
 
-/** What's on [date]: all-day items first, then by time; classes before work at the same minute. */
+/**
+ * What's on [date]: all-day items first, then by time. At the same minute a to-do with an end
+ * time comes first (it frames what follows), then classes, then other work.
+ */
 internal fun dayEntries(classes: List<ClassTime>, work: List<WorkItem>, date: LocalDate, zone: ZoneId): List<Entry> {
     val meetings = classes.filter { date.dayOfWeek in it.days }.map { Entry.Meeting(it) }
     val due = work.filter { it.covers(date, zone) }.map { Entry.Work(it, it.startMinute(zone)) }
-    return (meetings + due).sortedWith(compareBy({ it.start ?: -1 }, { if (it is Entry.Meeting) 0 else 1 }))
+    return (meetings + due).sortedWith(compareBy({ it.start ?: -1 }, { if (it.isFrame) -1 else if (it is Entry.Meeting) 0 else 1 }))
 }
 
-/** The class running on [date] between [start] and [end] (just at [start] by default), if any: a to-do planned then clashes with it. */
-internal fun classDuring(classes: List<ClassTime>, date: LocalDate, start: Int, end: Int = start + 1): ClassTime? =
-    classes.firstOrNull { date.dayOfWeek in it.days && start < it.endMinute && it.startMinute < end }
+/** The edge of a to-do's frame, a shade deeper than the to-do colour so its thin lines read. */
+internal val TodoFrame = androidx.compose.ui.graphics.Color(0xFF7CC4AE)
 
+/** "2:30 PM" as "2:30", for tight spaces. */
+internal fun String.hourMinute() = takeWhile { it.isDigit() || it == ':' || it == '.' }
+
+/** A to-do with a time and an end time: drawn as a frame around the classes and assignments in it. */
+internal val Entry.isFrame get() = this is Entry.Work && w.kind == Kind.Todo && w.lengthMinutes != null && start != null
+
+/** Whether this to-do's frame holds [other]: anything but another to-do that starts within its time. */
+internal fun Entry.frames(other: Entry): Boolean {
+    val from = start ?: return false
+    val at = other.start ?: return false
+    return isFrame && other.kind != Kind.Todo && at >= from && at < end!!
+}
+
+/**
+ * Another to-do that a to-do on [days] from [start] to [end] would run into (to-dos may sit over
+ * classes and assignments, not over each other). One without an end time holds just its start;
+ * done ones and [except] (the one being edited) don't count.
+ */
+internal fun todoDuring(work: List<WorkItem>, days: List<LocalDate>, start: Int, end: Int, zone: ZoneId, except: String?): WorkItem? =
+    work.firstOrNull { w ->
+        w.kind == Kind.Todo && !w.done && w.id != except && days.any { w.covers(it, zone) } &&
+            w.planned(zone)?.let { start < it.last + 1 && it.first < end } == true
+    }
 /** Where a to-do with a time sits: from its start to its end time, or just its start when it has none. */
 internal fun WorkItem.planned(zone: ZoneId): IntRange? = startMinute(zone)?.let { s -> s until s + (lengthMinutes ?: 1) }
 
@@ -101,7 +126,7 @@ internal fun boardDays(monday: LocalDate, classes: List<ClassTime>, work: List<W
     }
 
 /** A block on the board covering columns [from]..[to] of its tile, on line [line]. */
-internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int)
+internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int, val frameTo: Int = -1, val inset: Boolean = false)
 
 /** The same thing across days: a class, or a to-do or assignment that runs over several days. */
 private val Entry.key: String
@@ -113,6 +138,9 @@ private val Entry.key: String
 /** One tile: a day, or days in a row that share a class or a to-do or assignment, which then spans them. */
 internal data class Tile(val days: List<LocalDate>, val blocks: List<Block>, val hidden: Int) {
     val lines get() = (blocks.maxOfOrNull { it.line } ?: -1) + 1
+
+    /** Frames end on these lines; each adds a little room below it. */
+    val frameEnds get() = blocks.filter { it.frameTo >= 0 }.map { it.frameTo }.distinct()
 }
 
 /**
@@ -173,7 +201,27 @@ private fun tile(days: List<LocalDate>, cells: List<List<Entry>>, maxLines: Int)
         hidden++
         blocks = place(kept)
     }
-    return Tile(days, blocks, hidden)
+    return Tile(days, framed(blocks), hidden)
+}
+
+/**
+ * Marks each to-do with an end time that holds something as a frame ([Block.frameTo] = the last
+ * line inside it), and what it holds as [Block.inset].
+ * shortcut: a block from a merged neighbour day that starts in the frame's time but reaches past
+ * its lanes sits on the frame's lines without being inside it; split frames per lane if that shows up.
+ */
+private fun framed(blocks: List<Block>): List<Block> {
+    val out = blocks.toMutableList()
+    blocks.forEachIndexed { i, t ->
+        val inside = blocks.indices.filter { j ->
+            val b = blocks[j]
+            b.line > t.line && b.from >= t.from && b.to <= t.to && t.entry.frames(b.entry)
+        }
+        if (inside.isEmpty()) return@forEachIndexed
+        out[i] = out[i].copy(frameTo = inside.maxOf { blocks[it].line })
+        inside.forEach { out[it] = out[it].copy(inset = true) }
+    }
+    return out
 }
 
 /**

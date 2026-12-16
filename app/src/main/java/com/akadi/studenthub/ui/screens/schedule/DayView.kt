@@ -1,8 +1,5 @@
 package com.akadi.studenthub.ui.screens.schedule
 
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +22,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -114,21 +114,37 @@ internal fun DayView(
     }
     allDay.forEach { e -> TimeRow("All day") { WorkCard((e as Entry.Work).w, state, zone, now, past = day < today, actions, onOpen) } }
 
+    // A to-do with an end time frames the classes and assignments that start within it.
+    val held = timed.associateWith { e -> timed.firstOrNull { it.frames(e) } }.filterValues { it != null }
+    @Composable
+    fun Card(e: Entry, framed: Boolean = false) = when (e) {
+        is Entry.Meeting ->
+            if (e == next) NextClassCard(e.c, state, nowMinute) { onOpen(SheetRequest(Kind.Class, classId = e.c.id)) }
+            else ClassCard(e.c, state, past(e)) { onOpen(SheetRequest(Kind.Class, classId = e.c.id)) }
+        is Entry.Work -> WorkCard(e.w, state, zone, now, past(e), actions, onOpen, framed)
+    }
+
     // timed entries and gaps in time order, with the now line before the first thing still to come
-    val rows: List<Pair<Int, Any>> = (timed.map { it.start!! to (it as Any) } + gaps.map { it.first to (it as Any) }).sortedBy { it.first }
+    val rows: List<Pair<Int, Any>> = (timed.filter { it !in held }.map { it.start!! to (it as Any) } + gaps.map { it.first to (it as Any) }).sortedBy { it.first }
     var nowShown = day != today
     rows.forEach { (start, item) ->
         val isGap = item is IntRange
         if (!nowShown && (isGap || !past(item as Entry))) { NowLine(nowMinute); nowShown = true }
-        when (item) {
-            is IntRange -> TimeRow(clock(start)) { GapCard(item) { onOpen(SheetRequest(Kind.Todo, day = day, minute = item.first)) } }
-            is Entry.Meeting -> TimeRow(clock(start)) {
-                if (item == next) NextClassCard(item.c, state, nowMinute) { onOpen(SheetRequest(Kind.Class, classId = item.c.id)) }
-                else ClassCard(item.c, state, past(item)) { onOpen(SheetRequest(Kind.Class, classId = item.c.id)) }
-            }
-            is Entry.Work -> TimeRow(clock(start)) {
-                val during = if (item.kind == Kind.Todo) item.w.planned(zone)?.let { r -> classDuring(classes, day, r.first, r.last + 1) }?.let { state.subject(it.subjectId)?.short } else null
-                WorkCard(item.w, state, zone, now, past(item), actions, onOpen, during)
+        val inside = held.filterValues { it == item }.keys.toList()
+        when {
+            item is IntRange -> TimeRow(clock(start)) { GapCard(item) { onOpen(SheetRequest(Kind.Todo, day = day, minute = item.first)) } }
+            inside.isEmpty() -> TimeRow(clock(start)) { Card(item as Entry) }
+            else -> Column(
+                // the frame's lines run around the to-do and what it holds, right of the time column
+                Modifier.alpha(if (past(item as Entry)) 0.6f else 1f).drawBehind {
+                    val x = (TimeWidth + 8.dp).toPx()
+                    val edge = 2.dp.toPx()
+                    drawRoundRect(TodoFrame, topLeft = Offset(x + edge / 2, edge / 2), size = Size(size.width - x - edge, size.height - edge), cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(edge))
+                }.padding(bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TimeRow(clock(start)) { Card(item, framed = true) }
+                inside.forEach { e -> TimeRow(clock(e.start!!)) { Box(Modifier.padding(horizontal = 6.dp)) { Card(e) } } }
             }
         }
     }
@@ -171,6 +187,8 @@ private fun DayStrip(monday: LocalDate, day: LocalDate, today: LocalDate, has: (
     }
 }
 
+private val TimeWidth = 64.dp
+
 @Composable
 private fun TimeRow(time: String, content: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,7 +196,7 @@ private fun TimeRow(time: String, content: @Composable () -> Unit) {
             time,
             style = MaterialTheme.typography.labelSmall,
             color = AkColor.Muted,
-            modifier = Modifier.width(64.dp).padding(top = 14.dp),
+            modifier = Modifier.width(TimeWidth).padding(top = 14.dp),
             maxLines = 1,
             softWrap = false,
         )
@@ -230,7 +248,7 @@ private fun NextClassCard(c: ClassTime, state: AkadiState, nowMinute: Int, onOpe
 }
 
 @Composable
-private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant, past: Boolean, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit, during: String? = null) {
+private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant, past: Boolean, actions: ScheduleActions, onOpen: (SheetRequest) -> Unit, framed: Boolean = false) {
     val subject = w.subjectId?.let(state::subject)
     val time = w.startMinute(zone)?.let { s -> clock(s) + (w.lengthMinutes?.let { "–" + clock(s + it) } ?: "") }
     val open = { onOpen(SheetRequest(w.kind, workId = w.id)) }
@@ -250,35 +268,30 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
         }
         else -> {
             val todo = w.kind == Kind.Todo
-            // To-dos and assignments are white cards edged in their kind's colour, as on the Week board.
+            // To-dos and assignments are white cards edged in their kind's colour, as on the Week board;
+            // a to-do framing others is just the top of its frame.
             Surface(
                 onClick = open,
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
+                color = if (framed) Color.Transparent else Color.White,
                 contentColor = w.kind.onColor,
-                border = BorderStroke(2.dp, w.kind.color),
-                modifier = Modifier.fillMaxWidth().alpha(if (past || w.done) 0.6f else 1f),
+                border = if (framed) null else BorderStroke(2.dp, w.kind.color),
+                modifier = Modifier.fillMaxWidth().alpha(if (!framed && (past || w.done)) 0.6f else if (framed && w.done) 0.6f else 1f),
             ) {
                 Row(Modifier.heightIn(min = 52.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(w.done, { actions.toggle(w.id, it) }, Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not done" else "done"}" }, colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse, uncheckedColor = w.kind.onColor))
                     Column(Modifier.weight(1f)) {
                         StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, w.kind.onColor)
                         Text(
-                            buildAnnotatedString {
-                                append(
-                                    listOfNotNull(
-                                        subject?.short,
-                                        when {
-                                            // over several days: say which ("Today–Thu 2:30 PM"), not "due today"
-                                            w.lastDay(zone) != w.dueDay(zone) -> whenText(w, zone, now.atZone(zone).toLocalDate())
-                                            todo -> time?.let { "planned $it" } ?: "To-do"
-                                            else -> "due ${time ?: "today"}"
-                                        },
-                                    ).joinToString(" · "),
-                                )
-                                // planned during a class: say which, in the clash red
-                                if (during != null) withStyle(SpanStyle(color = Color(0xFF8C1D18), fontWeight = FontWeight.SemiBold)) { append(" · during $during") }
-                            },
+                            listOfNotNull(
+                                subject?.short,
+                                when {
+                                    // over several days: say which ("Today–Thu 2:30 PM"), not "due today"
+                                    w.lastDay(zone) != w.dueDay(zone) -> whenText(w, zone, now.atZone(zone).toLocalDate())
+                                    todo -> time?.let { "planned $it" } ?: "To-do"
+                                    else -> "due ${time ?: "today"}"
+                                },
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = w.kind.onColor.copy(alpha = 0.75f),
                         )
