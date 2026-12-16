@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.core.animateFloatAsState
 import com.akadi.studenthub.ui.components.slideInFrom
 import com.akadi.studenthub.ui.components.animationsOff
 import androidx.compose.ui.unit.Dp
@@ -144,7 +146,7 @@ fun ScheduleScreen(
             }),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Header(view, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
+            Header(view, adding = sheet != null, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
             val title = when (view) {
                 View.Upcoming -> "Upcoming"
                 View.Day -> "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())}, ${day.format(MONTH_DAY)}"
@@ -194,7 +196,7 @@ private fun weekTitle(monday: LocalDate): String {
 }
 
 @Composable
-private fun Header(view: View, onView: (View) -> Unit, onAdd: () -> Unit) {
+private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = RoundedCornerShape(50), color = AkColor.Surface, modifier = Modifier.weight(1f, fill = false)) {
             // the dark pill glides to the picked tab, overshooting a little
@@ -234,7 +236,9 @@ private fun Header(view: View, onView: (View) -> Unit, onAdd: () -> Unit) {
             contentColor = AkColor.OnPrimary,
             modifier = Modifier.size(56.dp).shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = AkColor.Primary, spotColor = AkColor.Primary),
         ) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, contentDescription = "Add a class, assignment, exam or to-do") }
+            // the + turns a little past a quarter into a × while the add sheet is open
+            val turn by animateFloatAsState(if (adding) 135f else 0f, if (animationsOff()) snap() else spring(dampingRatio = 0.55f, stiffness = 400f), label = "addTurn")
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, contentDescription = "Add a class, assignment, exam or to-do", modifier = Modifier.rotate(turn)) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.components.settleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -193,7 +194,7 @@ private fun FolderTabs(tabs: List<Kind>, open: Kind, onPick: (Kind) -> Unit) {
     Layout(
         content = {
             tabs.forEachIndexed { i, k ->
-                FolderTab(k, k == open, fillLeft = i > 0, fillRight = i < tabs.lastIndex) { onPick(k) }
+                Box(Modifier.settleIn(i)) { FolderTab(k, k == open, fillLeft = i > 0, fillRight = i < tabs.lastIndex) { onPick(k) } }
             }
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
