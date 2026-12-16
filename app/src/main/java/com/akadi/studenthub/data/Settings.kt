@@ -42,6 +42,9 @@ class Settings(private val prefs: SharedPreferences) {
     /** 1 once the student has held a Home card, so the tip about it stops showing. */
     var homeEditSeen by pref("home_edit_seen", 0)
 
+    /** 1 once Android 13+ asked about notifications for class reminders, so saving a class doesn't ask again. */
+    var notifyAsked by pref("notify_asked", 0)
+
     val textScale get() = TEXT_SCALES[textSize.coerceIn(TEXT_SCALES.indices)]
 
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))
