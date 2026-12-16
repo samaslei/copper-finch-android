@@ -1,12 +1,16 @@
 package com.akadi.studenthub.data.sync
 
+import com.akadi.studenthub.data.daysFromColumn
+import com.akadi.studenthub.data.local.ClassTimeEntity
 import com.akadi.studenthub.data.local.FocusSessionEntity
 import com.akadi.studenthub.data.local.SubjectEntity
 import com.akadi.studenthub.data.local.SubjectGradeEntity
 import com.akadi.studenthub.data.local.TermEntity
 import com.akadi.studenthub.data.local.WorkItemEntity
+import com.akadi.studenthub.data.toColumn
 import com.akadi.studenthub.grading.Semester
 import com.akadi.studenthub.ui.shapes.SubjectShape
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,6 +46,7 @@ private fun row(vararg pairs: Pair<String, Any?>) = buildJsonObject {
             null -> JsonNull
             is Boolean -> JsonPrimitive(v)
             is Number -> JsonPrimitive(v)
+            is JsonArray -> v
             else -> JsonPrimitive(v.toString())
         })
     }
@@ -154,6 +159,7 @@ internal val WORK_ITEMS = SyncTable<WorkItemEntity>(
             "work_uuid" to it.workUuid, "subject_uuid" to it.subjectUuid, "item_type" to it.itemType,
             "title" to it.title, "description" to it.description, "due_date" to it.dueDate, "due_at" to it.dueAt,
             "status" to it.status, "completed_at" to it.completedAt,
+            "end_date" to it.endDate, "length_minutes" to it.lengthMinutes,
             "created_at" to it.createdAt, "updated_at" to it.updatedAt, "archived_at" to it.archivedAt,
         )
     },
@@ -163,7 +169,9 @@ internal val WORK_ITEMS = SyncTable<WorkItemEntity>(
             title = j.need("title"), description = j.str("description"), dueDate = j.str("due_date"),
             dueAt = j.time("due_at"), status = j.need("status"), completedAt = j.time("completed_at"),
             createdAt = j.time("created_at")!!, updatedAt = j.time("updated_at")!!, archivedAt = j.time("archived_at"),
-            endDate = existing?.endDate, lengthMinutes = existing?.lengthMinutes,
+            // A server without these columns yet leaves them out; keep this phone's values then.
+            endDate = if ("end_date" in j) j.str("end_date") else existing?.endDate,
+            lengthMinutes = if ("length_minutes" in j) j.int("length_minutes") else existing?.lengthMinutes,
         )
     },
 )
@@ -192,3 +200,29 @@ internal val FOCUS_SESSIONS = SyncTable<FocusSessionEntity>(
         )
     },
 )
+
+/** The server's "no reminder" is null; this phone stores it as 0. */
+internal val CLASS_TIMES = SyncTable<ClassTimeEntity>(
+    "class_times", "class_uuid", { it.classUuid }, { it.updatedAt },
+    toJson = {
+        row(
+            "class_uuid" to it.classUuid, "subject_uuid" to it.subjectUuid,
+            "days" to JsonArray(daysFromColumn(it.days).sorted().map { d -> JsonPrimitive(d.value) }),
+            "start_minute" to it.startMinute, "length_minutes" to it.lengthMinutes, "room" to it.room,
+            "remind_minutes" to it.remindMinutes.takeIf { m -> m > 0 }?.coerceAtMost(SERVER_REMIND_MAX),
+            "created_at" to it.createdAt, "updated_at" to it.updatedAt, "archived_at" to it.archivedAt,
+        )
+    },
+    fromJson = { j, _ ->
+        val days = daysFromColumn((j["days"] as JsonArray).joinToString(",") { it.jsonPrimitive.content })
+        ClassTimeEntity(
+            classUuid = j.need("class_uuid"), subjectUuid = j.need("subject_uuid"), days = days.toColumn(),
+            startMinute = j.int("start_minute")!!, lengthMinutes = j.int("length_minutes")!!, room = j.str("room"),
+            remindMinutes = j.int("remind_minutes") ?: 0,
+            createdAt = j.time("created_at")!!, updatedAt = j.time("updated_at")!!, archivedAt = j.time("archived_at"),
+        )
+    },
+)
+
+/** The longest reminder the server takes; longer ones are sent as this. */
+private const val SERVER_REMIND_MAX = 120

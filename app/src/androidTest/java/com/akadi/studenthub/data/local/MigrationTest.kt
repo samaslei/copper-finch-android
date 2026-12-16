@@ -85,4 +85,27 @@ class MigrationTest {
             }
         }
     }
+
+    @Test
+    fun version8KeepsClassTimesLive() {
+        helper.createDatabase("m8.db", 7).use {
+            it.execSQL(
+                "INSERT INTO terms (term_uuid, setup_uuid, name, state, is_current, created_at, updated_at) " +
+                    "VALUES ('t1', 's', '1st Sem 2026–27', 'active', 1, 'x', 'x')",
+            )
+            it.execSQL(
+                "INSERT INTO subjects (subject_uuid, term_uuid, name, units, position, shape, created_at, updated_at) " +
+                    "VALUES ('s1', 't1', 'Calc', '3.00', 0, 'Clover', 'x', 'x')",
+            )
+            it.execSQL(
+                "INSERT INTO class_times (class_uuid, subject_uuid, days, start_minute, length_minutes, remind_minutes, created_at, updated_at) " +
+                    "VALUES ('c1', 's1', '1,3', 540, 90, 10, 'x', 'x')",
+            )
+        }
+        helper.runMigrationsAndValidate("m8.db", 8, true).use { db ->
+            db.query("SELECT days, archived_at FROM class_times").use { c ->
+                c.moveToFirst(); assertEquals("1,3", c.getString(0)); assertEquals(true, c.isNull(1))
+            }
+        }
+    }
 }

@@ -194,7 +194,7 @@ class RoomAkadiRepository(
         uuid
     }
 
-    override suspend fun deleteClassTime(id: String) = dao.deleteClassTime(id)
+    override suspend fun deleteClassTime(id: String) = dao.deleteClassTime(id, now())
 
     override suspend fun clearAll() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
