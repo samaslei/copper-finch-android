@@ -327,9 +327,10 @@ private fun BlockView(
                 onClick = { onOpen(SheetRequest(w.kind, workId = w.id)) },
                 enabled = visible,
                 shape = shape,
-                color = when (w.kind) { Kind.Exam -> AkColor.KindExam; Kind.Assignment -> Color.White; else -> Color.Transparent },
-                contentColor = if (w.kind == Kind.Exam) AkColor.OnKindExam else if (w.kind == Kind.Todo) AkColor.Muted else AkColor.Ink,
-                border = when (w.kind) { Kind.Assignment -> BorderStroke(1.5.dp, AkColor.Ink); Kind.Todo -> BorderStroke(1.5.dp, AkColor.Muted); else -> null },
+                // Each kind wears its own colour, as on Show only; work keeps a thin edge so it never reads as a class.
+                color = w.kind.color,
+                contentColor = w.kind.onColor,
+                border = if (w.kind == Kind.Exam) null else BorderStroke(1.5.dp, w.kind.onColor),
                 modifier = base.alpha(if (w.done) 0.45f else 1f).semantics { contentDescription = "$label: ${w.title}, $dayText, $time" + if (w.done) ", done" else "" },
             ) {
                 Column(Modifier.padding(horizontal = BlockPad, vertical = BlockPad)) {
