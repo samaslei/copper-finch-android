@@ -355,7 +355,7 @@ private fun SubjectTile(subject: Subject, onClick: () -> Unit, modifier: Modifie
         }
         Text(subject.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
         val extra = if (subject.status == SubjectState.MidtermOnly) " · midterm only" else ""
-        Text(listOf(subject.code, "${subject.units} units").filter { it.isNotEmpty() }.joinToString(" · ") + extra, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        Text(listOf(subject.code, "${subject.units} units").filter { it.isNotBlank() }.joinToString(" · ") + extra, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
         Spacer(Modifier.weight(1f))
         Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
     }
