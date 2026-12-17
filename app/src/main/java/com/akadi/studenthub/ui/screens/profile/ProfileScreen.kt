@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import kotlinx.coroutines.delay
 import com.akadi.studenthub.ui.components.animationsOff
 import androidx.compose.ui.draw.rotate
@@ -202,13 +204,13 @@ fun ProfileScreen(
                 Row2("Passing grade", "3.00")
             }
             val w = settings.midtermWeight
-            Counter(
+            Box(Modifier.coachTarget(Target.Weights)) { Counter(
                 "Default weights", "$w / ${100 - w}", "Less midterm weight", "More midterm weight",
                 canLess = w > 0, canMore = w < 100,
                 onLess = { settings.midtermWeight = w - 5; coach(CoachEvent.SettingChanged) }, onMore = { settings.midtermWeight = w + 5; coach(CoachEvent.SettingChanged) },
                 note = "Midterm / final for new subjects. Each subject can still change its own.",
                 color = Color.White,
-            )
+            ) }
         }
 
         Group("Sound") {

@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.animationsOff
 import com.akadi.studenthub.ui.components.riseIn
 import androidx.activity.compose.BackHandler
@@ -118,7 +120,7 @@ fun HomeScreen(
                     note = if (showAll) "${state.terms.size} semesters · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
                     hint = gwaHint(active),
                     onToggle = { allTerms = 1 - allTerms; coach(CoachEvent.ScopeChanged) },
-                    modifier = m,
+                    modifier = m.coachTarget(Target.Gwa),
                 )
             }
             HomeCard.Streak -> StreakTile(focusStreak(state.focusSessions, zone, today, Instant.now()), onClick = onStartFocus, modifier = m)

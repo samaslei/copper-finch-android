@@ -33,6 +33,12 @@ import com.akadi.studenthub.ui.screens.start.CoachPlace
 import com.akadi.studenthub.ui.screens.start.CoachEvent
 import com.akadi.studenthub.ui.screens.start.CoachCard
 import com.akadi.studenthub.ui.screens.start.CoachWelcome
+import com.akadi.studenthub.ui.screens.start.CoachLock
+import com.akadi.studenthub.ui.screens.start.CoachTargets
+import com.akadi.studenthub.ui.screens.start.LocalCoachTargets
+import com.akadi.studenthub.ui.screens.start.COACH_UI
+import com.akadi.studenthub.ui.screens.start.coachPart
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.data.sync.sendFeedback
 import com.akadi.studenthub.data.sync.deleteAccount
 import kotlinx.coroutines.delay
@@ -183,10 +189,24 @@ fun AkadiApp(
         }
     }
 
-    CompositionLocalProvider(LocalCoach provides coach, LocalSfx provides sfx) {
+    // While a step runs, the screen is held to it: its control is ringed and other taps wait.
+    val coachTargets = remember { CoachTargets() }
+    val coachStep = COACH_STEPS.getOrNull(stepIndex)
+    val coachPartAt = coachStep?.let { coachPart(it, coachTargets.present) }
+    val held = coachPartAt?.let { coachStep.parts[it].targets }
+    val heldNote = "Finish this step first, or tap Skip step."
+    val onHeld: () -> Unit = {
+        if (snackbar.currentSnackbarData?.visuals?.message != heldNote) scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(heldNote)
+        }
+    }
+
+    CompositionLocalProvider(LocalCoach provides coach, LocalSfx provides sfx, LocalCoachTargets provides coachTargets) {
+    CoachLock(coachTargets, held, onHeld) {
     Scaffold(
         containerColor = AkColor.Bg,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.coachTarget(COACH_UI)) },
         bottomBar = {
             if (showBar) {
                 InkPillBar(
@@ -345,6 +365,7 @@ fun AkadiApp(
                             vm.saveClassTime(id, input) {
                                 done()
                                 sfx(Sfx.Save)
+                                coach(CoachEvent.ClassSaved)
                                 // Ask once, when a saved class first has a reminder to show.
                                 if (input.remindMinutes > 0 && settings.notifyAsked == 0 && ClassReminders.needsPermission(context)) {
                                     settings.notifyAsked = 1
@@ -415,6 +436,7 @@ fun AkadiApp(
             ) { i ->
                 CoachCard(
                     i,
+                    part = if (i == stepIndex) coachPartAt ?: 0 else 0,
                     onShowMe = {
                         val current = data?.currentOrNull
                         val subjects = current?.subjects.orEmpty()
@@ -447,6 +469,7 @@ fun AkadiApp(
                 onDismiss = { newTerm = false },
             )
         }
+    }
     }
     }
 }
