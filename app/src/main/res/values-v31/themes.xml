@@ -1,0 +1,10 @@
+<resources>
+    <!-- Window theme only; all in-app styling comes from Compose (ui/theme). -->
+    <style name="Theme.Akadi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cf_bg</item>
+        <item name="android:statusBarColor">@color/cf_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- the system splash shows the app icon on copper, and the in-app intro carries on from it -->
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+    </style>
+</resources>
