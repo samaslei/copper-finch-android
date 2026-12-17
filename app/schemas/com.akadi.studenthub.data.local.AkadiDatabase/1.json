@@ -1,0 +1,297 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "a9314e85fe1c3bf703d446633d171df8",
+    "entities": [
+      {
+        "tableName": "terms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`term_uuid` TEXT NOT NULL, `setup_uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `starts_on` TEXT, `ends_on` TEXT, `state` TEXT NOT NULL, `is_current` INTEGER NOT NULL, `school_year_start` INTEGER, `semester` TEXT, `created_at` TEXT NOT NULL, `updated_at` TEXT NOT NULL, `archived_at` TEXT, PRIMARY KEY(`term_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "termUuid",
+            "columnName": "term_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "setupUuid",
+            "columnName": "setup_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsOn",
+            "columnName": "starts_on",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "endsOn",
+            "columnName": "ends_on",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isCurrent",
+            "columnName": "is_current",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "schoolYearStart",
+            "columnName": "school_year_start",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "semester",
+            "columnName": "semester",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivedAt",
+            "columnName": "archived_at",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "term_uuid"
+          ]
+        }
+      },
+      {
+        "tableName": "subjects",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`subject_uuid` TEXT NOT NULL, `term_uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `code` TEXT, `units` TEXT NOT NULL, `position` INTEGER NOT NULL, `shape` TEXT NOT NULL, `created_at` TEXT NOT NULL, `updated_at` TEXT NOT NULL, `archived_at` TEXT, PRIMARY KEY(`subject_uuid`), FOREIGN KEY(`term_uuid`) REFERENCES `terms`(`term_uuid`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "subjectUuid",
+            "columnName": "subject_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "termUuid",
+            "columnName": "term_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "code",
+            "columnName": "code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "units",
+            "columnName": "units",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shape",
+            "columnName": "shape",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivedAt",
+            "columnName": "archived_at",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "subject_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_subjects_term_uuid",
+            "unique": false,
+            "columnNames": [
+              "term_uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_subjects_term_uuid` ON `${TABLE_NAME}` (`term_uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "terms",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "term_uuid"
+            ],
+            "referencedColumns": [
+              "term_uuid"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "subject_grades",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`grade_uuid` TEXT NOT NULL, `subject_uuid` TEXT NOT NULL, `grade_status` TEXT NOT NULL, `midterm_grade` TEXT, `final_grade` TEXT, `midterm_weight` TEXT, `final_weight` TEXT, `inc_period` TEXT, `inc_resolved_at` TEXT, `inc_resolved_grade` TEXT, `drp_at` TEXT, `created_at` TEXT NOT NULL, `updated_at` TEXT NOT NULL, `archived_at` TEXT, PRIMARY KEY(`grade_uuid`), FOREIGN KEY(`subject_uuid`) REFERENCES `subjects`(`subject_uuid`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "gradeUuid",
+            "columnName": "grade_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjectUuid",
+            "columnName": "subject_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gradeStatus",
+            "columnName": "grade_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "midtermGrade",
+            "columnName": "midterm_grade",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "finalGrade",
+            "columnName": "final_grade",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "midtermWeight",
+            "columnName": "midterm_weight",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "finalWeight",
+            "columnName": "final_weight",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "incPeriod",
+            "columnName": "inc_period",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "incResolvedAt",
+            "columnName": "inc_resolved_at",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "incResolvedGrade",
+            "columnName": "inc_resolved_grade",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "drpAt",
+            "columnName": "drp_at",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivedAt",
+            "columnName": "archived_at",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "grade_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_subject_grades_subject_uuid",
+            "unique": false,
+            "columnNames": [
+              "subject_uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_subject_grades_subject_uuid` ON `${TABLE_NAME}` (`subject_uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "subjects",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "subject_uuid"
+            ],
+            "referencedColumns": [
+              "subject_uuid"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a9314e85fe1c3bf703d446633d171df8')"
+    ]
+  }
+}

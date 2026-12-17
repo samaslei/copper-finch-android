@@ -1,0 +1,448 @@
+package com.akadi.studenthub.ui.navigation
+
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.akadi.studenthub.data.sync.settledChanges
+import com.akadi.studenthub.ui.screens.home.accountLabel
+import kotlin.time.Duration.Companion.seconds
+import com.akadi.studenthub.ui.screens.profile.SignInSheet
+import com.akadi.studenthub.ui.screens.start.CoachAccount
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
+import com.akadi.studenthub.ui.components.Celebration
+import com.akadi.studenthub.ui.components.LocalSfx
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.rememberSfx
+import com.akadi.studenthub.data.SubjectState
+import com.akadi.studenthub.ui.screens.start.nextCoachStep
+import com.akadi.studenthub.ui.screens.start.LocalCoach
+import com.akadi.studenthub.ui.screens.start.COACH_STEPS
+import com.akadi.studenthub.ui.screens.start.CoachPlace
+import com.akadi.studenthub.ui.screens.start.CoachEvent
+import com.akadi.studenthub.ui.screens.start.CoachCard
+import com.akadi.studenthub.ui.screens.start.CoachWelcome
+import com.akadi.studenthub.data.sync.sendFeedback
+import com.akadi.studenthub.data.sync.deleteAccount
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.akadi.studenthub.BuildConfig
+import com.akadi.studenthub.ui.whatsnew.WhatsNewDialog
+import com.akadi.studenthub.ui.whatsnew.unseen
+import com.akadi.studenthub.data.AkadiState
+import com.akadi.studenthub.data.AkadiUiState
+import com.akadi.studenthub.data.AkadiViewModel
+import com.akadi.studenthub.data.NewSubject
+import com.akadi.studenthub.ui.screens.schedule.ScheduleActions
+import com.akadi.studenthub.ui.screens.focus.FocusActions
+import com.akadi.studenthub.ui.screens.focus.FocusScreen
+import com.akadi.studenthub.ui.screens.profile.ProfileScreen
+import com.akadi.studenthub.AkadiApplication
+import androidx.compose.ui.platform.LocalContext
+import com.akadi.studenthub.ui.screens.schedule.ScheduleScreen
+import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
+import com.akadi.studenthub.ui.screens.start.EmptyState
+import com.akadi.studenthub.ui.screens.start.LoadingState
+import com.akadi.studenthub.ui.screens.start.NewTermSheet
+import com.akadi.studenthub.ui.screens.start.NoSubjectsState
+import com.akadi.studenthub.ui.screens.start.NoTermState
+import com.akadi.studenthub.ui.shapes.SubjectShape
+import com.akadi.studenthub.ui.screens.home.HomeScreen
+import com.akadi.studenthub.ui.screens.home.HomeLayout
+import com.akadi.studenthub.ui.screens.subject.SubjectActions
+import com.akadi.studenthub.ui.screens.subject.SubjectScreen
+import com.akadi.studenthub.ui.screens.subjects.SubjectsScreen
+import com.akadi.studenthub.ui.theme.AkColor
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.akadi.studenthub.reminders.ClassReminders
+
+private const val SUBJECT_ROUTE = "subject/{id}"
+private const val ADD_SUBJECT_ROUTE = "subjects/new"
+private const val EDIT_SUBJECT_ROUTE = "subject/{id}/edit"
+private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE, EDIT_SUBJECT_ROUTE)
+private val SLIDE = tween<IntOffset>(300, easing = FastOutSlowInEasing)
+private val RISE = tween<IntOffset>(280, easing = FastOutSlowInEasing)
+
+private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+fun AkadiApp(
+    vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory),
+    openRoute: String? = null,
+    onOpened: () -> Unit = {},
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val current = backStackEntry?.destination
+    val uiState by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var newTerm by rememberSaveable { mutableStateOf(false) }
+    val showBar = current?.route !in NO_BAR
+    val openSubject: (String) -> Unit = { navController.navigate("subject/$it") }
+    val addSubject: () -> Unit = { navController.navigate(ADD_SUBJECT_ROUTE) }
+    val container = (LocalContext.current.applicationContext as AkadiApplication).container
+    val settings = container.settings
+    val account = container.account
+    val sync = container.sync
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // Refused or not, reminders keep being scheduled; they just aren't shown.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Auto sync: when the app opens or comes back, right after signing in, and a few seconds after any change.
+    val userId = account.session?.userId
+    val canSync = userId != null && sync.configured
+    LifecycleStartEffect(userId) {
+        if (canSync) scope.launch { sync.run() }
+        onStopOrDispose {}
+    }
+    LaunchedEffect(userId) { if (canSync) vm.state.settledChanges(3.seconds).collect { sync.run() } }
+
+    LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
+
+    val sfx = rememberSfx { settings.sound }
+    var celebrate by remember { mutableStateOf(false) }
+
+    // The guide: a welcome, then steps the student does in the app itself, each done when its event happens.
+    val guideOn = settings.tourDone == 0
+    if (guideOn && settings.tourStep == 0) {
+        CoachWelcome(onStart = { settings.tourStep = 1 }, onSkip = { settings.tourDone = 1 })
+        return
+    }
+    // What's new: after an update, once the guide is done. A new install's guide covers it, so mark it seen.
+    LaunchedEffect(guideOn) { if (guideOn) settings.seenVersion = BuildConfig.VERSION_CODE }
+    val news = if (guideOn) emptyList() else unseen(settings.seenVersion, BuildConfig.VERSION_CODE)
+    if (news.isNotEmpty()) WhatsNewDialog(news) { settings.seenVersion = BuildConfig.VERSION_CODE }
+
+    val data = (uiState as? AkadiUiState.Ready)?.data
+    val stepIndex = if (guideOn) settings.tourStep - 1 else -1
+    val endGuide = { finished: Boolean ->
+        settings.tourDone = 1
+        settings.tourStep = 0
+        if (finished) scope.launch { snackbar.showSnackbar("That's the guide done. Replay it from Profile any time.") }
+    }
+    LaunchedEffect(stepIndex, data) {
+        if (stepIndex !in COACH_STEPS.indices) return@LaunchedEffect
+        val next = nextCoachStep(stepIndex, data)
+        if (next != stepIndex) settings.tourStep = next + 1
+    }
+    // After the last step: offer an account, unless the student already has one.
+    if (stepIndex >= COACH_STEPS.size) {
+        var signingUp by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(account.session) { if (account.session != null) endGuide(true) }
+        CoachAccount(account.configured, onCreate = { signingUp = true }, onNotNow = { endGuide(true) })
+        if (signingUp) SignInSheet(account, onDismiss = { signingUp = false })
+        return
+    }
+    val coach: (CoachEvent) -> Unit = { event ->
+        if (COACH_STEPS.getOrNull(stepIndex)?.event == event) {
+            settings.tourStep = stepIndex + 2
+            // After the action's own sound, as the next card slides up.
+            scope.launch { delay(300); sfx(Sfx.Blip) }
+        }
+    }
+
+    CompositionLocalProvider(LocalCoach provides coach, LocalSfx provides sfx) {
+    Scaffold(
+        containerColor = AkColor.Bg,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (showBar) {
+                InkPillBar(
+                    selected = Destination.entries.firstOrNull { d -> current?.hierarchy?.any { it.route == d.route } == true },
+                    onOpen = { if (current?.hierarchy?.any { r -> r.route == it.route } != true) sfx(Sfx.Tap); navController.openTab(it) },
+                )
+            }
+        },
+    ) { padding ->
+        val ready = uiState as? AkadiUiState.Ready
+        val state = ready?.data
+
+        val noTerm = @Composable {
+            NoTermState(
+                onStartTerm = { newTerm = true },
+                onLoadSample = if (BuildConfig.DEBUG) vm::loadSample else null,
+            )
+        }
+
+        /** Shows [content] once records load and a term exists; otherwise the matching state. */
+        @Composable
+        fun WithTerm(needSubjects: Boolean, archiveOk: Boolean = false, content: @Composable (AkadiState) -> Unit) {
+            when {
+                uiState is AkadiUiState.Loading -> LoadingState()
+                uiState is AkadiUiState.Failed -> EmptyState(
+                    shape = SubjectShape.Sunny,
+                    title = "Something went wrong",
+                    body = (uiState as AkadiUiState.Failed).message + " Your data is still on this phone.",
+                    action = "Try again",
+                    onAction = { navController.navigate(Destination.Home.route) { popUpTo(0) } },
+                )
+                state == null -> noTerm()
+                archiveOk && state.terms.isNotEmpty() && state.currentOrNull?.subjects?.isEmpty() != true -> content(state)
+                state.currentOrNull == null -> noTerm()
+                needSubjects && state.current.subjects.isEmpty() -> NoSubjectsState(state.current, onAddSubject = addSubject)
+                else -> content(state)
+            }
+        }
+
+        Column(Modifier.padding(padding)) {
+        NavHost(
+            navController = navController,
+            startDestination = Destination.Home.route,
+            modifier = Modifier.weight(1f),
+            // Subject screens slide in from the right over a list that eases back; a new tab rises in as the capsule glides.
+            enterTransition = {
+                if (targetState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { it } else slideInVertically(RISE) { it / 40 } + fadeIn(tween(280))
+            },
+            exitTransition = {
+                if (targetState.destination.route in NO_BAR) slideOutHorizontally(SLIDE) { -it / 4 } + fadeOut(tween(200)) else fadeOut(tween(150))
+            },
+            popEnterTransition = {
+                if (initialState.destination.route in NO_BAR) slideInHorizontally(SLIDE) { -it / 4 } + fadeIn(tween(200)) else fadeIn(tween(200))
+            },
+            popExitTransition = { if (initialState.destination.route in NO_BAR) slideOutHorizontally(SLIDE) { it } else fadeOut(tween(150)) },
+        ) {
+            composable(Destination.Home.route) {
+                WithTerm(needSubjects = true) { s ->
+                    HomeScreen(
+                        state = s,
+                        onOpenSubject = openSubject,
+                        onOpenProfile = { navController.openTab(Destination.Profile) },
+                        onStartFocus = { navController.openTab(Destination.Focus) },
+                        onOpenTasks = { navController.openTab(Destination.Schedule) },
+                        layout = HomeLayout.decode(settings.homeOrder, settings.homeHidden),
+                        onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
+                        editHintSeen = settings.homeEditSeen == 1,
+                        onEditUsed = { settings.homeEditSeen = 1 },
+                        account = accountLabel(userId != null, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
+                    )
+                }
+            }
+            composable(Destination.Subjects.route) {
+                WithTerm(needSubjects = true, archiveOk = true) { s ->
+                    SubjectsScreen(
+                        s,
+                        onOpenSubject = openSubject,
+                        onAddSubject = addSubject,
+                        onNewTerm = { newTerm = true },
+                        onFinishTerm = { vm.finishTerm(it); sfx(Sfx.Finish); celebrate = true },
+                        onSetDates = { id, start, end -> vm.setTermDates(id, start, end); coach(CoachEvent.DatesSaved) },
+                    )
+                }
+            }
+            composable(ADD_SUBJECT_ROUTE) {
+                WithTerm(needSubjects = false) { s ->
+                    val term = s.current
+                    AddSubjectScreen(
+                        termLabel = term.label,
+                        initial = NewSubject("", weights = settings.weights),
+                        others = term.subjects,
+                        onAdd = { input ->
+                            vm.addSubject(term.id, input) { id ->
+                                sfx(Sfx.Save)
+                                coach(CoachEvent.SubjectAdded)
+                                navController.navigate("subject/$id") { popUpTo(ADD_SUBJECT_ROUTE) { inclusive = true } }
+                            }
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
+            composable(SUBJECT_ROUTE) { entry ->
+                WithTerm(needSubjects = false, archiveOk = true) { s ->
+                    SubjectScreen(
+                        state = s,
+                        startId = entry.arguments?.getString("id").orEmpty(),
+                        actions = SubjectActions(
+                            setMidterm = { id, grade -> vm.setMidterm(id, grade); if (grade != null) { sfx(Sfx.Save); coach(CoachEvent.GradeSet) } },
+                            setFinal = { id, grade -> vm.setFinal(id, grade); if (grade != null) { sfx(Sfx.Save); coach(CoachEvent.GradeSet) } },
+                            resolveInc = vm::resolveInc,
+                            setWeights = vm::setWeights,
+                            setDropped = vm::setDropped,
+                            edit = { navController.navigate("subject/$it/edit") },
+                            delete = { vm.deleteSubject(it) { navController.popBackStack() }; sfx(Sfx.Delete) },
+                            saveScores = vm::saveScores,
+                            useScoreGrades = { id, mid, fin -> vm.useScoreGrades(id, mid, fin); sfx(Sfx.Save) },
+                        ),
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
+            composable(EDIT_SUBJECT_ROUTE) { entry ->
+                WithTerm(needSubjects = false, archiveOk = true) { s ->
+                    val subject = s.subject(entry.arguments?.getString("id").orEmpty())
+                    if (subject != null) {
+                        AddSubjectScreen(
+                            termLabel = s.termOf(subject.id)?.label.orEmpty(),
+                            initial = NewSubject(subject.name, subject.code, subject.units, subject.shape, subject.weights),
+                            editing = true,
+                            others = s.termOf(subject.id)?.subjects.orEmpty().filter { it.id != subject.id },
+                            onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack(); sfx(Sfx.Save) } },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                }
+            }
+            composable(Destination.Schedule.route) {
+                if (state == null) LoadingState() else ScheduleScreen(
+                    state,
+                    ScheduleActions(
+                        toggle = { id, done ->
+                            vm.setWorkDone(id, done)
+                            if (done) {
+                                sfx(Sfx.Tick); coach(CoachEvent.WorkTicked)
+                                // a mis-tap is one tap from undone
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    if (snackbar.showSnackbar("Marked done", actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) { vm.setWorkDone(id, false); sfx(Sfx.Undo) }
+                                }
+                            }
+                        },
+                        saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); sfx(Sfx.Save); coach(CoachEvent.WorkSaved) } },
+                        deleteWork = { vm.deleteWorkItem(it); sfx(Sfx.Delete) },
+                        saveClass = { id, input, done ->
+                            vm.saveClassTime(id, input) {
+                                done()
+                                sfx(Sfx.Save)
+                                // Ask once, when a saved class first has a reminder to show.
+                                if (input.remindMinutes > 0 && settings.notifyAsked == 0 && ClassReminders.needsPermission(context)) {
+                                    settings.notifyAsked = 1
+                                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        },
+                        deleteClass = { vm.deleteClassTime(it); sfx(Sfx.Delete) },
+                    ),
+                )
+            }
+            composable(Destination.Focus.route) {
+                if (state == null) LoadingState() else FocusScreen(
+                    state,
+                    workMinutes = settings.pomodoroMinutes,
+                    breakMinutes = settings.breakMinutes,
+                    actions = FocusActions(
+                        start = { mode, subject ->
+                            vm.startFocus(mode, subject, settings.pomodoroMinutes * 60, settings.breakMinutes * 60)
+                            sfx(Sfx.Start)
+                            coach(CoachEvent.FocusStarted)
+                        },
+                        setRunning = vm::setFocusRunning,
+                        end = vm::endFocus,
+                        setWorkMinutes = { settings.pomodoroMinutes = it },
+                        setBreakMinutes = { settings.breakMinutes = it },
+                    ),
+                )
+            }
+            composable(Destination.Profile.route) {
+                val clearPhone = {
+                    vm.clearAll {
+                        settings.reset()
+                        sync.reset()
+                        scope.launch { account.signOut() }
+                        navController.navigate(Destination.Home.route) { popUpTo(0) }
+                    }
+                }
+                ProfileScreen(
+                    settings, account, sync,
+                    onClearAll = clearPhone,
+                    onDeleteAccount = {
+                        container.api.deleteAccount()
+                        clearPhone()
+                    },
+                    onSendFeedback = { container.api.sendFeedback(it) },
+                    onReplayTour = { settings.tourDone = 0; settings.tourStep = 0 },
+                )
+            }
+        }
+        // After NavHost, so its graph is set before a tapped reminder opens a tab.
+        LaunchedEffect(openRoute) {
+            Destination.entries.firstOrNull { it.route == openRoute }?.let { navController.openTab(it); onOpened() }
+        }
+
+        if (stepIndex in COACH_STEPS.indices) {
+            AnimatedContent(
+                targetState = stepIndex,
+                transitionSpec = {
+                    (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200))) togetherWith
+                        (slideOutVertically(tween(200)) { it } + fadeOut(tween(150)))
+                },
+                label = "coach",
+            ) { i ->
+                CoachCard(
+                    i,
+                    onShowMe = {
+                        val current = data?.currentOrNull
+                        val subjects = current?.subjects.orEmpty()
+                        when (COACH_STEPS[i].place) {
+                            CoachPlace.NewTerm -> if (current == null) newTerm = true else navController.openTab(Destination.Subjects)
+                            CoachPlace.AddSubject -> if (current == null) newTerm = true else addSubject()
+                            CoachPlace.Subject -> subjects.firstOrNull()?.let { openSubject(it.id) } ?: navController.openTab(Destination.Subjects)
+                            CoachPlace.MidtermOnlySubject -> (subjects.firstOrNull { it.status == SubjectState.MidtermOnly } ?: subjects.firstOrNull())
+                                ?.let { openSubject(it.id) } ?: navController.openTab(Destination.Subjects)
+                            CoachPlace.Subjects -> navController.openTab(Destination.Subjects)
+                            CoachPlace.Home -> navController.openTab(Destination.Home)
+                            CoachPlace.Tasks -> navController.openTab(Destination.Schedule)
+                            CoachPlace.Focus -> navController.openTab(Destination.Focus)
+                            CoachPlace.Profile -> navController.openTab(Destination.Profile)
+                        }
+                    },
+                    onSkipStep = { settings.tourStep = i + 2 },
+                    onEnd = { endGuide(false) },
+                )
+            }
+        }
+        }
+
+        if (celebrate) Celebration(onDone = { celebrate = false })
+
+        if (newTerm && state != null) {
+            NewTermSheet(
+                existing = state.terms,
+                onCreate = { key -> vm.createTerm(key) { newTerm = false; coach(CoachEvent.TermCreated) } },
+                onDismiss = { newTerm = false },
+            )
+        }
+    }
+    }
+}

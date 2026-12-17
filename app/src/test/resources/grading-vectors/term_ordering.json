@@ -1,0 +1,50 @@
+[
+  {
+    "id": "term_progression_standard",
+    "description": "Sequential terms in same academic year",
+    "term_a": { "academic_year": "2024-2025", "semester": "1st" },
+    "term_b": { "academic_year": "2024-2025", "semester": "2nd" },
+    "b_is_later_than_a": true
+  },
+  {
+    "id": "term_progression_midyear",
+    "description": "Midyear is later than 2nd semester in the same academic year",
+    "term_a": { "academic_year": "2024-2025", "semester": "2nd" },
+    "term_b": { "academic_year": "2024-2025", "semester": "Midyear" },
+    "b_is_later_than_a": true
+  },
+  {
+    "id": "term_progression_cross_year",
+    "description": "New academic year 1st semester is later than prior year Midyear",
+    "term_a": { "academic_year": "2024-2025", "semester": "Midyear" },
+    "term_b": { "academic_year": "2025-2026", "semester": "1st" },
+    "b_is_later_than_a": true
+  },
+  {
+    "id": "term_progression_earlier",
+    "description": "Prior year is earlier, so not later",
+    "term_a": { "academic_year": "2025-2026", "semester": "1st" },
+    "term_b": { "academic_year": "2024-2025", "semester": "2nd" },
+    "b_is_later_than_a": false
+  },
+  {
+    "id": "term_progression_deleted_term_ignored",
+    "description": "A later term that is soft-deleted does not cause an INC to lapse",
+    "inc_term": { "academic_year": "2024-2025", "semester": "1st" },
+    "all_terms": [
+      { "id": "t1", "academic_year": "2024-2025", "semester": "1st", "deleted_at": null },
+      { "id": "t2", "academic_year": "2025-2026", "semester": "1st", "deleted_at": "2026-01-01T00:00:00Z" }
+    ],
+    "expected_has_later_active_term": false
+  },
+  {
+    "id": "term_progression_active_term_causes_lapse",
+    "description": "A non-deleted later term causes an INC to lapse",
+    "inc_term": { "academic_year": "2024-2025", "semester": "1st" },
+    "all_terms": [
+      { "id": "t1", "academic_year": "2024-2025", "semester": "1st", "deleted_at": null },
+      { "id": "t2", "academic_year": "2025-2026", "semester": "1st", "deleted_at": null }
+    ],
+    "expected_has_later_active_term": true
+  }
+]
