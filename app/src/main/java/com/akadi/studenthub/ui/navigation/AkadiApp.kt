@@ -386,9 +386,13 @@ fun AkadiApp(
                 ProfileScreen(
                     settings, account, sync,
                     onClearAll = clearPhone,
+                    // only this account's space goes; the guest's records stay
                     onDeleteAccount = {
+                        val id = account.session?.userId
                         container.api.deleteAccount()
-                        clearPhone()
+                        runCatching { account.signOut() }
+                        container.spaces.clear(id)
+                        navController.navigate(Destination.Home.route) { popUpTo(0) }
                     },
                     onSendFeedback = { container.api.sendFeedback(it) },
                     onReplayTour = { settings.tourDone = 0; settings.tourStep = 0 },

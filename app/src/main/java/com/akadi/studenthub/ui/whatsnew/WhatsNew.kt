@@ -20,6 +20,15 @@ data class Release(val code: Int, val name: String, val notes: List<String>)
 /** Newest first. When you bump the version in app/build.gradle.kts, add its entry here in plain words. */
 val RELEASES = listOf(
     Release(
+        10_005, "ACN.01.0.005",
+        listOf(
+            "Sync works again, and your class schedule now backs up to your account.",
+            "If Akadi's server ever falls behind the app, sync keeps going and backs up the rest later.",
+            "What you make as a guest stays apart from your account, and comes back when you sign out.",
+            "The tabs at the top of the add and edit sheet fill the full width again.",
+        ),
+    ),
+    Release(
         10_004, "ACN.01.0.004",
         listOf(
             "Schedule: add your classes, see them by Upcoming, Day or Week, and get a reminder before each class.",

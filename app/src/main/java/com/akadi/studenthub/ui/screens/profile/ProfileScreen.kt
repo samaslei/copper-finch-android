@@ -155,6 +155,7 @@ fun ProfileScreen(
                     !sync.configured -> "Sync isn't set up in this build. Your records are on this phone."
                     sync.running -> "Syncing…"
                     sync.error != null -> sync.error!!
+                    sync.waiting > 0 -> "Backed up, except ${sync.waiting} record(s) Akadi's server can't take yet. They're safe on this phone and will back up after its next update."
                     sync.lastSynced != null -> "Backed up · last synced ${syncedAgo(sync.lastSynced!!)}"
                     else -> "Not synced yet."
                 }

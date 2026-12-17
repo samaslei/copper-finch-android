@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data.sync
 
+import com.akadi.studenthub.data.ClassInput
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -36,8 +37,10 @@ import java.time.LocalDate
 private class FakeApi : Http {
     val tables = mutableMapOf<String, MutableMap<String, JsonObject>>()
     val keys = mapOf("terms" to "term_uuid", "subjects" to "subject_uuid", "subject_grades" to "grade_uuid",
-        "work_items" to "work_uuid", "focus_sessions" to "session_uuid")
+        "work_items" to "work_uuid", "focus_sessions" to "session_uuid", "class_times" to "class_uuid")
     var rejectUuid: String? = null
+    /** Acts like the server before schema v1.0.3: no class_times table, no work_items end_date or length_minutes. */
+    var oldServer = false
     var pushes = 0
 
     fun rows(table: String) = tables[table].orEmpty().values
@@ -46,6 +49,7 @@ private class FakeApi : Http {
         assertEquals("Bearer access", headers["Authorization"])
         val path = url.removePrefix("https://api.test")
         val table = path.removePrefix("/api/sync/").substringBefore("?")
+        if (oldServer && table == "class_times") return 404 to """{"data":null}"""
         val store = tables.getOrPut(table) { mutableMapOf() }
         val key = keys.getValue(table)
         if (method == "POST") {
@@ -54,6 +58,11 @@ private class FakeApi : Http {
             if (rows.any { it[key]?.jsonPrimitive?.content == rejectUuid }) return 422 to """{"data":null}"""
             val results = rows.map { row ->
                 val id = row.getValue(key).jsonPrimitive.content
+                val unknown = if (oldServer && table == "work_items") row.keys.filter { it == "end_date" || it == "length_minutes" } else emptyList()
+                if (unknown.isNotEmpty()) return@map buildJsonObject {
+                    put("uuid", id); put("status", "invalid")
+                    put("message", "The record contains columns that cannot be written: ${unknown.sorted().joinToString(", ")}.")
+                }
                 val old = store[id]
                 val newer = old == null || instant(row.str("updated_at")) > instant(old.str("updated_at"))
                 if (newer) store[id] = row
@@ -87,7 +96,7 @@ private class Phone(context: Context, name: String, api: FakeApi, user: String =
             override fun save(session: AuthSession?) = Unit
         },
     )
-    val sync = Sync(AkadiApi("https://api.test", account, api), account, db.dao(), prefs)
+    val sync = Sync(AkadiApi("https://api.test", account, api), account, { db.dao() }, { prefs })
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -98,6 +107,31 @@ class SyncTest {
     private fun phone(name: String, user: String = "user-1") = Phone(context, name, api, user).also { phones += it }
 
     @After fun close() = phones.forEach { it.db.close() }
+
+    @Test
+    fun anOlderServerBacksUpWhatItCanAndTheRestWaitsForIt() = runTest {
+        api.oldServer = true
+        val a = phone("old")
+        a.repo.loadSample()
+        val subject = a.db.dao().allSubjects().first().subjectUuid
+        val today = java.time.LocalDate.now()
+        a.repo.saveClassTime(null, ClassInput(subject, setOf(java.time.DayOfWeek.MONDAY), 480, 90))
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "Read", null, today, endDate = today.plusDays(2)))
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Deadline, "Essay", null, today))
+        a.sync.run()
+        assertNull(a.sync.error) // nothing failed
+        // the old server took the plain assignment; the class and the multi-day to-do wait whole
+        assertEquals(listOf("Essay"), api.rows("work_items").map { it["title"]?.jsonPrimitive?.content })
+        assertEquals(2, a.sync.waiting)
+        assertEquals(today.plusDays(2).toString(), a.db.dao().allWorkItems().first { it.title == "Read" }.endDate)
+
+        api.oldServer = false // the server is updated
+        a.sync.run()
+        assertNull(a.sync.error)
+        assertEquals(0, a.sync.waiting)
+        assertEquals(1, api.rows("class_times").size)
+        assertEquals(today.plusDays(2).toString(), api.rows("work_items").first { it["title"]?.jsonPrimitive?.content == "Read" }["end_date"]?.jsonPrimitive?.content)
+    }
 
     @Test
     fun firstSyncBacksUpGuestRecordsAndRepeatsSendNothing() = runTest {

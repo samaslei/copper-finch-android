@@ -22,7 +22,7 @@ abstract class AkadiDatabase : RoomDatabase() {
     companion object {
         const val NAME = "akadi.db"
 
-        fun create(context: Context): AkadiDatabase =
-            Room.databaseBuilder(context.applicationContext, AkadiDatabase::class.java, NAME).build()
+        fun create(context: Context, name: String = NAME): AkadiDatabase =
+            Room.databaseBuilder(context.applicationContext, AkadiDatabase::class.java, name).build()
     }
 }
