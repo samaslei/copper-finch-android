@@ -338,7 +338,7 @@ private fun ClassForm(
                     modifier = Modifier.weight(1f).semantics { role = Role.Checkbox; selected = on },
                 ) {
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
-                        Text(d.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = d.getDisplayName(TextStyle.FULL, Locale.getDefault()) })
+                        Text(d.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = d.getDisplayName(TextStyle.FULL, Locale.ENGLISH) })
                     }
                 }
             }
@@ -381,7 +381,7 @@ private fun ClassForm(
     if (clash.isNotEmpty()) {
         val text = clash.joinToString(" and ") { c ->
             val name = subjects.firstOrNull { it.id == c.subjectId }?.short ?: "Another class"
-            val shared = c.days.intersect(input.days).sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+            val shared = c.days.intersect(input.days).sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
             "$name on $shared, ${clock(c.startMinute)}–${clock(c.endMinute)}"
         }
         Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFFCE3DF), contentColor = Color(0xFF8C1D18), modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -389,7 +389,7 @@ private fun ClassForm(
         }
     }
 
-    val dayList = input.days.sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+    val dayList = input.days.sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
     Button(
         onClick = { onSave(input) },
         enabled = error == null,
@@ -519,7 +519,7 @@ private fun WorkForm(
                 val dayText = when {
                     d == today -> "Today"
                     d == today.plusDays(1) -> "Tomorrow"
-                    d < today.plusDays(7) -> t.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    d < today.plusDays(7) -> t.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
                     else -> d.format(MONTH_DAY)
                 }
                 MorphChip(

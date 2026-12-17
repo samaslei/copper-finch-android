@@ -79,7 +79,7 @@ internal val Kind.onColor
         Kind.Todo -> AkColor.OnKindTodo
     }
 
-private val WEEKDAY = DateTimeFormatter.ofPattern("EEE")
+private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", java.util.Locale.ENGLISH)
 private val RowLine = Color(0xFFF1E4DE)
 
 /** "Today · 4:00 PM", "Tomorrow · all day" or "Dec 12 · 9:00 AM"; Home's next-up card uses it. */

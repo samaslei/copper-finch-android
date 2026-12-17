@@ -177,11 +177,11 @@ internal fun WeekBoard(
                         color = if (on) AkColor.Inverse else TileColor,
                         border = if (on) null else BorderStroke(1.dp, TileEdge),
                         modifier = Modifier.weight(1f).semantics {
-                            contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
+                            contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
                         },
                     ) {
                         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) AkColor.InverseMuted else AkColor.Muted)
+                            Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) AkColor.InverseMuted else AkColor.Muted)
                             Text("${d.dayOfMonth}", fontFamily = DisplayFont, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
                         }
                     }
@@ -340,7 +340,7 @@ private fun BlockView(
     val over = days.all { it < today || (it == today && (e.end ?: e.start ?: 24 * 60) <= nowMinute) }
     val time = e.start?.let { clock(it) } ?: "All day"
     val shape = RoundedCornerShape(8.dp)
-    val dayText = if (days.size > 1) "${days.first().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} to ${days.last().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())}" else days.first().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    val dayText = if (days.size > 1) "${days.first().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} to ${days.last().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}" else days.first().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     val base = modifier.then(if (visible) Modifier.alpha(if (over) 0.5f else 1f) else Modifier.alpha(0f).clearAndSetSemantics {})
     when (e) {
         is Entry.Meeting -> {
