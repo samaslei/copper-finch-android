@@ -58,6 +58,7 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     secondary: String? = null,
     onSecondary: () -> Unit = {},
+    actionTarget: String? = null,
 ) {
     Column(
         modifier.fillMaxSize().padding(horizontal = 28.dp),
@@ -72,7 +73,7 @@ fun EmptyState(
         Spacer(Modifier.size(24.dp))
         Button(
             onClick = onAction,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).then(if (actionTarget != null) Modifier.coachTarget(actionTarget) else Modifier),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
         ) { Text(action, style = MaterialTheme.typography.labelLarge) }
         if (secondary != null) {
@@ -100,6 +101,7 @@ fun NoTermState(onStartTerm: () -> Unit, onLoadSample: (() -> Unit)?, modifier: 
     secondary = if (onLoadSample != null) "Load sample semesters" else null,
     onSecondary = { onLoadSample?.invoke() },
     modifier = modifier,
+    actionTarget = Target.StartTerm,
 )
 
 @Composable
@@ -110,6 +112,7 @@ fun NoSubjectsState(term: Term, onAddSubject: () -> Unit, modifier: Modifier = M
     action = "Add a subject",
     onAction = onAddSubject,
     modifier = modifier,
+    actionTarget = Target.AddSubject,
 )
 
 /** The school year a new semester most likely belongs to: June starts a new one. */
@@ -124,7 +127,7 @@ fun NewTermSheet(existing: List<Term>, onCreate: (TermKey) -> Unit, onDismiss: (
     val error = validateNewTerm(key, existing)
 
     AkSheet("New semester", onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.coachTarget(Target.TermForm), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Semester.entries.forEach { s ->
                 MorphChip(
                     label = when (s) {

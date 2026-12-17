@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.subject
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
@@ -126,12 +128,12 @@ fun SubjectScreen(
             if (locked) com.akadi.studenthub.ui.screens.subjects.LockedBanner()
             Hero(subject, target)
             if (subject.status != SubjectState.Dropped) {
-                GradeCards(
+                Box(Modifier.coachTarget(Target.Midterm)) { GradeCards(
                     subject,
                     enabled = !locked,
                     onMidterm = { sheet = SheetKind.Midterm },
                     onFinal = { sheet = SheetKind.Final },
-                )
+                ) }
             }
             when (subject.status) {
                 SubjectState.MidtermOnly -> Planner(subject, target, onTarget = { targetText = it.gradeText(); coach(CoachEvent.TargetPicked) })
@@ -172,7 +174,7 @@ fun SubjectScreen(
                 HorizontalDivider(color = AkColor.Outline)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (subject.status != SubjectState.Dropped) {
-                        TextButton(onClick = { askDrop = true; coach(CoachEvent.DropAsked) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        TextButton(onClick = { askDrop = true; coach(CoachEvent.DropAsked) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).coachTarget(Target.Drop)) {
                             Text("Drop subject…", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted)
                         }
                     }
@@ -433,7 +435,7 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
     val mid = (subject.midterm as PeriodGrade.Value).grade
     val toPass = GradingEngine.neededFinalGrade(mid, GradingEngine.GRADE_3_00, subject.weights)
 
-    SectionCard(radius = 32.dp) {
+    SectionCard(Modifier.coachTarget(Target.AimFor), radius = 32.dp) {
         Text("Aim for", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         GradingEngine.MILESTONES.chunked(5).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

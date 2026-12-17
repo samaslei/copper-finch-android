@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.animateFloatAsState
 import com.akadi.studenthub.ui.components.slideInFrom
@@ -201,7 +203,7 @@ private fun weekTitle(monday: LocalDate): String {
 private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: () -> Unit) {
     val sfx = LocalSfx.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(50), color = AkColor.Surface, modifier = Modifier.weight(1f, fill = false)) {
+        Surface(shape = RoundedCornerShape(50), color = AkColor.Surface, modifier = Modifier.weight(1f, fill = false).coachTarget(Target.Views)) {
             // the dark pill glides to the picked tab, overshooting a little
             val spots = remember { mutableStateMapOf<View, Pair<Int, Int>>() }
             val still = animationsOff()
@@ -237,7 +239,7 @@ private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: (
             shape = RoundedCornerShape(18.dp),
             color = AkColor.Primary,
             contentColor = AkColor.OnPrimary,
-            modifier = Modifier.size(56.dp).shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = AkColor.Primary, spotColor = AkColor.Primary),
+            modifier = Modifier.size(56.dp).coachTarget(Target.AddToSchedule).shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = AkColor.Primary, spotColor = AkColor.Primary),
         ) {
             // the + turns a little past a quarter into a × while the add sheet is open
             val turn by animateFloatAsState(if (adding) 135f else 0f, if (animationsOff()) snap() else spring(dampingRatio = 0.55f, stiffness = 400f), label = "addTurn")

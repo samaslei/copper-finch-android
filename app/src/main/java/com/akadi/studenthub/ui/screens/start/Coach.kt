@@ -33,6 +33,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.akadi.studenthub.data.AkadiState
@@ -42,23 +51,55 @@ import com.akadi.studenthub.ui.theme.AkColor
 
 /** Things a student does that the tutorial waits for. Screens report them through [LocalCoach]. */
 enum class CoachEvent {
-    TermCreated, SubjectAdded, DatesSaved, GradeSet, TargetPicked, DropAsked,
+    TermCreated, SubjectAdded, ClassSaved, DatesSaved, GradeSet, TargetPicked, DropAsked,
     FinishAsked, ScopeChanged, WorkSaved, WorkTicked, FocusStarted, SettingChanged,
 }
 
 /** Where "Show me" takes the student for a step. */
 enum class CoachPlace { NewTerm, Subjects, AddSubject, Subject, MidtermOnlySubject, Home, Tasks, Focus, Profile }
 
+/** Controls the guide points at. Screens mark them with [coachTarget]; a tab is "tab." and its route. */
+object Target {
+    const val StartTerm = "term.start"
+    const val TermForm = "term.form"
+    const val TermChip = "term.chip"
+    const val TermDates = "term.dates"
+    const val FinishTerm = "term.finish"
+    const val AddSubject = "subject.add"
+    const val SubjectForm = "subject.form"
+    const val SubjectRow = "subject.row"
+    const val Midterm = "subject.midterm"
+    const val AimFor = "subject.aim"
+    const val Drop = "subject.drop"
+    const val Gwa = "home.gwa"
+    const val AddToSchedule = "schedule.add"
+    const val Views = "schedule.views"
+    const val ClassForm = "schedule.class"
+    const val WorkForm = "schedule.work"
+    const val Tick = "schedule.tick"
+    const val FocusSetup = "focus.setup"
+    const val Weights = "profile.weights"
+    fun tab(route: String) = "tab.$route"
+}
+
+/** One thing to do within a step. The student is on it while one of its [targets] is on screen. */
+data class CoachPart(val text: String, val targets: Set<String>)
+
+private fun part(text: String, vararg targets: String) = CoachPart(text, targets.toSet())
+private fun open(route: String, label: String) = part("Open $label", Target.tab(route))
+
 /**
  * One tutorial step: the student does it in the real app, and it's done when [event] happens.
+ * [parts] are its checklist. [note] is anything worth knowing that isn't a thing to tap.
  * Steps that would change records (drop, finish) only ask the student to open the control and cancel.
  * [already] skips a step the student has clearly done before, for example on a replay.
  */
 data class CoachStep(
     val event: CoachEvent,
     val title: String,
-    val body: String,
+    val parts: List<CoachPart>,
     val place: CoachPlace,
+    val note: String = "",
     val already: (AkadiState) -> Boolean = { false },
 )
 
@@ -68,64 +109,120 @@ val LocalCoach = staticCompositionLocalOf<(CoachEvent) -> Unit> { {} }
 val COACH_STEPS = listOf(
     CoachStep(
         CoachEvent.TermCreated, "Start your semester",
-        "Tap Start a semester, pick 1st Sem, 2nd Sem or Midyear and the school year, then Create.",
+        listOf(
+            part("Tap Start a semester", Target.StartTerm),
+            part("Pick the semester and school year, then Create", Target.TermForm),
+        ),
         CoachPlace.NewTerm, already = { it.currentOrNull != null },
     ),
     CoachStep(
         CoachEvent.SubjectAdded, "Add a subject",
-        "Tap Add subject and give it a name, code and units. It gets its own shape and colour.",
-        CoachPlace.AddSubject, already = { s -> s.currentOrNull?.subjects?.isNotEmpty() == true },
+        listOf(
+            part("Tap Add subject", Target.AddSubject),
+            part("Give it a name, code and units, then Add subject", Target.SubjectForm),
+        ),
+        CoachPlace.AddSubject, note = "Each subject gets its own shape and colour.",
+        already = { s -> s.currentOrNull?.subjects?.isNotEmpty() == true },
     ),
     CoachStep(
-        CoachEvent.DatesSaved, "Add its dates",
-        "On Subjects, tap the semester next to the title, then Add semester dates. Pick a start and an end, then Save dates. Both are optional.",
-        CoachPlace.Subjects, already = { s -> s.currentOrNull?.let { it.startsOn != null || it.endsOn != null } == true },
+        CoachEvent.ClassSaved, "Add its class times",
+        listOf(
+            open("schedule", "Schedule"),
+            part("Tap +", Target.AddToSchedule),
+            part("On Class, pick its days and times, then Save", Target.ClassForm),
+        ),
+        CoachPlace.Tasks, note = "Akadi reminds you before each class.",
+        already = { it.classTimes.isNotEmpty() },
+    ),
+    CoachStep(
+        CoachEvent.DatesSaved, "Set your semester's dates",
+        listOf(
+            open("subjects", "Subjects"),
+            part("Tap the semester next to the title", Target.TermChip),
+            part("Tap Add semester dates, pick a start and an end, then Save dates", Target.TermDates),
+        ),
+        CoachPlace.Subjects, note = "Both are optional.",
+        already = { s -> s.currentOrNull?.let { it.startsOn != null || it.endsOn != null } == true },
     ),
     CoachStep(
         CoachEvent.GradeSet, "Enter a grade",
-        "Open a subject and tap Midterm grade. 1.00 is best and 3.00 passes. If a period is incomplete, pick INC: " +
-            "it stays out of your GWA until you record the completion grade.",
-        CoachPlace.Subject, already = { s -> s.currentOrNull?.subjects?.any { it.midterm != null } == true },
+        listOf(
+            open("subjects", "Subjects"),
+            part("Open a subject", Target.SubjectRow),
+            part("Tap Midterm grade and pick a grade", Target.Midterm),
+        ),
+        CoachPlace.Subject,
+        note = "1.00 is best and 3.00 passes. INC stays out of your GWA until you record the completion grade.",
+        already = { s -> s.currentOrNull?.subjects?.any { it.midterm != null } == true },
     ),
     CoachStep(
         CoachEvent.TargetPicked, "Plan your final",
-        "On a subject with only a midterm, pick a grade under Aim for. Akadi shows the final-term grade you need, or says it's out of reach.",
-        CoachPlace.MidtermOnlySubject,
+        listOf(
+            open("subjects", "Subjects"),
+            part("Open a subject with only a midterm", Target.SubjectRow),
+            part("Pick a grade under Aim for", Target.AimFor),
+        ),
+        CoachPlace.MidtermOnlySubject, note = "Akadi shows the final-term grade you need, or says it's out of reach.",
     ),
     CoachStep(
         CoachEvent.DropAsked, "Dropping a subject",
-        "On a subject, scroll down and tap Drop subject to see what it does, then tap Keep it. A dropped subject is left out of your GWA.",
-        CoachPlace.Subject,
+        listOf(
+            open("subjects", "Subjects"),
+            part("Open a subject", Target.SubjectRow),
+            part("Scroll down, tap Drop subject, then Keep it", Target.Drop),
+        ),
+        CoachPlace.Subject, note = "A dropped subject is left out of your GWA.",
     ),
     CoachStep(
         CoachEvent.FinishAsked, "Finishing a semester",
-        "At the bottom of Subjects, tap Finish this semester to see what it does, then Not yet. Finishing locks its grades.",
-        CoachPlace.Subjects,
+        listOf(
+            open("subjects", "Subjects"),
+            part("Scroll down, tap Finish this semester, then Not yet", Target.FinishTerm),
+        ),
+        CoachPlace.Subjects, note = "Finishing locks its grades.",
     ),
     CoachStep(
         CoachEvent.ScopeChanged, "See your GWA",
-        "On Home, tap the GWA card to switch between this term and all terms.",
-        CoachPlace.Home,
+        listOf(
+            open("home", "Home"),
+            part("Tap the GWA card", Target.Gwa),
+        ),
+        CoachPlace.Home, note = "It switches between this term and all terms.",
     ),
     CoachStep(
         CoachEvent.WorkSaved, "Add something due",
-        "On Schedule, tap + to add an assignment, exam or to-do with its date. A time and a subject are optional.",
-        CoachPlace.Tasks, already = { it.workItems.isNotEmpty() },
+        listOf(
+            open("schedule", "Schedule"),
+            part("Tap +", Target.AddToSchedule),
+            part("Pick Assignment, Exam or To-do, name it, set its date, then Save", Target.WorkForm),
+        ),
+        CoachPlace.Tasks, note = "A time and a subject are optional.",
+        already = { it.workItems.isNotEmpty() },
     ),
     CoachStep(
         CoachEvent.WorkTicked, "Tick it off",
-        "On Upcoming, tick an item when it's done, and tap again to undo. Exams and quizzes unlock once they start.",
-        CoachPlace.Tasks,
+        listOf(
+            open("schedule", "Schedule"),
+            part("On Upcoming, tick an item", Target.Views, Target.Tick),
+        ),
+        CoachPlace.Tasks, note = "Tap again to undo. Exams and quizzes unlock once they start.",
     ),
     CoachStep(
         CoachEvent.FocusStarted, "Focus",
-        "Pick Pomodoro or Stopwatch, link a subject if you like, and start. Pause or end it any time.",
-        CoachPlace.Focus, already = { it.focusSessions.isNotEmpty() },
+        listOf(
+            open("focus", "Focus"),
+            part("Pick Pomodoro or Stopwatch, then start", Target.FocusSetup),
+        ),
+        CoachPlace.Focus, note = "Link a subject if you like. Pause or end it any time.",
+        already = { it.focusSessions.isNotEmpty() },
     ),
     CoachStep(
         CoachEvent.SettingChanged, "Make it yours",
-        "In Profile, change the default midterm and final weights. Profile is also where you sign in to back up, send feedback, and replay this tutorial.",
-        CoachPlace.Profile,
+        listOf(
+            open("profile", "Profile"),
+            part("Change the default midterm and final weights", Target.Weights),
+        ),
+        CoachPlace.Profile, note = "Profile is also where you sign in to back up, send feedback, and replay this guide.",
     ),
 )
 
@@ -168,10 +265,14 @@ fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
     }
 }
 
-/** The guide's card, shown between the screen and the navigation bar so it never covers a control. */
+/**
+ * The guide's card, shown between the screen and the navigation bar so it never covers a control.
+ * [part] is the checklist item the student is on: earlier ones are ticked.
+ */
 @Composable
 fun CoachCard(
     index: Int,
+    part: Int,
     onShowMe: () -> Unit,
     onSkipStep: () -> Unit,
     onEnd: () -> Unit,
@@ -181,7 +282,7 @@ fun CoachCard(
     val step = steps[index]
     var open by rememberSaveable { mutableStateOf(true) }
     Surface(
-        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(),
+        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize().coachTarget(COACH_UI),
         shape = RoundedCornerShape(20.dp),
         color = AkColor.Inverse,
         contentColor = AkColor.OnInverse,
@@ -190,7 +291,7 @@ fun CoachCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Guide ${index + 1} of ${steps.size} · ${step.title}",
-                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite; heading() },
+                    Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
                 TextButton(onClick = { open = !open }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -198,7 +299,10 @@ fun CoachCard(
                 }
             }
             if (open) {
-                Text(step.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
+                Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    step.parts.forEachIndexed { i, p -> CheckRow(i, p.text, done = i < part, now = i == part) }
+                    if (step.note.isNotEmpty()) Text(step.note, style = MaterialTheme.typography.bodySmall, color = AkColor.InverseMuted)
+                }
                 Row {
                     TextButton(onClick = onShowMe, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Show me", color = AkColor.PrimaryLight, style = MaterialTheme.typography.labelLarge)
@@ -213,6 +317,33 @@ fun CoachCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CheckRow(i: Int, text: String, done: Boolean, now: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            stateDescription = when { done -> "Done"; now -> "Now"; else -> "To do" }
+            if (now) liveRegion = LiveRegionMode.Polite
+        },
+    ) {
+        val tint = if (done || now) AkColor.OnInverse else AkColor.InverseMuted
+        Box(
+            Modifier.size(20.dp)
+                .then(if (done) Modifier.background(AkColor.PrimaryLight, CircleShape) else Modifier.border(1.5.dp, tint, CircleShape)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Rounded.Check, contentDescription = null, tint = AkColor.Inverse, modifier = Modifier.size(14.dp))
+            else Text("${i + 1}", style = MaterialTheme.typography.labelSmall, color = tint)
+        }
+        Text(
+            text,
+            style = if (now) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
+            color = tint,
+        )
     }
 }
 
