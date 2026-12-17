@@ -27,6 +27,9 @@ import com.akadi.studenthub.ui.screens.subject.SubjectActions
 import com.akadi.studenthub.ui.screens.subject.SubjectScreen
 import com.akadi.studenthub.ui.theme.AkadiTheme
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText as text
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,5 +85,22 @@ class NarrowScreenTest {
         compose.onNodeWithContentDescription("Add a class, assignment, exam or to-do").performSemanticsAction(SemanticsActions.OnClick)
         // The class form's own button (it shows what is missing), below the fold at 2x text; it needs a scrollable sheet.
         compose.onNodeWithText("Pick at least one day").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sheetFieldsStackTopToBottom() {
+        compose.setContent {
+            AkadiTheme { Box(Modifier.size(412.dp, 900.dp)) { ScheduleScreen(AkadiState(SampleData.terms), ScheduleActions()) } }
+        }
+        compose.onNodeWithContentDescription("Add a class, assignment, exam or to-do").performSemanticsAction(SemanticsActions.OnClick)
+        fun below(upper: String, lower: String) {
+            val a = compose.text(upper, useUnmergedTree = true).getBoundsInRoot()
+            val b = compose.text(lower, useUnmergedTree = true).getBoundsInRoot()
+            assertTrue("$lower should sit below $upper", b.top >= a.bottom)
+        }
+        // A wrapper Box once drew every field of the form on top of each other.
+        below("Subject", "Days"); below("Days", "Starts"); below("Starts", "How long")
+        compose.text("To-do").performSemanticsAction(SemanticsActions.OnClick)
+        below("Subject (optional)", "When")
     }
 }
