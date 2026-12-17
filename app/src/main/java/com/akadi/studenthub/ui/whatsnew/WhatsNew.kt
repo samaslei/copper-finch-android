@@ -20,6 +20,14 @@ data class Release(val code: Int, val name: String, val notes: List<String>)
 /** Newest first. When you bump the version in app/build.gradle.kts, add its entry here in plain words. */
 val RELEASES = listOf(
     Release(
+        10_007, "ACN.01.0.007",
+        listOf(
+            "The guide now uses a sample semester, so you can try everything without entering your own grades. The sample is removed when the guide ends.",
+            "Every guide step has a Next button.",
+            "Fixed: the fields in the add sheet overlapped.",
+        ),
+    ),
+    Release(
         10_006, "ACN.01.0.006",
         listOf(
             "The guide now shows each step as a short checklist and points at what to tap next.",
