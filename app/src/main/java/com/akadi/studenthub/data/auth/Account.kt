@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -35,6 +36,9 @@ interface SessionStore {
 class Account(private val auth: SupabaseAuth, private val store: SessionStore, private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
     var session by mutableStateOf(store.load())
         private set
+
+    /** Who is signed in, for code outside Compose; null for a guest. */
+    val userId = MutableStateFlow(session?.userId)
     val configured get() = auth.configured
     private val refreshing = Mutex()
 
@@ -65,6 +69,7 @@ class Account(private val auth: SupabaseAuth, private val store: SessionStore, p
     private fun <T : AuthSession?> set(value: T): T {
         store.save(value)
         session = value
+        userId.value = value?.userId
         return value
     }
 }

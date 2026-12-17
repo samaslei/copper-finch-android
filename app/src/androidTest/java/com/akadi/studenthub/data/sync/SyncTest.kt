@@ -87,7 +87,7 @@ private class Phone(context: Context, name: String, api: FakeApi, user: String =
             override fun save(session: AuthSession?) = Unit
         },
     )
-    val sync = Sync(AkadiApi("https://api.test", account, api), account, db.dao(), prefs)
+    val sync = Sync(AkadiApi("https://api.test", account, api), account, { db.dao() }, { prefs })
 }
 
 @RunWith(AndroidJUnit4::class)

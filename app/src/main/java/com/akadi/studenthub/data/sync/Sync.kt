@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -77,16 +78,20 @@ class AkadiApi(private val url: String, private val account: Account, private va
 
 /**
  * Pushes local changes, then pulls the server's, table by table in parent-first order.
- * State kept between runs (in [prefs]): whose records these are, the last push time per table,
- * and the server's pull cursor per table.
+ * It works on the signed-in account's own space ([daoOf], [prefsOf], read at the start of each
+ * run). State kept between runs (in that space's prefs): whose records these are, the last push
+ * time per table, and the server's pull cursor per table.
  */
-class Sync(private val api: AkadiApi, private val account: Account, private val dao: AkadiDao, private val prefs: SharedPreferences) {
+class Sync(private val api: AkadiApi, private val account: Account, private val daoOf: () -> AkadiDao, private val prefsOf: () -> SharedPreferences) {
     var running by mutableStateOf(false)
         private set
-    var lastSynced by mutableStateOf(prefs.getString(LAST, null))
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
+    // per user, so switching account or signing out shows that space's own status
+    private val stamps = mutableStateMapOf<String?, String?>()
+    private val errors = mutableStateMapOf<String?, String?>()
+    val lastSynced: String? get() = account.session?.userId.let { u -> if (u in stamps) stamps[u] else prefsOf().getString(LAST, null) }
+    val error: String? get() = errors[account.session?.userId]
+    private lateinit var dao: AkadiDao
+    private lateinit var prefs: SharedPreferences
     val configured get() = api.configured
     private val lock = Mutex()
 
@@ -94,23 +99,25 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
     suspend fun run() {
         if (!lock.tryLock()) return
         running = true
+        val user = account.session?.userId
         try {
+            dao = daoOf()
+            prefs = prefsOf()
             syncAll()
-            error = null
-            lastSynced = Instant.now().toString().also { prefs.edit { putString(LAST, it) } }
+            errors[user] = null
+            stamps[user] = Instant.now().toString().also { prefs.edit { putString(LAST, it) } }
         } catch (e: SyncException) {
-            error = e.message
+            errors[user] = e.message
         } finally {
             running = false
             lock.unlock()
         }
     }
 
-    /** Forgets whose records these are and where sync got to (after Clear all data). */
+    /** Forgets the shown status (after Clear all data; the spaces clear their own sync state). */
     fun reset() {
-        prefs.edit { clear() }
-        lastSynced = null
-        error = null
+        stamps.clear()
+        errors.clear()
     }
 
     private suspend fun syncAll() {
@@ -119,7 +126,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
         if (owner != null && owner != user) {
             throw SyncException("This phone has another account's records. Clear all data, then sync.")
         }
-        prefs.edit { putString(OWNER, user) } // guest records now belong to this account
+        prefs.edit { putString(OWNER, user) } // this space is this account's
         val skipped = mutableListOf<String>()
         skipped += push(TERMS, dao.allTerms())
         skipped += push(SUBJECTS, dao.allSubjects())
