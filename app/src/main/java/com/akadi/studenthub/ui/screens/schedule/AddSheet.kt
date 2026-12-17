@@ -158,7 +158,7 @@ internal fun AddSheet(
                         Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp).navigationBarsPadding().imePadding(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (kind == Kind.Class) Box(Modifier.coachTarget(Target.ClassForm)) {
+                        if (kind == Kind.Class) Column(Modifier.coachTarget(Target.ClassForm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             ClassForm(
                                 initial = editingClass,
                                 subjects = subjects,
@@ -170,7 +170,7 @@ internal fun AddSheet(
                                 },
                                 onDelete = editingClass?.let { c -> { actions.deleteClass(c.id); onDismiss() } },
                             )
-                        } else Box(Modifier.coachTarget(Target.WorkForm)) {
+                        } else Column(Modifier.coachTarget(Target.WorkForm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             WorkForm(
                                 kind = kind,
                                 initial = editingWork,

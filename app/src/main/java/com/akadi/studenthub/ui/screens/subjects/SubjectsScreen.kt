@@ -88,6 +88,8 @@ fun SubjectsScreen(
     onFinishTerm: (String) -> Unit,
     onSetDates: (String, LocalDate?, LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
+    /** False during the guide, so the sample semester can't be archived. */
+    canFinish: Boolean = true,
 ) {
     var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
     val term = state.terms.firstOrNull { it.id == viewingId } ?: state.currentOrNull ?: state.terms.first()
@@ -222,12 +224,18 @@ fun SubjectsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = AkColor.Muted,
             )
+            if (!canFinish) Text(
+                "Archiving is off in the guide's sample. You can finish your own semesters once the guide ends.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AkColor.Primary,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { sheet = TermSheet.None }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     Text("Not yet", style = MaterialTheme.typography.labelLarge)
                 }
                 Button(
                     onClick = { sheet = TermSheet.None; onFinishTerm(term.id) },
+                    enabled = canFinish,
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AkColor.Inverse, contentColor = AkColor.OnInverse),
                 ) { Text("Archive", style = MaterialTheme.typography.labelLarge) }

@@ -116,7 +116,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val plan = ClassReminders.plan(app.container.repository)
+                val plan = ClassReminders.plan(app.container.ownRepository)
                 if (intent.action == ClassReminders.ACTION_REMIND) ClassReminders.fire(app, plan, Instant.ofEpochMilli(intent.getLongExtra(ClassReminders.EXTRA_AT, 0)))
                 else ClassReminders.schedule(app, plan)
             } catch (_: Exception) {
