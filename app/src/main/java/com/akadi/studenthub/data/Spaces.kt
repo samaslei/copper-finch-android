@@ -25,6 +25,14 @@ class Spaces(private val context: Context, private val account: Account) {
 
     fun current(): Space = of(account.session?.userId)
 
+    /** Closes and deletes a space's database and sync state, such as the guide's sample. */
+    @Synchronized
+    fun drop(key: String) {
+        open.remove(key)?.db?.close()
+        context.deleteDatabase(dbName(key))
+        context.getSharedPreferences(prefsName(key), Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
     /** Empties one space: its records and its sync state. */
     suspend fun clear(userId: String?) {
         val space = of(userId)
@@ -64,10 +72,12 @@ class Spaces(private val context: Context, private val account: Account) {
         oldPrefs.edit().clear().commit()
     }
 
-    private companion object {
-        const val GUEST = ""
-        const val ACCOUNT_PREFIX = "akadi-"
-        fun dbName(userId: String?) = if (userId == null) AkadiDatabase.NAME else "$ACCOUNT_PREFIX$userId.db"
-        fun prefsName(userId: String?) = if (userId == null) "sync-guest" else "sync-$userId"
+    companion object {
+        /** The guide's sample semester: its own space, deleted when the guide ends. Account ids are UUIDs, so it never clashes. */
+        const val SAMPLE = "sample"
+        private const val GUEST = ""
+        private const val ACCOUNT_PREFIX = "akadi-"
+        private fun dbName(userId: String?) = if (userId == null) AkadiDatabase.NAME else "$ACCOUNT_PREFIX$userId.db"
+        private fun prefsName(userId: String?) = if (userId == null) "sync-guest" else "sync-$userId"
     }
 }
