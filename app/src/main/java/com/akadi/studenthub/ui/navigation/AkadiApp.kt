@@ -26,7 +26,6 @@ import com.akadi.studenthub.ui.components.LocalSfx
 import com.akadi.studenthub.ui.components.Sfx
 import com.akadi.studenthub.ui.components.rememberSfx
 import com.akadi.studenthub.data.SubjectState
-import com.akadi.studenthub.ui.screens.start.nextCoachStep
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.COACH_STEPS
 import com.akadi.studenthub.ui.screens.start.CoachPlace
@@ -107,10 +106,14 @@ private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE, EDIT_SUBJECT_ROUTE)
 private val SLIDE = tween<IntOffset>(300, easing = FastOutSlowInEasing)
 private val RISE = tween<IntOffset>(280, easing = FastOutSlowInEasing)
 
-private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+private fun NavController.openTab(dest: Destination) {
+    // A subject page sits above the tabs; leave it first or Home stays covered.
+    if (currentDestination?.route in NO_BAR) popBackStack()
+    navigate(dest.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 @Composable
@@ -150,10 +153,14 @@ fun AkadiApp(
     val sfx = rememberSfx { settings.sound }
     var celebrate by remember { mutableStateOf(false) }
 
-    // The guide: a welcome, then steps the student does in the app itself, each done when its event happens.
+    // The guide: a welcome, then steps on a sample semester, each done when it's tried or on Next.
+    val showcase = container.showcase
     val guideOn = settings.tourDone == 0
     if (guideOn && settings.tourStep == 0) {
-        CoachWelcome(onStart = { settings.tourStep = 1 }, onSkip = { settings.tourDone = 1 })
+        CoachWelcome(
+            onStart = { scope.launch { showcase.start(); runCatching { navController.openTab(Destination.Home) }; settings.tourStep = 1 } },
+            onSkip = { settings.tourDone = 1 },
+        )
         return
     }
     // What's new: after an update, once the guide is done. A new install's guide covers it, so mark it seen.
@@ -163,18 +170,17 @@ fun AkadiApp(
 
     val data = (uiState as? AkadiUiState.Ready)?.data
     val stepIndex = if (guideOn) settings.tourStep - 1 else -1
+    // Leaving the sample: back to Home on the student's own records, as the sample's screens are gone.
+    val leaveSample = { scope.launch { runCatching { navController.openTab(Destination.Home) }; showcase.end() } }
     val endGuide = { finished: Boolean ->
         settings.tourDone = 1
         settings.tourStep = 0
+        leaveSample()
         if (finished) scope.launch { snackbar.showSnackbar("That's the guide done. Replay it from Profile any time.") }
-    }
-    LaunchedEffect(stepIndex, data) {
-        if (stepIndex !in COACH_STEPS.indices) return@LaunchedEffect
-        val next = nextCoachStep(stepIndex, data)
-        if (next != stepIndex) settings.tourStep = next + 1
     }
     // After the last step: offer an account, unless the student already has one.
     if (stepIndex >= COACH_STEPS.size) {
+        LaunchedEffect(Unit) { leaveSample() }
         var signingUp by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(account.session) { if (account.session != null) endGuide(true) }
         CoachAccount(account.configured, onCreate = { signingUp = true }, onNotNow = { endGuide(true) })
@@ -194,7 +200,7 @@ fun AkadiApp(
     val coachStep = COACH_STEPS.getOrNull(stepIndex)
     val coachPartAt = coachStep?.let { coachPart(it, coachTargets.present) }
     val held = coachPartAt?.let { coachStep.parts[it].targets }
-    val heldNote = "Finish this step first, or tap Skip step."
+    val heldNote = "Try the ringed control, or tap Next."
     val onHeld: () -> Unit = {
         if (snackbar.currentSnackbarData?.visuals?.message != heldNote) scope.launch {
             snackbar.currentSnackbarData?.dismiss()
@@ -287,7 +293,8 @@ fun AkadiApp(
                         onAddSubject = addSubject,
                         onNewTerm = { newTerm = true },
                         onFinishTerm = { vm.finishTerm(it); sfx(Sfx.Finish); celebrate = true },
-                        onSetDates = { id, start, end -> vm.setTermDates(id, start, end); coach(CoachEvent.DatesSaved) },
+                        canFinish = !guideOn,
+                        onSetDates = { id, start, end -> vm.setTermDates(id, start, end); coach(CoachEvent.TermChanged) },
                     )
                 }
             }
@@ -453,7 +460,7 @@ fun AkadiApp(
                             CoachPlace.Profile -> navController.openTab(Destination.Profile)
                         }
                     },
-                    onSkipStep = { settings.tourStep = i + 2 },
+                    onNext = { settings.tourStep = i + 2 },
                     onEnd = { endGuide(false) },
                 )
             }
@@ -465,7 +472,7 @@ fun AkadiApp(
         if (newTerm && state != null) {
             NewTermSheet(
                 existing = state.terms,
-                onCreate = { key -> vm.createTerm(key) { newTerm = false; coach(CoachEvent.TermCreated) } },
+                onCreate = { key -> vm.createTerm(key) { newTerm = false; coach(CoachEvent.TermChanged) } },
                 onDismiss = { newTerm = false },
             )
         }

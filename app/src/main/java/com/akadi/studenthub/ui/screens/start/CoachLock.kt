@@ -71,9 +71,11 @@ fun CoachLock(targets: CoachTargets, keys: Set<String>?, onBlocked: () -> Unit, 
     val fade by animateFloatAsState(if (keys != null) 1f else 0f, label = "coachFade")
     fun holes(withUi: Boolean): List<Pair<Rect, Boolean>> {
         val k = held ?: return emptyList()
-        return targets.placed.values
-            .filter { it.view === view && it.bounds.width > 0f && it.bounds.height > 0f && (it.key in k || withUi && it.key == COACH_UI) }
-            .map { it.bounds.translate(-origin) to (it.key != COACH_UI) }
+        val shown = targets.placed.values.filter { it.view === view && it.bounds.width > 0f && it.bounds.height > 0f }
+        // One ring per control: where a list marks every row (each checkbox, each subject), only the top one.
+        val ringed = shown.filter { it.key in k }.groupBy { it.key }.values.map { same -> same.minBy { it.bounds.top } }
+        val ui = if (withUi) shown.filter { it.key == COACH_UI } else emptyList()
+        return ringed.map { it.bounds.translate(-origin) to true } + ui.map { it.bounds.translate(-origin) to false }
     }
     Box(
         modifier
