@@ -29,7 +29,7 @@
 
 ## What it does
 
-**Plan your grades.** Add each subject with its units and enter your midterm and final grades as they come out. Akadi works out your GWA for the term and across terms, and tells you the final grade you need to reach a target, or when it's out of reach. INC and dropped subjects are handled the way your school records them.
+**Plan your grades.** Add each subject with its units, then enter and save its midterm and final grades as they come out. You can revise either grade later. Akadi works out your GWA for the term and across terms, and tells you the final grade you need to reach a target, or when it's out of reach. INC and dropped subjects are handled the way your school records them.
 
 **Keep your class schedule.** Add your classes once with their days, times and rooms. See them as Upcoming, Day or Week, and get a reminder before each class.
 
