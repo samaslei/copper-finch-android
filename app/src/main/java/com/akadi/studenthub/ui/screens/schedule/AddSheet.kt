@@ -197,7 +197,8 @@ private fun FolderTabs(tabs: List<Kind>, open: Kind, onPick: (Kind) -> Unit) {
     Layout(
         content = {
             tabs.forEachIndexed { i, k ->
-                Box(Modifier.settleIn(i)) { FolderTab(k, k == open, fillLeft = i > 0, fillRight = i < tabs.lastIndex) { onPick(k) } }
+                // the tab must still fill the slot the layout gives it
+                Box(Modifier.settleIn(i), propagateMinConstraints = true) { FolderTab(k, k == open, fillLeft = i > 0, fillRight = i < tabs.lastIndex) { onPick(k) } }
             }
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
