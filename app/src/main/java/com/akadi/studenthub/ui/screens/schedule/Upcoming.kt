@@ -62,6 +62,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.akadi.studenthub.ui.components.RollingText
 
 internal val Kind.color
     get() = when (this) {
@@ -183,7 +184,7 @@ private fun KindCard(
         Column(Modifier.padding(start = 5.dp, end = 5.dp, bottom = 5.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(kind.plural, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
-                Text("$count", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = "$count open" })
+                RollingText("$count", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = "$count open" })
             }
             Surface(shape = RoundedCornerShape(21.dp), color = Color.White, contentColor = AkColor.Ink, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 12.dp)) {

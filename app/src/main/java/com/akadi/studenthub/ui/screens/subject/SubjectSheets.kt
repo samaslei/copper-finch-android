@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.akadi.studenthub.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import com.akadi.studenthub.ui.components.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,6 +42,8 @@ import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.components.gradeText
 import com.akadi.studenthub.ui.theme.AkColor
 import java.math.BigDecimal
+import com.akadi.studenthub.ui.components.LocalSfx
+import com.akadi.studenthub.ui.components.Sfx
 
 /** Quarter marks 1.00–3.00 plus 5.00; what a registrar actually releases. */
 private val GRADE_OPTIONS: List<PeriodGrade> =
@@ -49,8 +52,10 @@ private val GRADE_OPTIONS: List<PeriodGrade> =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AkSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val sfx = LocalSfx.current
+    LaunchedEffect(Unit) { sfx(Sfx.Open) }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { sfx(Sfx.Close); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = AkColor.Bg,
         contentColor = AkColor.Ink,

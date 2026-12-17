@@ -191,7 +191,7 @@ fun AkadiApp(
             if (showBar) {
                 InkPillBar(
                     selected = Destination.entries.firstOrNull { d -> current?.hierarchy?.any { it.route == d.route } == true },
-                    onOpen = navController::openTab,
+                    onOpen = { if (current?.hierarchy?.any { r -> r.route == it.route } != true) sfx(Sfx.Tap); navController.openTab(it) },
                 )
             }
         },
@@ -280,6 +280,7 @@ fun AkadiApp(
                         others = term.subjects,
                         onAdd = { input ->
                             vm.addSubject(term.id, input) { id ->
+                                sfx(Sfx.Save)
                                 coach(CoachEvent.SubjectAdded)
                                 navController.navigate("subject/$id") { popUpTo(ADD_SUBJECT_ROUTE) { inclusive = true } }
                             }
@@ -300,7 +301,7 @@ fun AkadiApp(
                             setWeights = vm::setWeights,
                             setDropped = vm::setDropped,
                             edit = { navController.navigate("subject/$it/edit") },
-                            delete = { vm.deleteSubject(it) { navController.popBackStack() } },
+                            delete = { vm.deleteSubject(it) { navController.popBackStack() }; sfx(Sfx.Delete) },
                             saveScores = vm::saveScores,
                             useScoreGrades = { id, mid, fin -> vm.useScoreGrades(id, mid, fin); sfx(Sfx.Save) },
                         ),
@@ -317,7 +318,7 @@ fun AkadiApp(
                             initial = NewSubject(subject.name, subject.code, subject.units, subject.shape, subject.weights),
                             editing = true,
                             others = s.termOf(subject.id)?.subjects.orEmpty().filter { it.id != subject.id },
-                            onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack() } },
+                            onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack(); sfx(Sfx.Save) } },
                             onBack = { navController.popBackStack() },
                         )
                     }
@@ -334,15 +335,16 @@ fun AkadiApp(
                                 // a mis-tap is one tap from undone
                                 scope.launch {
                                     snackbar.currentSnackbarData?.dismiss()
-                                    if (snackbar.showSnackbar("Marked done", actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) vm.setWorkDone(id, false)
+                                    if (snackbar.showSnackbar("Marked done", actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) { vm.setWorkDone(id, false); sfx(Sfx.Undo) }
                                 }
                             }
                         },
-                        saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
-                        deleteWork = vm::deleteWorkItem,
+                        saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); sfx(Sfx.Save); coach(CoachEvent.WorkSaved) } },
+                        deleteWork = { vm.deleteWorkItem(it); sfx(Sfx.Delete) },
                         saveClass = { id, input, done ->
                             vm.saveClassTime(id, input) {
                                 done()
+                                sfx(Sfx.Save)
                                 // Ask once, when a saved class first has a reminder to show.
                                 if (input.remindMinutes > 0 && settings.notifyAsked == 0 && ClassReminders.needsPermission(context)) {
                                     settings.notifyAsked = 1
@@ -350,7 +352,7 @@ fun AkadiApp(
                                 }
                             }
                         },
-                        deleteClass = vm::deleteClassTime,
+                        deleteClass = { vm.deleteClassTime(it); sfx(Sfx.Delete) },
                     ),
                 )
             }
