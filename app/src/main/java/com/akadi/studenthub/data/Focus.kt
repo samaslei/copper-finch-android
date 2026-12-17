@@ -46,6 +46,12 @@ data class FocusSession(
         return if (pos < workSeconds!!) workSeconds - pos else cycle - pos
     }
 
+    /** How far round the hour a stopwatch is, from 0 to 1; one lap each hour. */
+    fun hourLap(now: Instant): Float = (elapsed(now) % 3600) / 3600f
+
+    /** Less than a minute of study time: discarded on ending rather than logged. */
+    fun tooShortToLog(now: Instant): Boolean = focusedSeconds(now) < MIN_LOGGED_SECONDS
+
     /** Study time: all of a stopwatch, only the work phases of a Pomodoro. */
     fun focusedSeconds(now: Instant): Long {
         val e = elapsed(now)
@@ -53,6 +59,8 @@ data class FocusSession(
         return (e / cycle) * workSeconds!! + minOf(e % cycle, workSeconds.toLong())
     }
 }
+
+const val MIN_LOGGED_SECONDS = 60L
 
 /** "1 h 15 m" or "25 m". */
 fun minutesLabel(seconds: Long): String {

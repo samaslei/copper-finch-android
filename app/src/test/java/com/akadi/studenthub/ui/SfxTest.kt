@@ -27,5 +27,8 @@ class SfxTest {
         assertEquals(HapticFeedbackConstants.REJECT, hapticFor(Sfx.Error, sdk = 34))
         assertEquals(HapticFeedbackConstants.LONG_PRESS, hapticFor(Sfx.Error, sdk = 29))
         assertNull(hapticFor(Sfx.Chime, sdk = 34))
+        assertNull(hapticFor(Sfx.Intro, sdk = 34))
+        assertEquals(HapticFeedbackConstants.CONFIRM, hapticFor(Sfx.Synced, sdk = 30))
+        assertEquals(HapticFeedbackConstants.CLOCK_TICK, hapticFor(Sfx.Tap, sdk = 34))
     }
 }

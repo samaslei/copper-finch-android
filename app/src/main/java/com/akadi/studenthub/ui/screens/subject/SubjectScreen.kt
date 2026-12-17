@@ -3,7 +3,6 @@ package com.akadi.studenthub.ui.screens.subject
 import com.akadi.studenthub.ui.components.RollingText
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,25 +14,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.akadi.studenthub.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import com.akadi.studenthub.ui.components.FilledTonalButton
+import com.akadi.studenthub.ui.components.OutlinedButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.akadi.studenthub.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.SampleData
+import com.akadi.studenthub.data.ScoreSheet
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.SubjectState
 import com.akadi.studenthub.grading.GradingEngine
@@ -80,9 +84,11 @@ data class SubjectActions(
     val setDropped: (String, Boolean) -> Unit = { _, _ -> },
     val edit: (String) -> Unit = {},
     val delete: (String) -> Unit = {},
+    val saveScores: (String, ScoreSheet) -> Unit = { _, _ -> },
+    val useScoreGrades: (String, BigDecimal?, BigDecimal?) -> Unit = { _, _, _ -> },
 )
 
-private enum class SheetKind { None, Midterm, Final, Completion, Weights }
+private enum class SheetKind { None, Midterm, Final, Completion, Weights, Scores }
 
 @Composable
 fun SubjectScreen(
@@ -104,6 +110,7 @@ fun SubjectScreen(
         ?.let { GradingEngine.nextMilestoneUp(it) } ?: GradingEngine.GRADE_3_00
     var targetText by rememberSaveable(subject.id) { mutableStateOf(defaultTarget.gradeText()) }
     val target = BigDecimal(targetText)
+    val scores = state.scores[subject.id]
 
     Column(modifier.fillMaxSize()) {
         TopRow(term.subjects, subject, onBack, onPick = { currentId = it; sheet = SheetKind.None })
@@ -114,7 +121,8 @@ fun SubjectScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Header(subject)
+            // The weights tag only shows when the Weights button below doesn't.
+            Header(subject, showWeights = locked || subject.status == SubjectState.Dropped)
             if (locked) com.akadi.studenthub.ui.screens.subjects.LockedBanner()
             Hero(subject, target)
             if (subject.status != SubjectState.Dropped) {
@@ -132,29 +140,26 @@ fun SubjectScreen(
                 SubjectState.Dropped -> DroppedCard(onUndo = if (locked) null else { { actions.setDropped(subject.id, false) } })
                 SubjectState.Ungraded -> Unit
             }
-            if (subject.status != SubjectState.Dropped && !locked) {
+            if (subject.status != SubjectState.Dropped && (scores != null || !locked)) {
+                ScoresCard(
+                    subject,
+                    scores ?: ScoreSheet(),
+                    onOpen = if (locked) null else { { sheet = SheetKind.Scores } },
+                    onUse = if (locked) null else { mid, fin -> actions.useScoreGrades(subject.id, mid, fin) },
+                )
+            }
+            if (!locked) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
+                    if (subject.status != SubjectState.Dropped) FilledTonalButton(
                         onClick = { sheet = SheetKind.Weights },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.OnPrimaryContainer),
                     ) { Text("Weights ${weightsText(subject.weights)}", style = MaterialTheme.typography.labelLarge) }
                     OutlinedButton(
-                        onClick = { askDrop = true; coach(CoachEvent.DropAsked) },
+                        onClick = { actions.edit(subject.id) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        border = BorderStroke(2.dp, AkColor.ErrorOutline),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Error),
-                    ) { Text("Drop subject", style = MaterialTheme.typography.labelLarge) }
-                }
-            }
-            if (!locked) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { actions.edit(subject.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text("Edit subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
-                    }
-                    TextButton(onClick = { askDelete = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text("Delete subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
-                    }
+                        border = BorderStroke(2.dp, AkColor.PrimaryContainer),
+                    ) { Text("Edit subject", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary) }
                 }
             }
             Text(
@@ -163,6 +168,19 @@ fun SubjectScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = AkColor.Muted,
             )
+            if (!locked) {
+                HorizontalDivider(color = AkColor.Outline)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (subject.status != SubjectState.Dropped) {
+                        TextButton(onClick = { askDrop = true; coach(CoachEvent.DropAsked) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text("Drop subject…", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted)
+                        }
+                    }
+                    TextButton(onClick = { askDelete = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("Delete subject…", style = MaterialTheme.typography.labelLarge, color = AkColor.Error)
+                    }
+                }
+            }
         }
     }
 
@@ -195,6 +213,12 @@ fun SubjectScreen(
             subjectName = subject.name,
             weights = subject.weights,
             onChange = { actions.setWeights(subject.id, it) },
+            onDismiss = { sheet = SheetKind.None },
+        )
+        SheetKind.Scores -> ScoreTrackerSheet(
+            subjectName = subject.name,
+            sheet = scores ?: ScoreSheet(),
+            onChange = { actions.saveScores(subject.id, it) },
             onDismiss = { sheet = SheetKind.None },
         )
         SheetKind.None -> Unit
@@ -236,6 +260,13 @@ internal fun weightsText(w: Weights) =
 
 @Composable
 private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit, onPick: (String) -> Unit) {
+    val scroll = rememberScrollState()
+    val index = subjects.indexOfFirst { it.id == subject.id }
+    // Scrolling by the open subject's share of the row always leaves its icon fully in view.
+    LaunchedEffect(index, scroll.maxValue) {
+        // maxValue is Int.MAX_VALUE until the row is laid out.
+        if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * index / (subjects.size - 1))
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -245,7 +276,10 @@ private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit
             onClick = onBack,
             colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
         ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to subjects") }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier.weight(1f).padding(start = 12.dp).horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+        ) {
             subjects.forEach { s ->
                 val on = s.id == subject.id
                 Surface(
@@ -270,13 +304,13 @@ private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(subject: Subject) {
+private fun Header(subject: Subject, showWeights: Boolean) {
     Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(subject.name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MetaTag(subject.code)
             MetaTag("${subject.units} units")
-            MetaTag(weightsText(subject.weights))
+            if (showWeights) MetaTag(weightsText(subject.weights))
         }
     }
 }
@@ -298,15 +332,20 @@ private fun heroText(s: Subject, target: BigDecimal): HeroText = when (s.status)
     SubjectState.MidtermOnly -> {
         val mid = (s.midterm as PeriodGrade.Value).grade
         val need = GradingEngine.neededFinalGrade(mid, target, s.weights)
-        val value = when (need.status) {
-            NeededStatus.REACHABLE -> need.releasable!!.gradeText()
-            NeededStatus.ANY_PASSING_GRADE -> "Pass"
-            NeededStatus.NOT_REACHABLE -> "—"
+        val (value, line) = when (need.status) {
+            NeededStatus.REACHABLE -> {
+                val give = need.releasable!!
+                val lands = GradingEngine.subjectGrade(s.midterm, PeriodGrade.Value(give), s.weights).finalGrade!!
+                give.gradeText() to
+                    "That or better on the final lands you at ${lands.gradeText()}. Exactly ${need.neededGrade!!.gradeText()} meets it."
+            }
+            NeededStatus.ANY_PASSING_GRADE -> "Pass" to "Even a 3.00 final keeps you at or above ${target.gradeText()}."
+            NeededStatus.NOT_REACHABLE -> {
+                val best = GradingEngine.subjectGrade(s.midterm, PeriodGrade.Value(GradingEngine.GRADE_1_00), s.weights).finalGrade!!
+                "—" to "Out of reach. A perfect 1.00 final gives ${best.gradeText()}. Try a lower target."
+            }
         }
-        HeroText(
-            if (need.status == NeededStatus.REACHABLE) "NEED" else null, value,
-            "Aiming for ${target.gradeText()}", "Midterm in at ${mid.gradeText()}. The final decides the rest.",
-        )
+        HeroText(if (need.status == NeededStatus.REACHABLE) "NEED" else null, value, "Aiming for ${target.gradeText()}", line)
     }
 }
 
@@ -392,7 +431,6 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp) = drawBehind {
 @Composable
 private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal) -> Unit) {
     val mid = (subject.midterm as PeriodGrade.Value).grade
-    val need = GradingEngine.neededFinalGrade(mid, target, subject.weights)
     val toPass = GradingEngine.neededFinalGrade(mid, GradingEngine.GRADE_3_00, subject.weights)
 
     SectionCard(radius = 32.dp) {
@@ -403,41 +441,11 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
                     MorphChip(
                         m.gradeText(), selected = m.compareTo(target) == 0, onClick = { onTarget(m) },
                         modifier = Modifier.weight(1f),
-                        selectedColor = AkColor.Tertiary, onSelectedColor = Color.White,
-                        idleColor = Color.White, onIdleColor = AkColor.Ink, selectedIsPill = true,
+                        selectedColor = subject.shape.fill, onSelectedColor = subject.shape.onFill,
+                        idleColor = Color.White, onIdleColor = AkColor.Ink,
                     )
                 }
                 repeat(5 - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-        val (answer, sentence, bg, ink) = when (need.status) {
-            NeededStatus.REACHABLE -> {
-                val give = need.releasable!!
-                val lands = GradingEngine.subjectGrade(subject.midterm, PeriodGrade.Value(give), subject.weights).finalGrade!!
-                Quad(
-                    give.gradeText(),
-                    "or better on the final lands you at ${lands.gradeText()}. Exactly ${need.neededGrade!!.gradeText()} or better meets ${target.gradeText()}.",
-                    AkColor.Tertiary,
-                    Color.White,
-                )
-            }
-            NeededStatus.ANY_PASSING_GRADE -> Quad("Any pass", "Even a 3.00 final keeps you at or above ${target.gradeText()}.", AkColor.TertiaryContainer, AkColor.OnTertiaryContainer)
-            NeededStatus.NOT_REACHABLE -> {
-                val best = GradingEngine.subjectGrade(subject.midterm, PeriodGrade.Value(GradingEngine.GRADE_1_00), subject.weights).finalGrade!!
-                Quad("Out of reach", "A perfect 1.00 final gives ${best.gradeText()}. Try a lower target.", AkColor.InverseRaised, Color.White)
-            }
-        }
-        Surface(
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 8.dp),
-            color = bg, contentColor = ink,
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(18.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Final-term grade you need", style = MaterialTheme.typography.labelLarge)
-                Text(answer, style = MaterialTheme.typography.displayLarge)
-                Text(sentence, style = MaterialTheme.typography.bodyMedium)
             }
         }
         val passText = when (toPass.status) {
@@ -448,8 +456,6 @@ private fun Planner(subject: Subject, target: BigDecimal, onTarget: (BigDecimal)
         Text("To pass: $passText", style = MaterialTheme.typography.bodyMedium)
     }
 }
-
-private data class Quad(val a: String, val b: String, val c: Color, val d: Color)
 
 @Composable
 private fun Breakdown(subject: Subject) {
@@ -471,6 +477,52 @@ private fun Breakdown(subject: Subject) {
             style = MaterialTheme.typography.bodySmall,
             color = AkColor.Muted,
         )
+    }
+}
+
+@Composable
+private fun ScoresCard(subject: Subject, scores: ScoreSheet, onOpen: (() -> Unit)?, onUse: ((BigDecimal?, BigDecimal?) -> Unit)?) {
+    val mid = scores.grade(scores.midterm.percent)
+    val fin = scores.grade(scores.finals.percent)
+    SectionCard {
+        Text("Scores", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        if (mid == null && fin == null) {
+            Text("Enter your quiz, lab and exam scores to work out your grade.", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ScoreLine("Midterm", scores.resultText(scores.midterm.percent))
+                ScoreLine("Finals", scores.resultText(scores.finals.percent))
+                ScoreLine("Overall", scores.resultText(scores.overallPercent))
+            }
+        }
+        if (onOpen != null) {
+            FilledTonalButton(
+                onClick = onOpen,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.OnPrimaryContainer),
+            ) { Text("Open score tracker", style = MaterialTheme.typography.labelLarge) }
+        }
+        val changes = (mid != null && subject.midterm != PeriodGrade.Value(mid)) || (fin != null && subject.final != PeriodGrade.Value(fin))
+        if (onUse != null && changes) {
+            Button(
+                onClick = { onUse(mid, fin) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
+            ) { Text("Use this grade", style = MaterialTheme.typography.labelLarge) }
+            Text(
+                "Sets " + listOfNotNull(mid?.let { "your midterm to ${it.gradeText()}" }, fin?.let { "your final to ${it.gradeText()}" }).joinToString(" and ") + ".",
+                style = MaterialTheme.typography.bodySmall,
+                color = AkColor.Muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScoreLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
 

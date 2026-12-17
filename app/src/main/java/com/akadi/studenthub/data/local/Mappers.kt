@@ -1,5 +1,9 @@
 package com.akadi.studenthub.data.local
 
+import com.akadi.studenthub.data.daysFromColumn
+
+import com.akadi.studenthub.data.ClassTime
+
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.data.Term
 import com.akadi.studenthub.data.WorkItem
@@ -135,6 +139,16 @@ fun Subject.toGradeEntity(previous: SubjectGradeEntity?, gradeUuid: String, now:
     )
 }
 
+fun ClassTimeEntity.toClassTime() = ClassTime(
+    id = classUuid,
+    subjectId = subjectUuid,
+    days = daysFromColumn(days),
+    startMinute = startMinute,
+    lengthMinutes = lengthMinutes,
+    room = room.orEmpty(),
+    remindMinutes = remindMinutes,
+)
+
 fun WorkItemEntity.toWorkItem() = WorkItem(
     id = workUuid,
     type = WorkType.entries.firstOrNull { it.column == itemType } ?: WorkType.Task,
@@ -143,6 +157,8 @@ fun WorkItemEntity.toWorkItem() = WorkItem(
     dueDate = dueDate?.let(LocalDate::parse),
     dueAt = dueAt?.let(Instant::parse),
     completedAt = completedAt?.let(Instant::parse),
+    endDate = endDate?.let(LocalDate::parse),
+    lengthMinutes = lengthMinutes,
 )
 
 /** Server status for a type: events are `scheduled`, to-dos `pending`, either `completed`. */

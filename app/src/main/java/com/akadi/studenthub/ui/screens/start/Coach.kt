@@ -2,7 +2,7 @@ package com.akadi.studenthub.ui.screens.start
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedButton
+import com.akadi.studenthub.ui.components.OutlinedButton
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.akadi.studenthub.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.akadi.studenthub.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +42,7 @@ import com.akadi.studenthub.ui.theme.AkColor
 
 /** Things a student does that the tutorial waits for. Screens report them through [LocalCoach]. */
 enum class CoachEvent {
-    TermCreated, SubjectAdded, DatesSaved, GradeSet, TargetPicked, DropAsked, FilterChanged,
+    TermCreated, SubjectAdded, DatesSaved, GradeSet, TargetPicked, DropAsked,
     FinishAsked, ScopeChanged, WorkSaved, WorkTicked, FocusStarted, SettingChanged,
 }
 
@@ -78,7 +78,7 @@ val COACH_STEPS = listOf(
     ),
     CoachStep(
         CoachEvent.DatesSaved, "Add its dates",
-        "On Subjects, tap Add dates under the title, pick a start and an end, then Save dates. Both are optional.",
+        "On Subjects, tap the semester next to the title, then Add semester dates. Pick a start and an end, then Save dates. Both are optional.",
         CoachPlace.Subjects, already = { s -> s.currentOrNull?.let { it.startsOn != null || it.endsOn != null } == true },
     ),
     CoachStep(
@@ -98,28 +98,23 @@ val COACH_STEPS = listOf(
         CoachPlace.Subject,
     ),
     CoachStep(
-        CoachEvent.FilterChanged, "Filter your subjects",
-        "On Subjects, tap a filter such as Passing, INC or Dropped.",
-        CoachPlace.Subjects,
-    ),
-    CoachStep(
         CoachEvent.FinishAsked, "Finishing a semester",
         "At the bottom of Subjects, tap Finish this semester to see what it does, then Not yet. Finishing locks its grades.",
         CoachPlace.Subjects,
     ),
     CoachStep(
         CoachEvent.ScopeChanged, "See your GWA",
-        "On Home, switch between This term and All terms.",
+        "On Home, tap the GWA card to switch between this term and all terms.",
         CoachPlace.Home,
     ),
     CoachStep(
         CoachEvent.WorkSaved, "Add something due",
-        "On Tasks, add a task, deadline, exam or quiz with its date. A time and a subject are optional.",
+        "On Schedule, tap + to add an assignment, exam or to-do with its date. A time and a subject are optional.",
         CoachPlace.Tasks, already = { it.workItems.isNotEmpty() },
     ),
     CoachStep(
         CoachEvent.WorkTicked, "Tick it off",
-        "Tick an item when it's done, and tap again to undo. Exams and quizzes unlock once they start.",
+        "On Upcoming, tick an item when it's done, and tap again to undo. Exams and quizzes unlock once they start.",
         CoachPlace.Tasks,
     ),
     CoachStep(

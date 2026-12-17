@@ -35,6 +35,16 @@ class Settings(private val prefs: SharedPreferences) {
     /** 1 darkens secondary text, accents and borders for stronger contrast. */
     var highContrast by pref("high_contrast", 0)
 
+    /** Home's card order and hidden cards, as packed by HomeLayout.encode; 0 means the usual layout. */
+    var homeOrder by pref("home_order", 0)
+    var homeHidden by pref("home_hidden", 0)
+
+    /** 1 once the student has held a Home card, so the tip about it stops showing. */
+    var homeEditSeen by pref("home_edit_seen", 0)
+
+    /** 1 once Android 13+ asked about notifications for class reminders, so saving a class doesn't ask again. */
+    var notifyAsked by pref("notify_asked", 0)
+
     val textScale get() = TEXT_SCALES[textSize.coerceIn(TEXT_SCALES.indices)]
 
     val weights get() = Weights(BigDecimal(midtermWeight), BigDecimal(100 - midtermWeight))

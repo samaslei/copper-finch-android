@@ -3,6 +3,8 @@ package com.akadi.studenthub.data
 import com.akadi.studenthub.ui.screens.focus.clockText
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusTest {
@@ -18,6 +20,23 @@ class FocusTest {
         assertEquals(FocusPhase.Work, pomo.phase(now))
         assertEquals(15 * 60L, pomo.remaining(now))
         assertEquals(35 * 60L, pomo.focusedSeconds(now))
+    }
+
+    @Test
+    fun underAMinuteOfStudyIsNotLogged() {
+        assertTrue(pomo.tooShortToLog(at(59)))
+        assertFalse(pomo.tooShortToLog(at(60)))
+        // Break time isn't study: a session that is only in its break still counts its work.
+        val shortWork = pomo.copy(workSeconds = 30, breakSeconds = 300)
+        assertTrue(shortWork.tooShortToLog(at(200)))
+    }
+
+    @Test
+    fun stopwatchLapsOnceAnHour() {
+        val watch = pomo.copy(mode = FocusMode.Stopwatch, workSeconds = null, breakSeconds = null)
+        assertEquals(0.25f, watch.hourLap(at(15 * 60)), 0.0001f)
+        assertEquals(0f, watch.hourLap(at(3600)), 0.0001f)
+        assertEquals(0.5f, watch.hourLap(at(3600 + 30 * 60)), 0.0001f)
     }
 
     @Test

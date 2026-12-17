@@ -67,6 +67,24 @@ interface AkadiDao {
     @Upsert
     suspend fun upsertFocusSession(session: FocusSessionEntity)
 
+    @Query("SELECT * FROM subject_scores")
+    fun observeScores(): Flow<List<SubjectScoresEntity>>
+
+    @Upsert
+    suspend fun upsertScores(row: SubjectScoresEntity)
+
+    @Query("SELECT * FROM class_times WHERE archived_at IS NULL")
+    fun observeClassTimes(): Flow<List<ClassTimeEntity>>
+
+    @Query("SELECT * FROM class_times WHERE class_uuid = :id AND archived_at IS NULL")
+    suspend fun classTime(id: String): ClassTimeEntity?
+
+    @Upsert
+    suspend fun upsertClassTime(row: ClassTimeEntity)
+
+    @Query("UPDATE class_times SET archived_at = :now, updated_at = :now WHERE class_uuid = :id AND archived_at IS NULL")
+    suspend fun deleteClassTime(id: String, now: String)
+
     @Insert
     suspend fun insertTerm(term: TermEntity)
 
@@ -104,6 +122,9 @@ interface AkadiDao {
 
     @Query("SELECT * FROM focus_sessions")
     suspend fun allFocusSessions(): List<FocusSessionEntity>
+
+    @Query("SELECT * FROM class_times")
+    suspend fun allClassTimes(): List<ClassTimeEntity>
 
     @Upsert
     suspend fun upsertTerm(term: TermEntity)

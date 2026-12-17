@@ -53,12 +53,13 @@ fun ShapeBadge(
     size: Dp,
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
+    outline: Shape = shape.toComposeShape(),
     content: @Composable () -> Unit = {},
 ) {
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape.toComposeShape())
+            .clip(outline)
             .background(shape.fill.copy(alpha = shape.fill.alpha * alpha)),
         contentAlignment = Alignment.Center,
     ) { content() }

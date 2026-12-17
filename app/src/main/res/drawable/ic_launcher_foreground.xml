@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple "A" mark on the 108dp adaptive-icon canvas (safe zone 66dp). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FAF8F5"
-        android:pathData="M54,32 L74,76 L66,76 L61.5,66 L46.5,66 L42,76 L34,76 Z M49.2,59 L58.8,59 L54,48.5 Z" />
+        android:fillColor="#FFB59A"
+        android:pathData="M40.05 57.95 51.63 63.55Q53.46 64.39 55.28 63.55L66.86 57.95V65.64C66.86 70.25 60.57 74.02 53.46 74.02C46.34 74.02 40.05 70.25 40.05 65.64V57.95Z" />
+    <path
+        android:fillColor="#FFF8F5"
+        android:pathData="M54.28 32.96 80.24 45.52Q80.94 45.86 81.2 46.6Q81.46 47.34 81.12 48.04Q80.83 48.63 80.24 48.91L54.28 61.48Q53.46 61.87 52.63 61.48L26.67 48.91Q25.97 48.57 25.71 47.84Q25.46 47.1 25.8 46.4Q26.08 45.81 26.67 45.52L52.63 32.96Q53.46 32.56 54.28 32.96Z" />
+    <path
+        android:fillColor="#FFE08A"
+        android:pathData="M53.67 45.77 75.87 49.12Q77.12 49.31 77.12 50.57V63.01L77.69 63.55L80.21 63.64Q80.49 63.65 80.5 63.93L80.59 66.45L82.3 68.29Q82.49 68.49 82.3 68.7L80.59 70.53L80.5 73.05Q80.49 73.34 80.21 73.35L77.69 73.43L75.86 75.14Q75.65 75.34 75.44 75.14L73.61 73.43L71.09 73.35Q70.81 73.34 70.8 73.05L70.71 70.53L69 68.7Q68.81 68.49 69 68.29L70.71 66.45L70.8 63.93Q70.81 63.65 71.09 63.64L73.61 63.55L74.18 63.01V51.83L53.24 48.67Q52.51 48.56 52.2 48.14Q51.9 47.72 52.01 47Q52.22 45.55 53.67 45.77Z" />
 </vector>

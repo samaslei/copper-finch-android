@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data
 
+import java.math.BigDecimal
 import java.time.LocalDate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -24,7 +25,16 @@ data class AkadiState(
     val terms: List<Term>,
     val workItems: List<WorkItem> = emptyList(),
     val focusSessions: List<FocusSession> = emptyList(),
+    val scores: Map<String, ScoreSheet> = emptyMap(),
+    val classTimes: List<ClassTime> = emptyList(),
 ) {
+    /** Class times of the current term's subjects that are still being taken. */
+    val weekClasses: List<ClassTime>
+        get() {
+            val live = currentOrNull?.subjects.orEmpty().filter { !it.dropped }.map { it.id }.toSet()
+            return classTimes.filter { it.subjectId in live }
+        }
+
     /** The term being worked on: the one marked current, else the newest active one. */
     val currentOrNull: Term?
         get() = terms.firstOrNull { it.isCurrent && !it.archived } ?: terms.firstOrNull { !it.archived }
@@ -50,8 +60,8 @@ sealed interface AkadiUiState {
  */
 class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
-    val state: StateFlow<AkadiUiState> = combine(repo.terms, repo.workItems, repo.focusSessions) { terms, work, focus ->
-        AkadiUiState.Ready(AkadiState(terms, work, focus)) as AkadiUiState
+    val state: StateFlow<AkadiUiState> = combine(repo.terms, repo.workItems, repo.focusSessions, repo.scoreSheets, repo.classTimes) { terms, work, focus, scores, classes ->
+        AkadiUiState.Ready(AkadiState(terms, work, focus, scores, classes)) as AkadiUiState
     }
         .catch { emit(AkadiUiState.Failed(LOAD_FAILED)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AkadiUiState.Loading)
@@ -70,6 +80,15 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
     fun setWeights(id: String, weights: Weights) = launchSave { repo.editSubject(id, SubjectEdits.setWeights(weights)) }
 
     fun setDropped(id: String, dropped: Boolean) = launchSave { repo.editSubject(id, SubjectEdits.setDropped(dropped)) }
+
+    fun saveScores(id: String, sheet: ScoreSheet) = launchSave { repo.saveScores(id, sheet) }
+
+    /** Copies the tracker's term grades into the subject; a term without scores keeps its grade. */
+    fun useScoreGrades(id: String, midterm: BigDecimal?, final: BigDecimal?) = launchSave {
+        repo.editSubject(id) { s ->
+            s.copy(midterm = midterm?.let { PeriodGrade.Value(it) } ?: s.midterm, final = final?.let { PeriodGrade.Value(it) } ?: s.final)
+        }
+    }
 
     fun createTerm(key: TermKey, onCreated: () -> Unit = {}) = launchSave {
         repo.createTerm(key)
@@ -100,6 +119,13 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
     fun setWorkDone(id: String, done: Boolean) = launchSave { repo.setWorkDone(id, done) }
 
     fun deleteWorkItem(id: String) = launchSave { repo.deleteWorkItem(id) }
+
+    fun saveClassTime(id: String?, input: ClassInput, onSaved: () -> Unit = {}) = launchSave {
+        repo.saveClassTime(id, input)
+        onSaved()
+    }
+
+    fun deleteClassTime(id: String) = launchSave { repo.deleteClassTime(id) }
 
     fun startFocus(mode: FocusMode, subjectId: String?, workSeconds: Int, breakSeconds: Int) =
         launchSave { repo.startFocus(mode, subjectId, workSeconds, breakSeconds) }

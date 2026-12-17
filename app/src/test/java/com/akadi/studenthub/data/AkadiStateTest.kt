@@ -52,6 +52,14 @@ class AkadiStateTest {
     }
 
     @Test
+    fun usingScoreGradesKeepsATermWithoutScores() {
+        vm.useScoreGrades("calc2", midterm = null, final = BigDecimal("1.75"))
+        val calc = state().subject("calc2")!!
+        org.junit.Assert.assertEquals(PeriodGrade.Value(BigDecimal("2.50")), calc.midterm)
+        org.junit.Assert.assertEquals(PeriodGrade.Value(BigDecimal("1.75")), calc.final)
+    }
+
+    @Test
     fun resolvingIncMovesPhysicsIntoGwa() {
         vm.resolveInc("phys", PeriodGrade.Value(BigDecimal("2.00")))
         val s = state()

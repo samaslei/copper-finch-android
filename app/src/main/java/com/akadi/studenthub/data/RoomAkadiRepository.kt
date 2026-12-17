@@ -5,10 +5,13 @@ import androidx.room.withTransaction
 import com.akadi.studenthub.data.local.AkadiDatabase
 import com.akadi.studenthub.data.local.SubjectEntity
 import com.akadi.studenthub.data.local.SubjectGradeEntity
+import com.akadi.studenthub.data.local.SubjectScoresEntity
 import com.akadi.studenthub.data.local.SubjectWithGrades
 import com.akadi.studenthub.data.local.TermEntity
 import com.akadi.studenthub.data.local.WorkItemEntity
 import com.akadi.studenthub.data.local.FocusSessionEntity
+import com.akadi.studenthub.data.local.ClassTimeEntity
+import com.akadi.studenthub.data.local.toClassTime
 import com.akadi.studenthub.data.local.toFocusSession
 import com.akadi.studenthub.data.local.toWorkItem
 import com.akadi.studenthub.data.local.workStatus
@@ -55,6 +58,9 @@ class RoomAkadiRepository(
         val now = now()
         val uuid = previous?.workUuid ?: newId()
         val dueDate = if (dueAt == null) input.dueDate else null
+        val endDate = input.endDate?.takeIf { !input.type.isEvent && it > input.dueDate }
+        // only a to-do with a time has an end, and it stays within its day
+        val length = input.lengthMinutes?.takeIf { input.type == WorkType.Task && input.dueMinutes != null && it > 0 && input.dueMinutes + it <= 24 * 60 }
         // An edit keeps "done" only if the item could have been done then (server check constraint).
         val completedAt = previous?.completedAt?.takeIf {
             WorkItem(uuid, input.type, input.title, dueDate = dueDate, dueAt = dueAt).canComplete(Instant.parse(it))
@@ -72,6 +78,8 @@ class RoomAkadiRepository(
                 completedAt = completedAt,
                 createdAt = previous?.createdAt ?: now,
                 updatedAt = now,
+                endDate = endDate?.toString(),
+                lengthMinutes = length,
             ),
         )
         return uuid
@@ -138,10 +146,11 @@ class RoomAkadiRepository(
     override suspend fun endFocus(id: String) {
         val row = dao.focusSession(id)?.takeIf { it.endedAt == null } ?: return
         val now = clock()
-        val elapsed = row.toFocusSession().elapsed(now)
+        val session = row.toFocusSession()
+        val elapsed = session.elapsed(now)
         dao.upsertFocusSession(
             row.copy(
-                state = if (elapsed < 1) "cancelled" else "ended",
+                state = if (session.tooShortToLog(now)) "cancelled" else "ended",
                 elapsedSeconds = elapsed,
                 resumedAt = null,
                 endedAt = now.toString(),
@@ -149,6 +158,43 @@ class RoomAkadiRepository(
             ),
         )
     }
+
+    override val scoreSheets: Flow<Map<String, ScoreSheet>> = dao.observeScores().map { rows ->
+        rows.mapNotNull { row -> runCatching { ScoreSheet.fromJson(row.sheet) }.getOrNull()?.let { row.subjectUuid to it } }.toMap()
+    }
+
+    override suspend fun saveScores(subjectId: String, sheet: ScoreSheet) = db.withTransaction {
+        editable(subjectId)
+        dao.upsertScores(SubjectScoresEntity(subjectId, sheet.toJson(), now()))
+    }
+
+    override val classTimes: Flow<List<ClassTime>> = dao.observeClassTimes().map { rows ->
+        rows.map { it.toClassTime() }.sortedBy { it.startMinute }
+    }
+
+    override suspend fun saveClassTime(id: String?, input: ClassInput): String = db.withTransaction {
+        input.error()?.let { throw RecordRuleException(it) }
+        editable(input.subjectId)
+        val previous = id?.let { dao.classTime(it) ?: throw RecordRuleException("That class time no longer exists.") }
+        val now = now()
+        val uuid = previous?.classUuid ?: newId()
+        dao.upsertClassTime(
+            ClassTimeEntity(
+                classUuid = uuid,
+                subjectUuid = input.subjectId,
+                days = input.days.toColumn(),
+                startMinute = input.startMinute,
+                lengthMinutes = input.lengthMinutes,
+                room = input.room.trim().ifEmpty { null },
+                remindMinutes = input.remindMinutes,
+                createdAt = previous?.createdAt ?: now,
+                updatedAt = now,
+            ),
+        )
+        uuid
+    }
+
+    override suspend fun deleteClassTime(id: String) = dao.deleteClassTime(id, now())
 
     override suspend fun clearAll() = withContext(Dispatchers.IO) { db.clearAllTables() }
 

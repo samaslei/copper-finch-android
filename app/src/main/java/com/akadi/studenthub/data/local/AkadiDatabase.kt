@@ -11,10 +11,10 @@ import androidx.room.RoomDatabase
  * change needs a Migration and a migration test against `app/schemas/`.
  */
 @Database(
-    entities = [TermEntity::class, SubjectEntity::class, SubjectGradeEntity::class, WorkItemEntity::class, FocusSessionEntity::class],
-    version = 3,
+    entities = [TermEntity::class, SubjectEntity::class, SubjectGradeEntity::class, WorkItemEntity::class, FocusSessionEntity::class, SubjectScoresEntity::class, ClassTimeEntity::class],
+    version = 8,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)],
 )
 abstract class AkadiDatabase : RoomDatabase() {
     abstract fun dao(): AkadiDao

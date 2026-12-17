@@ -1,7 +1,6 @@
 package com.akadi.studenthub.data
 
-import com.akadi.studenthub.ui.screens.tasks.dueLabel
-import com.akadi.studenthub.ui.screens.tasks.nextUp
+import com.akadi.studenthub.ui.screens.schedule.dueLabel
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -53,26 +52,35 @@ class WorkItemTest {
     }
 
     @Test
+    fun examsAndQuizzesCanUseTheirSubjectsName() {
+        val day = LocalDate.of(2026, 12, 10)
+        val exam = WorkInput(WorkType.Exam, " ", "s", day)
+        assertEquals("Calculus II", exam.named("Calculus II").title)
+        assertEquals("Final", exam.copy(title = "Final").named("Calculus II").title)
+        assertEquals("Name the exam or pick its subject.", exam.named(null).titleError())
+        assertEquals("Say what's due.", WorkInput(WorkType.Deadline, "", "s", day).named("Calculus II").titleError())
+    }
+
+    @Test
+    fun eachTypeGetsItsOwnSection() {
+        val day = LocalDate.of(2026, 12, 10)
+        val items = listOf(
+            WorkItem("read", WorkType.Task, "Read", dueDate = day, completedAt = now),
+            WorkItem("lab", WorkType.Deadline, "Lab", dueDate = day),
+            WorkItem("buy", WorkType.Task, "Buy", dueDate = day),
+            WorkItem("final", WorkType.Exam, "Final", dueDate = day),
+        )
+        assertEquals(
+            listOf(WorkType.Exam to listOf("final"), WorkType.Deadline to listOf("lab"), WorkType.Task to listOf("buy", "read")),
+            workSections(items).map { (type, rows) -> type to rows.map { it.id } },
+        )
+    }
+
+    @Test
     fun dueLabelNamesNearDays() {
         val today = LocalDate.of(2026, 12, 10)
         val item = WorkItem("x", WorkType.Deadline, "Lab", dueDate = today.plusDays(1))
         assertEquals("Tomorrow · all day", dueLabel(item, manila, today))
         assertEquals("Dec 12 · all day", dueLabel(item.copy(dueDate = today.plusDays(2)), manila, today))
-    }
-
-    @Test
-    fun nextUpSkipsDoneAndPastItems() {
-        val today = LocalDate.of(2026, 12, 11)
-        val exam = WorkItem("e", WorkType.Exam, "Calculus II final", dueAt = Instant.parse("2026-12-12T00:00:00Z")) // 8:00 AM Manila
-        val items = listOf(
-            WorkItem("old", WorkType.Deadline, "Old lab", dueDate = today.minusDays(1)),
-            WorkItem("done", WorkType.Deadline, "Done lab", dueDate = today, completedAt = now),
-            WorkItem("lab", WorkType.Deadline, "Lab 4", dueDate = today.plusDays(2)),
-            exam,
-        )
-        val (item, line) = nextUp(items, manila, today)!!
-        assertEquals("e", item.id)
-        assertTrue(line, line.startsWith("Exam · ") && line.endsWith(" · and Lab 4 due Dec 13"))
-        assertEquals(null, nextUp(items.take(2), manila, today))
     }
 }

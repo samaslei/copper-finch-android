@@ -8,7 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.akadi.studenthub.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,6 +19,17 @@ data class Release(val code: Int, val name: String, val notes: List<String>)
 
 /** Newest first. When you bump the version in app/build.gradle.kts, add its entry here in plain words. */
 val RELEASES = listOf(
+    Release(
+        10_004, "ACN.01.0.004",
+        listOf(
+            "Schedule: add your classes, see them by Upcoming, Day or Week, and get a reminder before each class.",
+            "Assignments and to-dos can run over several days, and a to-do can have an end time.",
+            "Tick something off by mistake? Tap Undo.",
+            "Track scores in each subject and let Akadi work out the grade.",
+            "Hold a card on Home to move or hide it.",
+            "A new look, a new icon, and sounds and motion all through the app.",
+        ),
+    ),
     Release(
         10_003, "ACN.01.0.003",
         listOf(

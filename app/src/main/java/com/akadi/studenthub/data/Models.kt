@@ -38,6 +38,10 @@ data class Subject(
             else -> SubjectState.Ungraded
         }
 
+    /** Needs attention: only a midterm, an INC, or failing. Home counts these; Subjects lists them first. */
+    val toWatch: Boolean
+        get() = !dropped && (status == SubjectState.MidtermOnly || status == SubjectState.Inc || standing is Standing.Failing)
+
     fun toGwaSubject() = GwaSubject(
         units = BigDecimal(units),
         finalGrade = result.finalGrade,

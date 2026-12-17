@@ -36,7 +36,7 @@ fun Tile(
     val shape = RoundedCornerShape(24.dp)
     val body = @Composable { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content) }
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, contentColor = contentColor) { body() }
+        Surface(onClick = onClick, modifier = modifier.squeeze(0.97f), shape = shape, color = color, contentColor = contentColor) { body() }
     } else {
         Surface(modifier = modifier, shape = shape, color = color, contentColor = contentColor) { body() }
     }

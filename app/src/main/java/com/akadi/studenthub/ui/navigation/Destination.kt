@@ -1,7 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
@@ -13,6 +13,6 @@ enum class Destination(val route: String, val label: String, val icon: ImageVect
     Home("home", "Home", Icons.Outlined.Home),
     Subjects("subjects", "Subjects", Icons.Outlined.MenuBook),
     Focus("focus", "Focus", Icons.Outlined.Timer),
-    Tasks("tasks", "Tasks", Icons.Outlined.CheckCircle),
+    Schedule("schedule", "Schedule", Icons.Outlined.CalendarMonth),
     Profile("profile", "Profile", Icons.Outlined.Person),
 }

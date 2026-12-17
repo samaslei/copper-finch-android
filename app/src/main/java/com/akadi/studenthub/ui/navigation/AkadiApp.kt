@@ -1,7 +1,10 @@
 package com.akadi.studenthub.ui.navigation
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.akadi.studenthub.data.sync.settledChanges
+import com.akadi.studenthub.ui.screens.home.accountLabel
 import kotlin.time.Duration.Companion.seconds
 import com.akadi.studenthub.ui.screens.profile.SignInSheet
 import com.akadi.studenthub.ui.screens.start.CoachAccount
@@ -66,13 +69,13 @@ import com.akadi.studenthub.data.AkadiState
 import com.akadi.studenthub.data.AkadiUiState
 import com.akadi.studenthub.data.AkadiViewModel
 import com.akadi.studenthub.data.NewSubject
-import com.akadi.studenthub.ui.screens.tasks.TaskActions
+import com.akadi.studenthub.ui.screens.schedule.ScheduleActions
 import com.akadi.studenthub.ui.screens.focus.FocusActions
 import com.akadi.studenthub.ui.screens.focus.FocusScreen
 import com.akadi.studenthub.ui.screens.profile.ProfileScreen
 import com.akadi.studenthub.AkadiApplication
 import androidx.compose.ui.platform.LocalContext
-import com.akadi.studenthub.ui.screens.tasks.TasksScreen
+import com.akadi.studenthub.ui.screens.schedule.ScheduleScreen
 import com.akadi.studenthub.ui.screens.addsubject.AddSubjectScreen
 import com.akadi.studenthub.ui.screens.start.EmptyState
 import com.akadi.studenthub.ui.screens.start.LoadingState
@@ -81,10 +84,15 @@ import com.akadi.studenthub.ui.screens.start.NoSubjectsState
 import com.akadi.studenthub.ui.screens.start.NoTermState
 import com.akadi.studenthub.ui.shapes.SubjectShape
 import com.akadi.studenthub.ui.screens.home.HomeScreen
+import com.akadi.studenthub.ui.screens.home.HomeLayout
 import com.akadi.studenthub.ui.screens.subject.SubjectActions
 import com.akadi.studenthub.ui.screens.subject.SubjectScreen
 import com.akadi.studenthub.ui.screens.subjects.SubjectsScreen
 import com.akadi.studenthub.ui.theme.AkColor
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.akadi.studenthub.reminders.ClassReminders
 
 private const val SUBJECT_ROUTE = "subject/{id}"
 private const val ADD_SUBJECT_ROUTE = "subjects/new"
@@ -100,7 +108,11 @@ private fun NavController.openTab(dest: Destination) = navigate(dest.route) {
 }
 
 @Composable
-fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
+fun AkadiApp(
+    vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory),
+    openRoute: String? = null,
+    onOpened: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
@@ -115,6 +127,9 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
     val account = container.account
     val sync = container.sync
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // Refused or not, reminders keep being scheduled; they just aren't shown.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     // Auto sync: when the app opens or comes back, right after signing in, and a few seconds after any change.
     val userId = account.session?.userId
     val canSync = userId != null && sync.configured
@@ -176,7 +191,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
             if (showBar) {
                 InkPillBar(
                     selected = Destination.entries.firstOrNull { d -> current?.hierarchy?.any { it.route == d.route } == true },
-                    onOpen = navController::openTab,
+                    onOpen = { if (current?.hierarchy?.any { r -> r.route == it.route } != true) sfx(Sfx.Tap); navController.openTab(it) },
                 )
             }
         },
@@ -235,7 +250,12 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         onOpenSubject = openSubject,
                         onOpenProfile = { navController.openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
-                        onOpenTasks = { navController.openTab(Destination.Tasks) },
+                        onOpenTasks = { navController.openTab(Destination.Schedule) },
+                        layout = HomeLayout.decode(settings.homeOrder, settings.homeHidden),
+                        onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
+                        editHintSeen = settings.homeEditSeen == 1,
+                        onEditUsed = { settings.homeEditSeen = 1 },
+                        account = accountLabel(userId != null, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
                     )
                 }
             }
@@ -260,6 +280,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                         others = term.subjects,
                         onAdd = { input ->
                             vm.addSubject(term.id, input) { id ->
+                                sfx(Sfx.Save)
                                 coach(CoachEvent.SubjectAdded)
                                 navController.navigate("subject/$id") { popUpTo(ADD_SUBJECT_ROUTE) { inclusive = true } }
                             }
@@ -280,7 +301,9 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             setWeights = vm::setWeights,
                             setDropped = vm::setDropped,
                             edit = { navController.navigate("subject/$it/edit") },
-                            delete = { vm.deleteSubject(it) { navController.popBackStack() } },
+                            delete = { vm.deleteSubject(it) { navController.popBackStack() }; sfx(Sfx.Delete) },
+                            saveScores = vm::saveScores,
+                            useScoreGrades = { id, mid, fin -> vm.useScoreGrades(id, mid, fin); sfx(Sfx.Save) },
                         ),
                         onBack = { navController.popBackStack() },
                     )
@@ -295,19 +318,41 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                             initial = NewSubject(subject.name, subject.code, subject.units, subject.shape, subject.weights),
                             editing = true,
                             others = s.termOf(subject.id)?.subjects.orEmpty().filter { it.id != subject.id },
-                            onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack() } },
+                            onAdd = { input -> vm.updateSubject(subject.id, input) { navController.popBackStack(); sfx(Sfx.Save) } },
                             onBack = { navController.popBackStack() },
                         )
                     }
                 }
             }
-            composable(Destination.Tasks.route) {
-                if (state == null) LoadingState() else TasksScreen(
+            composable(Destination.Schedule.route) {
+                if (state == null) LoadingState() else ScheduleScreen(
                     state,
-                    TaskActions(
-                        toggle = { id, done -> vm.setWorkDone(id, done); if (done) { sfx(Sfx.Tick); coach(CoachEvent.WorkTicked) } },
-                        save = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
-                        delete = vm::deleteWorkItem,
+                    ScheduleActions(
+                        toggle = { id, done ->
+                            vm.setWorkDone(id, done)
+                            if (done) {
+                                sfx(Sfx.Tick); coach(CoachEvent.WorkTicked)
+                                // a mis-tap is one tap from undone
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    if (snackbar.showSnackbar("Marked done", actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) { vm.setWorkDone(id, false); sfx(Sfx.Undo) }
+                                }
+                            }
+                        },
+                        saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); sfx(Sfx.Save); coach(CoachEvent.WorkSaved) } },
+                        deleteWork = { vm.deleteWorkItem(it); sfx(Sfx.Delete) },
+                        saveClass = { id, input, done ->
+                            vm.saveClassTime(id, input) {
+                                done()
+                                sfx(Sfx.Save)
+                                // Ask once, when a saved class first has a reminder to show.
+                                if (input.remindMinutes > 0 && settings.notifyAsked == 0 && ClassReminders.needsPermission(context)) {
+                                    settings.notifyAsked = 1
+                                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        },
+                        deleteClass = { vm.deleteClassTime(it); sfx(Sfx.Delete) },
                     ),
                 )
             }
@@ -350,6 +395,10 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                 )
             }
         }
+        // After NavHost, so its graph is set before a tapped reminder opens a tab.
+        LaunchedEffect(openRoute) {
+            Destination.entries.firstOrNull { it.route == openRoute }?.let { navController.openTab(it); onOpened() }
+        }
 
         if (stepIndex in COACH_STEPS.indices) {
             AnimatedContent(
@@ -373,7 +422,7 @@ fun AkadiApp(vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory)) {
                                 ?.let { openSubject(it.id) } ?: navController.openTab(Destination.Subjects)
                             CoachPlace.Subjects -> navController.openTab(Destination.Subjects)
                             CoachPlace.Home -> navController.openTab(Destination.Home)
-                            CoachPlace.Tasks -> navController.openTab(Destination.Tasks)
+                            CoachPlace.Tasks -> navController.openTab(Destination.Schedule)
                             CoachPlace.Focus -> navController.openTab(Destination.Focus)
                             CoachPlace.Profile -> navController.openTab(Destination.Profile)
                         }

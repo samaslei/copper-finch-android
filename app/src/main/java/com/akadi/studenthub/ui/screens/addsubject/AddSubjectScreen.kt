@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.addsubject
 
+import androidx.compose.ui.graphics.Color
+
 import com.akadi.studenthub.data.Subject
 import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.Sfx
@@ -22,7 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Button
+import com.akadi.studenthub.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -191,8 +193,9 @@ internal fun Counter(
     onLess: () -> Unit,
     onMore: () -> Unit,
     note: String? = null,
+    color: Color = AkColor.SurfaceLow,
 ) {
-    Surface(shape = RoundedCornerShape(24.dp), color = AkColor.SurfaceLow) {
+    Surface(shape = RoundedCornerShape(24.dp), color = color) {
         Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
@@ -200,8 +203,10 @@ internal fun Counter(
                     Text(value, style = MaterialTheme.typography.titleLarge)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stepper("−", less, enabled = canLess, onClick = onLess)
-                    Stepper("+", more, enabled = canMore, onClick = onMore)
+                    // Cream buttons vanish on a white row, so they take the peach container there.
+                    val stepper = if (color == Color.White) AkColor.PrimaryContainer else AkColor.Bg
+                    Stepper("−", less, enabled = canLess, onClick = onLess, container = stepper)
+                    Stepper("+", more, enabled = canMore, onClick = onMore, container = stepper)
                 }
             }
             if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted, modifier = Modifier.padding(top = 4.dp))

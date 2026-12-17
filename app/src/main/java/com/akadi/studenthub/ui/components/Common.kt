@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+
+import androidx.compose.foundation.layout.Row
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
@@ -8,12 +12,13 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +34,14 @@ import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.ui.theme.AkColor
 import java.math.BigDecimal
 import java.math.RoundingMode
+
+/** App switch colours: the off border and thumb use Quiet so the control stays 3:1 on its card. */
+@Composable
+fun akSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedTrackColor = AkColor.Primary,
+    uncheckedBorderColor = AkColor.Quiet,
+    uncheckedThumbColor = AkColor.Quiet,
+)
 
 /** "2.09" style label for any grade value. */
 fun BigDecimal.gradeText(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()
@@ -53,11 +66,11 @@ fun MorphChip(
     onSelectedColor: Color = AkColor.OnInverse,
     idleColor: Color = AkColor.Surface,
     onIdleColor: Color = AkColor.Muted,
-    selectedIsPill: Boolean = false,
     minHeight: Dp = 48.dp,
+    leading: (@Composable () -> Unit)? = null,
 ) {
-    val pill = 50.dp
-    val corner by animateDpAsState(if (selected == selectedIsPill) pill else 12.dp, label = "chipCorner")
+    // One rule app-wide so a selected chip never looks unselected on another screen.
+    val corner by animateDpAsState(if (selected) 50.dp else 12.dp, label = "chipCorner")
     Surface(
         onClick = onClick,
         modifier = modifier
@@ -67,7 +80,12 @@ fun MorphChip(
         color = if (selected) selectedColor else idleColor,
         contentColor = if (selected) onSelectedColor else onIdleColor,
     ) {
-        Box(Modifier.heightIn(min = minHeight).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.heightIn(min = minHeight).padding(start = if (leading != null) 6.dp else 10.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke()
             // Shrink rather than clip: a cut-off "2.25" reads as "2.2" on narrow screens.
             val style = MaterialTheme.typography.labelLarge
             Text(label, style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize))
@@ -78,6 +96,7 @@ fun MorphChip(
 /** Small read-only tag such as a course code or unit count. */
 @Composable
 fun MetaTag(text: String, modifier: Modifier = Modifier) {
+    if (text.isBlank()) return
     Text(
         text,
         modifier = modifier

@@ -126,11 +126,13 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
         skipped += push(GRADES, dao.allGrades())
         skipped += push(WORK_ITEMS, dao.allWorkItems())
         skipped += push(FOCUS_SESSIONS, dao.allFocusSessions())
+        skipped += push(CLASS_TIMES, dao.allClassTimes())
         pull(TERMS, dao.allTerms(), dao::upsertTerm)
         pull(SUBJECTS, dao.allSubjects(), dao::upsertSubject)
         pull(GRADES, dao.allGrades(), dao::upsertGrade)
         pull(WORK_ITEMS, dao.allWorkItems(), dao::upsertWorkItem)
         pull(FOCUS_SESSIONS, dao.allFocusSessions(), dao::upsertFocusSession)
+        pull(CLASS_TIMES, dao.allClassTimes(), dao::upsertClassTime)
         if (skipped.isNotEmpty()) {
             throw SyncException("${skipped.size} record(s) couldn't be backed up. The rest synced.")
         }
@@ -145,6 +147,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
         val skipped = mutableListOf<String>()
         for (batch in changed.chunked(BATCH)) {
             val (status, data) = api.post("/api/sync/${table.name}", rowsBody(table, batch))
+            if (status == 404) return emptyList() // a server without this table yet; push it all once it has one
             skipped += if (status == 422) {
                 // One row broke a database rule and took the batch down; send them singly.
                 batch.flatMap { one ->

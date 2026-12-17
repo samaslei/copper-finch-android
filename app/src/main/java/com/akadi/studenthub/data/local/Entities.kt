@@ -126,6 +126,10 @@ data class WorkItemEntity(
     @ColumnInfo(name = "created_at") val createdAt: String,
     @ColumnInfo(name = "updated_at") val updatedAt: String,
     @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
+    /** Last day (ISO date) of a to-do or assignment over several days in a row. */
+    @ColumnInfo(name = "end_date") val endDate: String? = null,
+    /** How long a timed to-do runs, in minutes; null means no end time set. */
+    @ColumnInfo(name = "length_minutes") val lengthMinutes: Int? = null,
 )
 
 @Entity(tableName = "focus_sessions", indices = [Index("subject_uuid")])
@@ -146,6 +150,51 @@ data class FocusSessionEntity(
     @ColumnInfo(name = "ended_at") val endedAt: String? = null,
     /** Local only: when the clock last started running. */
     @ColumnInfo(name = "resumed_at") val resumedAt: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+    @ColumnInfo(name = "archived_at") val archivedAt: String? = null,
+)
+
+/** LOCAL: a subject's score tracker as one JSON document (ScoreSheet). No server table yet. */
+@Entity(
+    tableName = "subject_scores",
+    foreignKeys = [
+        ForeignKey(
+            entity = SubjectEntity::class,
+            parentColumns = ["subject_uuid"],
+            childColumns = ["subject_uuid"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class SubjectScoresEntity(
+    @PrimaryKey @ColumnInfo(name = "subject_uuid") val subjectUuid: String,
+    val sheet: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+)
+
+/** A subject's weekly class meeting. Deleting one sets [archivedAt] so the delete syncs. */
+@Entity(
+    tableName = "class_times",
+    indices = [Index("subject_uuid")],
+    foreignKeys = [
+        ForeignKey(
+            entity = SubjectEntity::class,
+            parentColumns = ["subject_uuid"],
+            childColumns = ["subject_uuid"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class ClassTimeEntity(
+    @PrimaryKey @ColumnInfo(name = "class_uuid") val classUuid: String,
+    @ColumnInfo(name = "subject_uuid") val subjectUuid: String,
+    /** ISO day numbers, "1,3" for Monday and Wednesday. */
+    val days: String,
+    @ColumnInfo(name = "start_minute") val startMinute: Int,
+    @ColumnInfo(name = "length_minutes") val lengthMinutes: Int,
+    val room: String? = null,
+    @ColumnInfo(name = "remind_minutes") val remindMinutes: Int,
     @ColumnInfo(name = "created_at") val createdAt: String,
     @ColumnInfo(name = "updated_at") val updatedAt: String,
     @ColumnInfo(name = "archived_at") val archivedAt: String? = null,

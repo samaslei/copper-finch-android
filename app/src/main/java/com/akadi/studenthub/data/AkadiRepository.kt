@@ -42,8 +42,23 @@ interface AkadiRepository {
     /** Pauses ([run] false) or resumes a session. */
     suspend fun setFocusRunning(id: String, run: Boolean)
 
-    /** Ends a session; one shorter than a second is cancelled instead. */
+    /** Ends a session; one with under a minute of study time is cancelled instead, so it isn't logged. */
     suspend fun endFocus(id: String)
+
+    /** Each subject's score tracker, by subject id; subjects without one are absent. */
+    val scoreSheets: Flow<Map<String, ScoreSheet>>
+
+    /** Saves a subject's score tracker. Refused in archived terms. */
+    suspend fun saveScores(subjectId: String, sheet: ScoreSheet)
+
+    /** Live weekly class times. Kept on this phone only until the server has a table for them. */
+    val classTimes: Flow<List<ClassTime>>
+
+    /** Adds ([id] null) or updates a class time; returns its id. Refused in archived terms. */
+    suspend fun saveClassTime(id: String?, input: ClassInput): String
+
+    /** Removes a class time. */
+    suspend fun deleteClassTime(id: String)
 
     /** Deletes every record on this device. */
     suspend fun clearAll()

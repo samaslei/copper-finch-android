@@ -11,9 +11,9 @@ Version 2026-12-11 (draft). Applies to the Akadi: Student Hub app and its server
 
 ## Who we are
 
-Akadi is made by [Akadi team legal name], [address] ("we"). We decide how your personal data is used, which makes
+Akadi is made by Frans Andrew B. Vermeir, Visayas State University, Baybay City, Leyte ("we"). We decide how your personal data is used, which makes
 us the personal information controller under the Data Privacy Act of 2012 (RA 10173). Our Data Protection
-Officer is [DPO name], reachable at [privacy@ contact].
+Officer is Frans Andrew B. Vermeir, reachable at VermeirfransAndrew@gmail.com.
 
 ## What we collect and why
 
@@ -31,8 +31,8 @@ analytics tools.
 
 ## Who handles it for us
 
-- **Supabase** stores your account and records and sends sign-in emails. Region: [Supabase region].
-- **Vercel** runs Akadi's server. Region: [Vercel region].
+- **Supabase** stores your account and records and sends sign-in emails. Region: Singapore.
+- **Vercel** runs Akadi's server. Region: United States (Washington, D.C.).
 
 They process data only on our instructions, under data processing agreements. Because they may store data outside
 the Philippines, we stay responsible for protecting it as the law requires. We don't share your data with anyone
@@ -43,7 +43,7 @@ else, unless the law requires it.
 - Records and your email: until you delete your account.
 - Feedback: until it's resolved, then for up to one year. It's deleted with your account.
 - Server logs: kept by our providers for their standard period, usually days to weeks.
-- Provider backups: deleted data can remain in encrypted backups for up to [backup retention days] days.
+- Provider backups: our database plan keeps no backups, so deleted data isn't kept in one.
 
 ## Your rights
 
@@ -57,7 +57,7 @@ Under the Data Privacy Act you can:
 - get it in a portable format
 - complain to the National Privacy Commission (privacy.gov.ph)
 
-To use a right we can't yet offer in the app, such as getting a copy of your data, email [privacy@ contact].
+To use a right we can't yet offer in the app, such as getting a copy of your data, email VermeirfransAndrew@gmail.com.
 We reply within 15 working days.
 
 Withdrawing consent doesn't affect what was done before. You can always keep using Akadi without an account.
@@ -84,4 +84,4 @@ consent again.
 
 ## Contact
 
-[privacy@ contact] · [address]
+VermeirfransAndrew@gmail.com · Visayas State University, Baybay City, Leyte
