@@ -82,6 +82,14 @@ fun Modifier.slideInFrom(index: Int): Modifier = composed {
     graphicsLayer { translationX = x.value * density; alpha = a.value }
 }
 
+/** Rises 12dp into place once, when first shown, [order] × 50ms after the others; still when animations are off. */
+fun Modifier.settleIn(order: Int, delayMs: Int = 120): Modifier = composed {
+    val still = animationsOff()
+    val p = remember { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, tween(300, delayMillis = delayMs + order * 50, easing = FastOutSlowInEasing)) }
+    graphicsLayer { translationY = (1f - p.value) * 12f * density; alpha = p.value }
+}
+
 /** Pops in with a small overshoot when [on] turns true; never on first show. */
 fun Modifier.pop(on: Boolean): Modifier = composed {
     val scale = remember { Animatable(1f) }
