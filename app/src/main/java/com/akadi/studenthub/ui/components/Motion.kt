@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.components
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.animation.AnimatedContent
@@ -58,6 +59,27 @@ fun Modifier.shake(trigger: Int): Modifier = composed {
         if (trigger > 0) for (to in listOf(-8f, 7f, -4f, 2f, 0f)) x.animateTo(to, tween(70))
     }
     graphicsLayer { translationX = x.value * density }
+}
+
+/**
+ * Slides in from the side of the new [index] when it changes (from the right when it went up),
+ * fading up from nothing. Never on first show; still when animations are off.
+ */
+fun Modifier.slideInFrom(index: Int): Modifier = composed {
+    val still = animationsOff()
+    val x = remember { Animatable(0f) }
+    val a = remember { Animatable(1f) }
+    var last by remember { mutableStateOf(index) }
+    LaunchedEffect(index) {
+        if (index != last && !still) {
+            val from = if (index > last) 40f else -40f
+            x.snapTo(from); a.snapTo(0f)
+            launch { a.animateTo(1f, tween(220)) }
+            x.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+        }
+        last = index
+    }
+    graphicsLayer { translationX = x.value * density; alpha = a.value }
 }
 
 /** Pops in with a small overshoot when [on] turns true; never on first show. */

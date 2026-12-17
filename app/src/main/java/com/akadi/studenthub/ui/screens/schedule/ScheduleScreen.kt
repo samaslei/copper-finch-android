@@ -1,5 +1,18 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.components.slideInFrom
+import com.akadi.studenthub.ui.components.animationsOff
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onSizeChanged
@@ -137,11 +150,13 @@ fun ScheduleScreen(
                 View.Day -> "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())}, ${day.format(MONTH_DAY)}"
                 View.Week -> weekTitle(monday)
             }
-            Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 2.dp).semantics { heading() })
-            when (view) {
-                View.Upcoming -> Upcoming(state, now, zone, upcomingOnly, actions, onOpen = { sheet = it })
-                View.Day -> DayView(state, classes, day, now, zone, actions, onDay = { dayEpoch = it.toEpochDay() }, onOpen = { sheet = it })
-                View.Week -> WeekBoard(state, classes, monday, now, zone, viewBottom, scroll, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
+            Column(Modifier.slideInFrom(view.ordinal), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 2.dp).semantics { heading() })
+                when (view) {
+                    View.Upcoming -> Upcoming(state, now, zone, upcomingOnly, actions, onOpen = { sheet = it })
+                    View.Day -> DayView(state, classes, day, now, zone, actions, onDay = { dayEpoch = it.toEpochDay() }, onOpen = { sheet = it })
+                    View.Week -> WeekBoard(state, classes, monday, now, zone, viewBottom, scroll, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
+                }
             }
         }
         if (view == View.Upcoming) {
@@ -182,21 +197,33 @@ private fun weekTitle(monday: LocalDate): String {
 private fun Header(view: View, onView: (View) -> Unit, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = RoundedCornerShape(50), color = AkColor.Surface, modifier = Modifier.weight(1f, fill = false)) {
-            Row(Modifier.padding(4.dp)) {
+            // the dark pill glides to the picked tab, overshooting a little
+            val spots = remember { mutableStateMapOf<View, Pair<Int, Int>>() }
+            val still = animationsOff()
+            val glide = if (still) snap<Dp>() else spring<Dp>(dampingRatio = 0.62f, stiffness = 500f)
+            val density = LocalDensity.current
+            val (x, w) = spots[view] ?: (0 to 0)
+            val pillX by animateDpAsState(with(density) { x.toDp() }, glide, label = "pillX")
+            val pillW by animateDpAsState(with(density) { w.toDp() }, glide, label = "pillW")
+            Box(Modifier.padding(4.dp)) {
+                if (w > 0) Box(Modifier.offset(x = pillX).width(pillW).height(44.dp).background(AkColor.Inverse, RoundedCornerShape(50)))
+            Row {
                 View.entries.forEach { v ->
                     val on = v == view
+                    val ink by animateColorAsState(if (on) AkColor.OnInverse else AkColor.Muted, label = "tabInk")
                     Surface(
                         onClick = { onView(v) },
                         shape = RoundedCornerShape(50),
-                        color = if (on) AkColor.Inverse else AkColor.Surface,
-                        contentColor = if (on) AkColor.OnInverse else AkColor.Muted,
-                        modifier = Modifier.heightIn(min = 44.dp).semantics { role = Role.Tab; selected = on },
+                        color = Color.Transparent,
+                        contentColor = ink,
+                        modifier = Modifier.heightIn(min = 44.dp).onPlaced { spots[v] = it.positionInParent().x.toInt() to it.size.width }.semantics { role = Role.Tab; selected = on },
                     ) {
                         Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                             Text(v.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                         }
                     }
                 }
+            }
             }
         }
         Box(Modifier.width(12.dp))
