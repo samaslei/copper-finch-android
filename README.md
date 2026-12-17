@@ -75,7 +75,12 @@ focus sessions, parents first), then pulls the server's changes with its `since`
 resume time) stay on the phone, and are derived for rows the phone hasn't seen. Guest records and each account's records live in separate databases (`data/Spaces.kt`:
 `akadi.db` for the guest, `akadi-<user id>.db` per account, each with its own sync state), so signing in
 never uploads or merges guest records: the app switches to the account's space, and signing out brings
-the guest's records back. Profile → **Delete account…** deletes the account and
+the guest's records back.
+
+Server changes ship first: run the schema migration in Supabase, deploy the API, then release the app.
+If the app is still newer than the server, sync doesn't fail. Records the server can't take yet (a table
+it doesn't have, or a column it refuses) wait on the phone, Profile says how many, and they back up in
+full once the server is updated. Profile → **Delete account…** deletes the account and
 its backup through `POST /api/account/delete`, then clears the phone.
 
 ## Versioning
