@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import com.akadi.studenthub.ui.components.animationsOff
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
@@ -120,11 +124,19 @@ internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, only: List<
     val still = animationsOff()
     val today = now.atZone(zone).toLocalDate()
     var open by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // a row just ticked holds its place while its tick and strike play, then drops to the done ones
+    var settling by remember { mutableStateOf(setOf<String>()) }
+    val scope = rememberCoroutineScope()
+    val tick: (String, Boolean) -> Unit = { id, done ->
+        actions.toggle(id, done)
+        if (done && !still) { settling = settling + id; scope.launch { delay(900); settling = settling - id } }
+    }
+    val ticking = actions.copy(toggle = tick)
     fun items(k: Kind): Pair<List<WorkItem>, Int> {
         val mine = state.workItems.filter { it.kind == k }
-        val ahead = mine.filter { it.upcoming(now, zone) }.sortedBy { it.dueInstant(zone) }
+        val ahead = mine.filter { it.upcoming(now, zone) || it.id in settling }.sortedBy { it.dueInstant(zone) }
         // ticked today or later stays, struck through, so a mis-tap can be undone
-        val done = mine.filter { it.done && it.lastDay(zone) >= today }.sortedBy { it.dueInstant(zone) }
+        val done = mine.filter { it.done && it.id !in settling && it.lastDay(zone) >= today }.sortedBy { it.dueInstant(zone) }
         return ahead + done to ahead.size
     }
     listOf(
@@ -145,9 +157,9 @@ internal fun Upcoming(state: AkadiState, now: Instant, zone: ZoneId, only: List<
             val subject = w.subjectId?.let(state::subject)
             val openIt = { onOpen(SheetRequest(w.kind, workId = w.id)) }
             if (kind == Kind.Exam) {
-                ExamRow(w, subject?.name, today, zone, canTick = w.canComplete(now), next = first, actions, openIt)
+                ExamRow(w, subject?.name, today, zone, canTick = w.canComplete(now), next = first, ticking, openIt)
             } else {
-                DueRow(w, subject, now, today, zone, actions, openIt)
+                DueRow(w, subject, now, today, zone, ticking, openIt)
             }
         }
         }
@@ -224,7 +236,7 @@ private fun ExamRow(
                 checked = w.done,
                 onCheckedChange = { actions.toggle(w.id, it) },
                 modifier = Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not taken" else "taken"}" },
-                colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse),
+                colors = CheckboxDefaults.colors(checkedColor = AkColor.Primary),
             )
         } else {
             LockRing(Modifier.semantics { contentDescription = "Locked until it starts" })
@@ -280,7 +292,7 @@ private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now
             checked = w.done,
             onCheckedChange = { actions.toggle(w.id, it) },
             modifier = Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not done" else "done"}" },
-            colors = CheckboxDefaults.colors(checkedColor = AkColor.Inverse),
+            colors = CheckboxDefaults.colors(checkedColor = AkColor.Primary),
         )
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             StrikeText(w.title, w.done, MaterialTheme.typography.titleSmall, if (w.done) AkColor.Faint else AkColor.Ink)
