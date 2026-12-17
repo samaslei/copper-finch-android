@@ -63,6 +63,7 @@ import com.akadi.studenthub.ui.shapes.toComposeShape
 import com.akadi.studenthub.ui.theme.AkColor
 import java.time.LocalDate
 import java.time.ZoneId
+import com.akadi.studenthub.ui.components.squeeze
 
 /**
  * One subject in focus, with every subject's shape joined to the bottom to switch between them.
@@ -91,6 +92,7 @@ internal fun HeroCard(
         Column {
             Column(
                 Modifier.fillMaxWidth()
+                    .squeeze(0.98f)
                     .clickable(onClickLabel = "Open ${selected.name}") { onOpen(selected.id) }
                     .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -250,7 +252,7 @@ internal fun StreakTile(streak: FocusStreak, onClick: () -> Unit, modifier: Modi
     ) {
         Text("Streak", style = MaterialTheme.typography.labelMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${streak.days}", style = MaterialTheme.typography.displayMedium, modifier = Modifier.alignByBaseline())
+            RollingText("${streak.days}", style = MaterialTheme.typography.displayMedium, modifier = Modifier.alignByBaseline())
             Text(unit, style = MaterialTheme.typography.titleMedium, modifier = Modifier.alignByBaseline())
         }
         Text(today, style = MaterialTheme.typography.bodySmall)

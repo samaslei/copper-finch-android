@@ -12,13 +12,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.material3.OutlinedButton
+import com.akadi.studenthub.ui.components.OutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
 
-import androidx.compose.material3.Button
+import com.akadi.studenthub.ui.components.Button
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
@@ -78,7 +78,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.akadi.studenthub.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,6 +96,8 @@ import com.akadi.studenthub.data.auth.Account
 import com.akadi.studenthub.ui.screens.addsubject.Counter
 import com.akadi.studenthub.ui.theme.AkColor
 import kotlinx.coroutines.launch
+import com.akadi.studenthub.ui.components.LocalSfx
+import com.akadi.studenthub.ui.components.Sfx
 
 /** Notices for what the app ships; the fonts also carry theirs in their metadata (OFL 1.1). */
 private val NOTICES = listOf(
@@ -129,6 +131,7 @@ fun ProfileScreen(
     var reading by rememberSaveable { mutableStateOf<LegalDoc?>(null) }
     var thanked by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val sfx = LocalSfx.current
     val coach = LocalCoach.current
     val uri = LocalUriHandler.current
 
@@ -165,7 +168,7 @@ fun ProfileScreen(
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (sync.configured) {
                         Button(
-                            onClick = { scope.launch { sync.run() } },
+                            onClick = { scope.launch { sync.run(); sfx(if (sync.error == null) Sfx.Synced else Sfx.Error) } },
                             enabled = !sync.running,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(50),

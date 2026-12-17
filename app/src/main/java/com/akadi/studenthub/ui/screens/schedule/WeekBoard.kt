@@ -90,6 +90,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
+import com.akadi.studenthub.ui.components.LocalSfx
+import com.akadi.studenthub.ui.components.Sfx
 
 private val TileColor = Color(0xFFFFFDFB)
 private val TileEdge = Color(0xB3EBD9D1)
@@ -400,6 +402,7 @@ private val Kind.icon: ImageVector
 /** Show only: several kinds can be on (on Week, exams always show). Hidden kinds wear a closed eye. */
 @Composable
 internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Assignment, Kind.Todo)) {
+    val sfx = LocalSfx.current
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Show only", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, modifier = Modifier.weight(1f).semantics { heading() })
         if (only.isNotEmpty()) {
@@ -407,7 +410,7 @@ internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds
                 "Show all",
                 style = MaterialTheme.typography.labelLarge,
                 color = AkColor.Primary,
-                modifier = Modifier.clickable(role = Role.Button) { onChange(emptyList()) }.heightIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+                modifier = Modifier.clickable(role = Role.Button) { sfx(Sfx.Blip); onChange(emptyList()) }.heightIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 10.dp),
             )
         }
     }
@@ -416,6 +419,7 @@ internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds
             val on = k.name in only
             val hidden = only.isNotEmpty() && !on
             FilterButton(k, on, hidden, Modifier.weight(1f)) {
+                sfx(Sfx.Blip)
                 val next = if (on) only - k.name else only + k.name
                 onChange(if (next.size == kinds.size) emptyList() else next)
             }

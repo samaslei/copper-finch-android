@@ -72,6 +72,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
+import com.akadi.studenthub.ui.components.LocalSfx
+import com.akadi.studenthub.ui.components.Sfx
 
 data class ScheduleActions(
     val toggle: (String, Boolean) -> Unit = { _, _ -> },
@@ -197,6 +199,7 @@ private fun weekTitle(monday: LocalDate): String {
 
 @Composable
 private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: () -> Unit) {
+    val sfx = LocalSfx.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = RoundedCornerShape(50), color = AkColor.Surface, modifier = Modifier.weight(1f, fill = false)) {
             // the dark pill glides to the picked tab, overshooting a little
@@ -214,7 +217,7 @@ private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: (
                     val on = v == view
                     val ink by animateColorAsState(if (on) AkColor.OnInverse else AkColor.Muted, label = "tabInk")
                     Surface(
-                        onClick = { onView(v) },
+                        onClick = { if (!on) sfx(Sfx.Tap); onView(v) },
                         shape = RoundedCornerShape(50),
                         color = Color.Transparent,
                         contentColor = ink,

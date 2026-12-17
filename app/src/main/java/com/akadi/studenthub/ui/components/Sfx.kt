@@ -24,6 +24,13 @@ enum class Sfx(@RawRes val res: Int) {
     Finish(R.raw.sfx_finish),
     Error(R.raw.sfx_error),
     Blip(R.raw.sfx_blip),
+    Tap(R.raw.sfx_tap),
+    Open(R.raw.sfx_open),
+    Close(R.raw.sfx_close),
+    Undo(R.raw.sfx_undo),
+    Delete(R.raw.sfx_delete),
+    Synced(R.raw.sfx_synced),
+    Intro(R.raw.sfx_intro),
 }
 
 /** Sounds play only when the student left Sounds on and the phone isn't on silent or vibrate. */
@@ -31,16 +38,17 @@ fun soundAllowed(soundSetting: Int, ringerMode: Int) = soundSetting == 1 && ring
 
 /** The haptic for a sound, or null for none; the phone's own touch feedback setting still applies. */
 fun hapticFor(sfx: Sfx, sdk: Int = Build.VERSION.SDK_INT): Int? = when (sfx) {
-    Sfx.Tick, Sfx.Save -> HapticFeedbackConstants.CLOCK_TICK
-    Sfx.Start -> HapticFeedbackConstants.CONTEXT_CLICK
-    Sfx.Finish -> if (sdk >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
+    Sfx.Tick, Sfx.Save, Sfx.Tap, Sfx.Undo, Sfx.Blip -> HapticFeedbackConstants.CLOCK_TICK
+    Sfx.Start, Sfx.Open, Sfx.Close -> HapticFeedbackConstants.CONTEXT_CLICK
+    Sfx.Delete -> HapticFeedbackConstants.LONG_PRESS
+    Sfx.Finish, Sfx.Synced -> if (sdk >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
     Sfx.Error -> if (sdk >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-    Sfx.Chime, Sfx.Blip -> null
+    Sfx.Chime, Sfx.Intro -> null
 }
 
 private class SfxPlayer(context: Context) {
     private val pool = SoundPool.Builder()
-        .setMaxStreams(3)
+        .setMaxStreams(4)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)

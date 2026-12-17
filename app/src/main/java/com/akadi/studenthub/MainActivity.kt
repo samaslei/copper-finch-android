@@ -15,6 +15,8 @@ import com.akadi.studenthub.reminders.ClassReminders
 import com.akadi.studenthub.ui.navigation.AkadiApp
 import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
+import com.akadi.studenthub.ui.components.Sfx
+import com.akadi.studenthub.ui.components.rememberSfx
 
 class MainActivity : ComponentActivity() {
     /** A tab to open, from a tapped reminder. */
@@ -34,7 +36,10 @@ class MainActivity : ComponentActivity() {
                 val still = animationsOff()
                 Box {
                     AkadiApp(openRoute = openRoute, onOpened = { openRoute = null })
-                    if (intro && !still) LaunchIntro(onDone = { intro = false })
+                    if (intro && !still) {
+                        val sfx = rememberSfx { settings.sound }
+                        LaunchIntro(onDone = { intro = false }, onChime = { sfx(Sfx.Intro) })
+                    }
                 }
             }
         }

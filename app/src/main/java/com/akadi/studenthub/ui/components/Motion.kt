@@ -198,17 +198,18 @@ fun animationsOff(): Boolean {
 }
 
 /**
- * The opening moment: on copper, the cap drops in and its tassel swings, then the screen fades
+ * The opening moment: on copper, the cap is tossed and its tassel swings with a ding, then the screen fades
  * away over the app. Doesn't block taps; skipped when animations are off.
  */
 @Composable
-fun LaunchIntro(onDone: () -> Unit) {
+fun LaunchIntro(onDone: () -> Unit, onChime: () -> Unit = {}) {
     val drop = remember { Animatable(0f) }
     val swing = remember { Animatable(0f) }
     val gone = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         launch { drop.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
         delay(240)
+        onChime()
         launch { for (to in listOf(16f, -8f, 4f, 0f)) swing.animateTo(to, tween(170)) }
         delay(650)
         gone.animateTo(1f, tween(320, easing = FastOutSlowInEasing))

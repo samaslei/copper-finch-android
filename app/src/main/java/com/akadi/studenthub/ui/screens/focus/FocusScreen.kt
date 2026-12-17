@@ -48,14 +48,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.akadi.studenthub.ui.components.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.akadi.studenthub.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,6 +102,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.akadi.studenthub.data.Subject
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** "25:00", or "1:05:00" past an hour. */
 internal fun clockText(seconds: Long): String {
@@ -173,9 +177,15 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
         val phase = active?.phase(now)
         val sfx = LocalSfx.current
         var lastPhase by remember { mutableStateOf(phase) }
+        // the ring swells once with the break's chime
+        val pulse = remember { Animatable(0f) }
         LaunchedEffect(phase) {
-            if (lastPhase == FocusPhase.Work && phase == FocusPhase.Break) sfx(Sfx.Chime)
+            val toBreak = lastPhase == FocusPhase.Work && phase == FocusPhase.Break
             lastPhase = phase
+            if (toBreak) {
+                sfx(Sfx.Chime)
+                pulse.snapTo(0f); pulse.animateTo(1f, tween(600, easing = LinearEasing))
+            }
         }
         // How far through the current Pomodoro phase; a stopwatch laps once an hour.
         val ringTarget = active?.remaining(now)?.let { left ->
@@ -199,8 +209,9 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
             Box(
                 Modifier.graphicsLayer {
                     rotationZ = -4f + 3f * k
-                    scaleX = 1f + 0.04f * k
-                    scaleY = 1f + 0.04f * k
+                    val swell = if (pulse.value in 0.001f..0.999f) 0.1f * sin(pulse.value * PI.toFloat()) else 0f
+                    scaleX = 1f + 0.04f * k + swell
+                    scaleY = scaleX
                 },
                 contentAlignment = Alignment.Center,
             ) {
