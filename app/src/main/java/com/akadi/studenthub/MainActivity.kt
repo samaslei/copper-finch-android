@@ -1,5 +1,9 @@
 package com.akadi.studenthub
 
+import com.akadi.studenthub.ui.components.animationsOff
+import com.akadi.studenthub.ui.components.LaunchIntro
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Box
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,9 +27,15 @@ class MainActivity : ComponentActivity() {
         AkColor.highContrast = { settings.highContrast == 1 }
         if (savedInstanceState == null) openRoute = intent.getStringExtra(ClassReminders.EXTRA_OPEN)
         addOnNewIntentListener { openRoute = it.getStringExtra(ClassReminders.EXTRA_OPEN) }
+        val fresh = savedInstanceState == null
         setContent {
             AkadiTheme(textScale = settings.textScale) {
-                AkadiApp(openRoute = openRoute, onOpened = { openRoute = null })
+                var intro by rememberSaveable { mutableStateOf(fresh && openRoute == null) }
+                val still = animationsOff()
+                Box {
+                    AkadiApp(openRoute = openRoute, onOpened = { openRoute = null })
+                    if (intro && !still) LaunchIntro(onDone = { intro = false })
+                }
             }
         }
     }

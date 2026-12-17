@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.components.animationsOff
+import com.akadi.studenthub.ui.components.riseIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
@@ -182,19 +184,21 @@ fun HomeScreen(
         )
 
             val cards = layout.shown.filter(::hasContent)
+            // on launch the cards rise in one after another, as the opening intro fades
+            val rise = remember { !homeRisen }.also { homeRisen = true } && !animationsOff()
             var i = 0
             while (i < cards.size) {
                 val c = cards[i]
                 val pair = cards.getOrNull(i + 1)
                 // The GWA and streak tiles share a row, and a height, when they sit next to each other.
                 if (setOf(c, pair) == setOf(HomeCard.Gwa, HomeCard.Streak)) {
-                    Row(Modifier.height(IntrinsicSize.Min).holdToEdit(startEdit), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.riseIn(i, rise, 1000).height(IntrinsicSize.Min).holdToEdit(startEdit), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Card(c, Modifier.weight(1f).fillMaxHeight())
                         Card(pair!!, Modifier.weight(1f).fillMaxHeight())
                     }
                     i += 2
                 } else {
-                    Box(Modifier.holdToEdit(startEdit)) { Card(c, Modifier.fillMaxWidth()) }
+                    Box(Modifier.riseIn(i, rise, 1000).holdToEdit(startEdit)) { Card(c, Modifier.fillMaxWidth()) }
                     i++
                 }
             }
@@ -227,3 +231,6 @@ private fun headline(active: List<Subject>): String {
 private fun HomePreview() {
     AkadiTheme { HomeScreen(AkadiState(SampleData.terms), {}, {}, {}) }
 }
+
+/** Home's cards rise in only the first time Home shows in this run of the app. */
+private var homeRisen = false
