@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import androidx.compose.ui.text.style.TextDecoration
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
@@ -112,7 +114,7 @@ fun SubjectsScreen(
                     shape = RoundedCornerShape(50),
                     color = AkColor.Surface,
                     contentColor = AkColor.OnPrimaryContainer,
-                    modifier = Modifier.semantics { contentDescription = "${term.label}. Change semester" },
+                    modifier = Modifier.coachTarget(Target.TermChip).semantics { contentDescription = "${term.label}. Change semester" },
                 ) {
                     Row(
                         Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp),
@@ -148,7 +150,7 @@ fun SubjectsScreen(
             item {
                 Button(
                     onClick = onAddSubject,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 4.dp).coachTarget(Target.AddSubject),
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
                 ) {
@@ -162,7 +164,7 @@ fun SubjectsScreen(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     TextButton(
                         onClick = { sheet = TermSheet.Finish; coach(CoachEvent.FinishAsked) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp).coachTarget(Target.FinishTerm),
                     ) {
                         Text("Finish this semester…", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, textDecoration = TextDecoration.Underline)
                     }
@@ -194,7 +196,7 @@ fun SubjectsScreen(
                 shape = RoundedCornerShape(20.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.5.dp, AkColor.Outline),
-                modifier = Modifier.fillMaxWidth().semantics {
+                modifier = Modifier.fillMaxWidth().coachTarget(Target.TermDates).semantics {
                     contentDescription = if (dates == null) "Add ${term.label} dates" else "${term.label} dates: $dates. Change"
                 },
             ) {
@@ -256,7 +258,7 @@ private fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit,
 
     AkSheet("${term.label} dates", onDismiss) {
         listOf("Starts" to startDate, "Ends" to endDate).forEach { (label, date) ->
-            Surface(shape = RoundedCornerShape(20.dp), color = AkColor.SurfaceLow) {
+            Surface(shape = RoundedCornerShape(20.dp), color = AkColor.SurfaceLow, modifier = Modifier.coachTarget(Target.TermDates)) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -398,7 +400,7 @@ private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
         shape = RoundedCornerShape(18.dp),
         color = Color.White,
         contentColor = AkColor.Ink,
-        modifier = Modifier.fillMaxWidth().alpha(if (subject.dropped) 0.6f else 1f),
+        modifier = Modifier.fillMaxWidth().coachTarget(Target.SubjectRow).alpha(if (subject.dropped) 0.6f else 1f),
     ) {
         Row(
             Modifier.heightIn(min = 64.dp).padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),

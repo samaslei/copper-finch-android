@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.settleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -156,7 +158,7 @@ internal fun AddSheet(
                         Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp).navigationBarsPadding().imePadding(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (kind == Kind.Class) {
+                        if (kind == Kind.Class) Box(Modifier.coachTarget(Target.ClassForm)) {
                             ClassForm(
                                 initial = editingClass,
                                 subjects = subjects,
@@ -168,7 +170,7 @@ internal fun AddSheet(
                                 },
                                 onDelete = editingClass?.let { c -> { actions.deleteClass(c.id); onDismiss() } },
                             )
-                        } else {
+                        } else Box(Modifier.coachTarget(Target.WorkForm)) {
                             WorkForm(
                                 kind = kind,
                                 initial = editingWork,

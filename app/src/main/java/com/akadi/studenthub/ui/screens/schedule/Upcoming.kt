@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberCoroutineScope
@@ -236,7 +238,7 @@ private fun ExamRow(
             Checkbox(
                 checked = w.done,
                 onCheckedChange = { actions.toggle(w.id, it) },
-                modifier = Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not taken" else "taken"}" },
+                modifier = Modifier.coachTarget(Target.Tick).pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not taken" else "taken"}" },
                 colors = CheckboxDefaults.colors(checkedColor = AkColor.Primary),
             )
         } else {
@@ -292,7 +294,7 @@ private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now
         Checkbox(
             checked = w.done,
             onCheckedChange = { actions.toggle(w.id, it) },
-            modifier = Modifier.pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not done" else "done"}" },
+            modifier = Modifier.coachTarget(Target.Tick).pop(w.done).semantics { contentDescription = "Mark ${w.title} ${if (w.done) "not done" else "done"}" },
             colors = CheckboxDefaults.colors(checkedColor = AkColor.Primary),
         )
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {

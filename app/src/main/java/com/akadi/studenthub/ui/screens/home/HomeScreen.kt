@@ -1,5 +1,11 @@
 package com.akadi.studenthub.ui.screens.home
 
+import androidx.compose.foundation.layout.aspectRatio
+import com.akadi.studenthub.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.animationsOff
 import com.akadi.studenthub.ui.components.riseIn
 import androidx.activity.compose.BackHandler
@@ -118,7 +124,7 @@ fun HomeScreen(
                     note = if (showAll) "${state.terms.size} semesters · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
                     hint = gwaHint(active),
                     onToggle = { allTerms = 1 - allTerms; coach(CoachEvent.ScopeChanged) },
-                    modifier = m,
+                    modifier = m.coachTarget(Target.Gwa),
                 )
             }
             HomeCard.Streak -> StreakTile(focusStreak(state.focusSessions, zone, today, Instant.now()), onClick = onStartFocus, modifier = m)
@@ -169,7 +175,7 @@ fun HomeScreen(
             }
         } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("akadi", style = MaterialTheme.typography.headlineSmall, color = AkColor.Primary, modifier = Modifier.padding(start = 4.dp))
+            Image(painterResource(R.drawable.akadi_wordmark), contentDescription = "Akadi", modifier = Modifier.padding(start = 4.dp).height(40.dp).aspectRatio(724f / 140f))
             Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
                 Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text(account, style = MaterialTheme.typography.labelLarge)

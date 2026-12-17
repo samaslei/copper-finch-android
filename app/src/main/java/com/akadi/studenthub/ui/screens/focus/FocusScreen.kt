@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.focus
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.animationsOff
 
 import androidx.compose.animation.core.RepeatMode
@@ -149,7 +151,7 @@ fun FocusScreen(state: AkadiState, workMinutes: Int, actions: FocusActions, modi
     // The whole screen takes the colour of the subject being studied.
     val screen by animateColorAsState(shownSubject?.shape?.soft ?: AkColor.Bg, tween(350), label = "screen")
     Column(
-        modifier.fillMaxSize().background(screen).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        modifier.fillMaxSize().background(screen).coachTarget(Target.FocusSetup).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Focus", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })

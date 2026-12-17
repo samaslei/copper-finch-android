@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +74,7 @@ fun InkPillBar(selected: Destination?, onOpen: (Destination) -> Unit) {
                 Row(
                     Modifier
                         .height(52.dp)
+                        .coachTarget(Target.tab(dest.route))
                         .clip(CircleShape)
                         .onPlaced { spots[dest] = it.positionInParent().x.roundToInt() to it.size.width }
                         .selectable(selected = on, role = Role.Tab, onClick = { onOpen(dest) })

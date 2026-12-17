@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.addsubject
 
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import androidx.compose.ui.graphics.Color
 
 import com.akadi.studenthub.data.Subject
@@ -98,6 +100,7 @@ fun AddSubjectScreen(
         modifier
             .fillMaxSize()
             .imePadding()
+            .coachTarget(Target.SubjectForm)
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
