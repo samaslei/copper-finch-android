@@ -22,6 +22,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -90,6 +92,9 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
     private val errors = mutableStateMapOf<String?, String?>()
     val lastSynced: String? get() = account.session?.userId.let { u -> if (u in stamps) stamps[u] else prefsOf().getString(LAST, null) }
     val error: String? get() = errors[account.session?.userId]
+    private val waits = mutableStateMapOf<String?, Int>()
+    /** Records the server can't take yet (it's older than the app); they stay on the phone and retry. */
+    val waiting: Int get() = waits[account.session?.userId] ?: 0
     private lateinit var dao: AkadiDao
     private lateinit var prefs: SharedPreferences
     val configured get() = api.configured
@@ -103,7 +108,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
         try {
             dao = daoOf()
             prefs = prefsOf()
-            syncAll()
+            waits[user] = syncAll()
             errors[user] = null
             stamps[user] = Instant.now().toString().also { prefs.edit { putString(LAST, it) } }
         } catch (e: SyncException) {
@@ -118,22 +123,26 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
     fun reset() {
         stamps.clear()
         errors.clear()
+        waits.clear()
     }
 
-    private suspend fun syncAll() {
+    /** Returns how many records wait for a newer server. */
+    private suspend fun syncAll(): Int {
         val user = account.session?.userId ?: throw SyncException("Sign in to sync.")
         val owner = prefs.getString(OWNER, null)
         if (owner != null && owner != user) {
             throw SyncException("This phone has another account's records. Clear all data, then sync.")
         }
         prefs.edit { putString(OWNER, user) } // this space is this account's
-        val skipped = mutableListOf<String>()
-        skipped += push(TERMS, dao.allTerms())
-        skipped += push(SUBJECTS, dao.allSubjects())
-        skipped += push(GRADES, dao.allGrades())
-        skipped += push(WORK_ITEMS, dao.allWorkItems())
-        skipped += push(FOCUS_SESSIONS, dao.allFocusSessions())
-        skipped += push(CLASS_TIMES, dao.allClassTimes())
+        val pushed = listOf(
+            push(TERMS, dao.allTerms()),
+            push(SUBJECTS, dao.allSubjects()),
+            push(GRADES, dao.allGrades()),
+            push(WORK_ITEMS, dao.allWorkItems()),
+            push(FOCUS_SESSIONS, dao.allFocusSessions()),
+            push(CLASS_TIMES, dao.allClassTimes()),
+        )
+        val skipped = pushed.flatMap { it.skipped }
         pull(TERMS, dao.allTerms(), dao::upsertTerm)
         pull(SUBJECTS, dao.allSubjects(), dao::upsertSubject)
         pull(GRADES, dao.allGrades(), dao::upsertGrade)
@@ -143,40 +152,64 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
         if (skipped.isNotEmpty()) {
             throw SyncException("${skipped.size} record(s) couldn't be backed up. The rest synced.")
         }
+        return pushed.sumOf { it.waiting }
     }
 
     /** Pushes rows changed since the last push; returns the uuids the server didn't take. */
-    private suspend fun <E : Any> push(table: SyncTable<E>, rows: List<E>): List<String> {
+    private class Pushed(val skipped: List<String> = emptyList(), val waiting: Int = 0)
+
+    private class Refusal(val uuid: String, val message: String?)
+
+    private suspend fun <E : Any> push(table: SyncTable<E>, rows: List<E>): Pushed {
         val since = prefs.getString(PUSHED + table.name, null)?.let(::instant)
         val changed = rows.filter { since == null || instant(table.updatedAt(it)) > since }
             .sortedBy { instant(table.updatedAt(it)) }
-        if (changed.isEmpty()) return emptyList()
+        if (changed.isEmpty()) return Pushed()
         val skipped = mutableListOf<String>()
+        var waiting = 0
         for (batch in changed.chunked(BATCH)) {
-            val (status, data) = api.post("/api/sync/${table.name}", rowsBody(table, batch))
-            if (status == 404) return emptyList() // a server without this table yet; push it all once it has one
-            skipped += if (status == 422) {
+            val (status, data) = post(table, batch.map(table.toJson))
+            // a server without this table yet; they wait, and push in full once it has one
+            if (status == 404) return Pushed(waiting = changed.size)
+            val refused = if (status == 422) {
                 // One row broke a database rule and took the batch down; send them singly.
                 batch.flatMap { one ->
-                    val (s, d) = api.post("/api/sync/${table.name}", rowsBody(table, listOf(one)))
-                    if (s == 422) listOf(table.id(one)) else results(d)
+                    val (s, d) = post(table, listOf(table.toJson(one)))
+                    if (s == 422) listOf(Refusal(table.id(one), null)) else refusals(d)
                 }
             } else {
-                results(data)
+                refusals(data)
+            }
+            // An older server refuses columns it doesn't know yet. A row that only has them empty goes
+            // again without them. A row that uses them waits whole: sent without them, the server
+            // would keep that copy and refuse the full one later, as it has the same updated_at.
+            val tooNew = refused.filter { unwritableColumns(it.message).isNotEmpty() }
+            skipped += (refused - tooNew.toSet()).map { it.uuid }
+            if (tooNew.isNotEmpty()) {
+                val columns = tooNew.flatMap { unwritableColumns(it.message) }.toSet()
+                val ids = tooNew.map { it.uuid }.toSet()
+                val (uses, empty) = batch.filter { table.id(it) in ids }
+                    .partition { row -> columns.any { c -> table.toJson(row)[c].let { it != null && it !is JsonNull } } }
+                waiting += uses.size
+                if (empty.isNotEmpty()) {
+                    val (s, d) = post(table, empty.map { JsonObject(table.toJson(it) - columns) })
+                    skipped += if (s in 200..299) refusals(d).map { it.uuid } else empty.map(table.id)
+                }
             }
         }
-        if (skipped.isEmpty()) prefs.edit { putString(PUSHED + table.name, table.updatedAt(changed.last())) }
-        return skipped
+        // anything waiting is sent again next time, in full
+        if (skipped.isEmpty() && waiting == 0) prefs.edit { putString(PUSHED + table.name, table.updatedAt(changed.last())) }
+        return Pushed(skipped, waiting)
     }
 
-    private fun <E : Any> rowsBody(table: SyncTable<E>, rows: List<E>) =
-        buildJsonObject { put("rows", JsonArray(rows.map(table.toJson))) }
+    private suspend fun <E : Any> post(table: SyncTable<E>, rows: List<JsonObject>) =
+        api.post("/api/sync/${table.name}", buildJsonObject { put("rows", JsonArray(rows)) })
 
-    /** Uuids the server skipped (orphan, forbidden, invalid). "unchanged" rows are pulled back later. */
-    private fun results(data: JsonObject): List<String> =
+    /** Rows the server skipped (orphan, forbidden, invalid). "unchanged" rows are pulled back later. */
+    private fun refusals(data: JsonObject): List<Refusal> =
         (data["results"] as? JsonArray).orEmpty().map { it.jsonObject }
             .filter { it["status"]?.jsonPrimitive?.content !in setOf("applied", "unchanged") }
-            .map { it["uuid"]?.jsonPrimitive?.content.orEmpty() }
+            .map { Refusal(it["uuid"]?.jsonPrimitive?.content.orEmpty(), it["message"]?.jsonPrimitive?.contentOrNull) }
 
     private suspend fun <E : Any> pull(table: SyncTable<E>, local: List<E>, save: suspend (E) -> Unit) {
         val byId = local.associateBy(table.id).toMutableMap()
@@ -226,3 +259,8 @@ suspend fun AkadiApi.deleteAccount() {
     val (status, _) = post("/api/account/delete", buildJsonObject { put("confirm", true) })
     if (status !in 200..299 && status != 404) throw SyncException("The account couldn't be deleted. Try again.")
 }
+
+/** Columns an older server said it can't write, from its "invalid" message; empty for any other refusal. */
+internal fun unwritableColumns(message: String?): Set<String> =
+    message?.substringAfter("columns that cannot be written: ", "")?.trimEnd('.')
+        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
