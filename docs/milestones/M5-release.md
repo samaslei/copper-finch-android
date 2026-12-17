@@ -37,6 +37,6 @@ LT8 Milestone 5. Branch `release-signing`.
 | SHA-256 | _(from step 6)_ |
 | versionName / versionCode | `ACN.01.0.003rc` / `10003` (build with `-Pacn.label=rc`) |
 | Signed by | _(certificate subject from step 5)_ |
-| Release notes | Guest mode: semesters and subjects, midterm/final grades with INC and DRP, GWA, final-grade planner, tasks with exams and quizzes, Pomodoro and stopwatch, profile settings. |
+| Release notes | Guest mode: semesters and subjects, enter and revise midterm/final grades with INC and DRP, GWA, final-grade planner, tasks with exams and quizzes, Pomodoro and stopwatch, profile settings. |
 | Known issues | No sign-in or sync yet (specs baseline D1/D2). No account-deletion route (D3); Clear all data covers guest data. No reminders or dark theme. |
 | Team approval to upload | _(name, date)_ |

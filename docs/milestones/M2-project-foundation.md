@@ -21,7 +21,7 @@ team settles how Android authenticates to the API (baseline D1, D2).
 
 ## Selected journey
 
-**Clean launch → start a semester → add a subject → enter grades → see standing and term GWA**,
+**Clean launch → start a semester → add a subject → enter and save midterm and final grades → see standing and term GWA**,
 all on-device.
 
 | Layer | Implemented |
