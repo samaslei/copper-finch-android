@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.akadi.studenthub.data.sync.settledChanges
 import com.akadi.studenthub.ui.screens.home.accountLabel
@@ -325,7 +327,17 @@ fun AkadiApp(
                 if (state == null) LoadingState() else ScheduleScreen(
                     state,
                     ScheduleActions(
-                        toggle = { id, done -> vm.setWorkDone(id, done); if (done) { sfx(Sfx.Tick); coach(CoachEvent.WorkTicked) } },
+                        toggle = { id, done ->
+                            vm.setWorkDone(id, done)
+                            if (done) {
+                                sfx(Sfx.Tick); coach(CoachEvent.WorkTicked)
+                                // a mis-tap is one tap from undone
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    if (snackbar.showSnackbar("Marked done", actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) vm.setWorkDone(id, false)
+                                }
+                            }
+                        },
                         saveWork = { id, input, done -> vm.saveWorkItem(id, input) { done(); coach(CoachEvent.WorkSaved) } },
                         deleteWork = vm::deleteWorkItem,
                         saveClass = { id, input, done ->
