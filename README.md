@@ -72,8 +72,10 @@ URL with `-Pakadi.apiUrl=https://…` or `AKADI_API_URL`. Sync runs at app start
 Profile → **Sync now**: it pushes rows changed since the last push (terms, subjects, grades, work items,
 focus sessions, parents first), then pulls the server's changes with its `since`/`after` cursor. The newer
 `updated_at` wins. Columns the server doesn't have (subject shape, term year and semester, INC period, focus
-resume time) stay on the phone, and are derived for rows the phone hasn't seen. A phone holding another
-account's records won't sync until they are cleared. Profile → **Delete account…** deletes the account and
+resume time) stay on the phone, and are derived for rows the phone hasn't seen. Guest records and each account's records live in separate databases (`data/Spaces.kt`:
+`akadi.db` for the guest, `akadi-<user id>.db` per account, each with its own sync state), so signing in
+never uploads or merges guest records: the app switches to the account's space, and signing out brings
+the guest's records back. Profile → **Delete account…** deletes the account and
 its backup through `POST /api/account/delete`, then clears the phone.
 
 ## Versioning
@@ -106,7 +108,7 @@ passwords, and don't upload a build without team approval. Steps and the release
 | --- | --- |
 | `AkadiApplication.kt` | App container: one Room database and repository |
 | `data/AkadiViewModel.kt` | Screen state (`Loading` / `Ready` / `Failed`) and write actions; refusals go to a snackbar |
-| `data/AkadiRepository.kt`, `RoomAkadiRepository.kt` | Guest records: terms, subjects, grades, work items, focus sessions |
+| `data/AkadiRepository.kt`, `RoomAkadiRepository.kt`, `SpaceRepository.kt`, `Spaces.kt` | Records (terms, subjects, grades, work items, focus sessions, class times), one space for the guest and one per account |
 | `data/local/` | Room tables mirroring the server's `terms`, `subjects`, `subject_grades`, `work_items`, `focus_sessions` (schemas and migrations in `app/schemas/`) |
 | `data/WorkItems.kt`, `Focus.kt`, `Settings.kt` | Tasks and exam rules, focus timing, saved preferences |
 | `data/Validation.kt` | Add subject and new term rules |

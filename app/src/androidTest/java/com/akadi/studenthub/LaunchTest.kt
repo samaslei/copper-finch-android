@@ -26,7 +26,7 @@ class CleanDatabase : TestRule {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             // The app container outlives each test and keeps the database open, so clear it there.
             val container = (context.applicationContext as AkadiApplication).container
-            container.database.clearAllTables()
+            container.spaces.of(null).db.clearAllTables()
             container.settings.reset()
             // A clean install is signed out too; a build with Supabase may have a session from manual testing.
             runBlocking { runCatching { container.account.signOut() } }
