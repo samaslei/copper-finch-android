@@ -86,7 +86,7 @@ data class ScheduleActions(
 internal enum class View(val label: String) { Upcoming("Upcoming"), Day("Day"), Week("Week") }
 
 internal val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-internal val MONTH_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
+internal val MONTH_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH)
 
 /** "7:30 AM" for minutes after midnight. */
 internal fun clock(minute: Int): String = java.time.LocalTime.of(minute / 60 % 24, minute % 60).format(TIME)
@@ -151,7 +151,7 @@ fun ScheduleScreen(
             Header(view, adding = sheet != null, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
             val title = when (view) {
                 View.Upcoming -> "Upcoming"
-                View.Day -> "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())}, ${day.format(MONTH_DAY)}"
+                View.Day -> "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)}, ${day.format(MONTH_DAY)}"
                 View.Week -> weekTitle(monday)
             }
             Column(Modifier.slideInFrom(view.ordinal), verticalArrangement = Arrangement.spacedBy(12.dp)) {

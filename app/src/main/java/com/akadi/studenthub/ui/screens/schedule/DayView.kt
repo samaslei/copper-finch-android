@@ -103,7 +103,7 @@ internal fun DayView(
 
     if (entries.isEmpty()) {
         Text(
-            "Nothing on ${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())}. Tap + to add a class or something due.",
+            "Nothing on ${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}. Tap + to add a class or something due.",
             style = MaterialTheme.typography.bodyLarge,
             color = AkColor.Muted,
             modifier = Modifier.padding(horizontal = 2.dp),
@@ -164,12 +164,12 @@ private fun DayStrip(monday: LocalDate, day: LocalDate, today: LocalDate, has: (
                     modifier = Modifier.weight(1f).semantics {
                         role = Role.Tab
                         selected = on
-                        contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", " + d.format(MONTH_DAY) + if (d == today) ", today" else ""
+                        contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + d.format(MONTH_DAY) + if (d == today) ", today" else ""
                     },
                 ) {
                     Column(Modifier.heightIn(min = 52.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                            d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (on) AkColor.InverseMuted else AkColor.Muted,
                         )
