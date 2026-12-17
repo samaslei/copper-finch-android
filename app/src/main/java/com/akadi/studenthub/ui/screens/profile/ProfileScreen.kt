@@ -1,5 +1,17 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import kotlinx.coroutines.delay
+import com.akadi.studenthub.ui.components.animationsOff
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.setValue
@@ -158,7 +170,7 @@ fun ProfileScreen(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
-                        ) { Text("Sync now", style = MaterialTheme.typography.labelLarge) }
+                        ) { SyncLabel(sync.running, ok = sync.error == null) }
                     }
                     OutlinedButton(
                         onClick = { scope.launch { account.signOut() } },
@@ -452,5 +464,31 @@ internal fun syncedAgo(iso: String, now: Instant = Instant.now()): String {
         minutes < 60 -> "$minutes min ago"
         minutes < 24 * 60 -> "${minutes / 60} h ago"
         else -> iso.take(10)
+    }
+}
+
+/** Sync now's label: the arrows turn while it runs, then a tick and "Up to date" for two seconds. */
+@Composable
+private fun SyncLabel(running: Boolean, ok: Boolean) {
+    var justDone by remember { mutableStateOf(false) }
+    var wasRunning by remember { mutableStateOf(running) }
+    LaunchedEffect(running) {
+        if (wasRunning && !running && ok) { justDone = true; delay(2000); justDone = false }
+        wasRunning = running
+    }
+    val still = animationsOff()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        when {
+            running -> {
+                val turn = if (still) 0f else rememberInfiniteTransition(label = "sync").animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "syncTurn").value
+                Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp).rotate(-turn))
+                Text("  Syncing…", style = MaterialTheme.typography.labelLarge)
+            }
+            justDone -> {
+                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("  Up to date", style = MaterialTheme.typography.labelLarge)
+            }
+            else -> Text("Sync now", style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
