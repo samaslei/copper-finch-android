@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
@@ -82,6 +83,9 @@ internal val Kind.onColor
         Kind.Exam -> AkColor.OnKindExam
         Kind.Todo -> AkColor.OnKindTodo
     }
+
+/** A shade of the kind's colour strong enough for a small dot on a light background. */
+internal val Kind.dot get() = lerp(color, onColor, 0.4f)
 
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", java.util.Locale.ENGLISH)
 private val RowLine = Color(0xFFF1E4DE)

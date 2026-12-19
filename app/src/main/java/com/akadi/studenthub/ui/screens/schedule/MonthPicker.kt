@@ -1,5 +1,10 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.selected
+import com.akadi.studenthub.data.WorkItem
+import java.time.ZoneId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,11 +56,30 @@ internal fun monthWeeks(month: YearMonth): List<LocalDate> {
     return generateSequence(first) { it.plusWeeks(1) }.takeWhile { it <= month.atEndOfMonth() }.toList()
 }
 
-/** A month to jump to any week from; the week on the board, starting [monday], is shaded. */
+/** The kinds of unfinished work on each day, for the month's dots. */
+internal fun workDots(work: List<WorkItem>, zone: ZoneId): Map<LocalDate, List<Kind>> {
+    val days = mutableMapOf<LocalDate, MutableSet<Kind>>()
+    work.filter { !it.done }.forEach { w ->
+        val last = w.lastDay(zone)
+        generateSequence(w.dueDay(zone)) { it.plusDays(1) }.takeWhile { it <= last }.forEach { days.getOrPut(it) { mutableSetOf() } += w.kind }
+    }
+    return days.mapValues { (_, kinds) -> kinds.sorted() }
+}
+
+/**
+ * A month to pick a day from, with a dot per kind of work in [dots]. Either the week starting
+ * [monday] is shaded and today is filled, or the [picked] day is filled.
+ */
 @Composable
-internal fun MonthPicker(monday: LocalDate, today: LocalDate, onDay: (LocalDate) -> Unit) {
+internal fun MonthPicker(
+    today: LocalDate,
+    dots: Map<LocalDate, List<Kind>>,
+    monday: LocalDate? = null,
+    picked: LocalDate? = null,
+    onDay: (LocalDate) -> Unit,
+) {
     // a week over two months opens on the one most of it is in, and the month follows a swipe to another week
-    var month by remember(monday) { mutableStateOf(YearMonth.from(monday.plusDays(3))) }
+    var month by remember(monday, picked) { mutableStateOf(YearMonth.from(monday?.plusDays(3) ?: picked ?: today)) }
     Surface(shape = RoundedCornerShape(26.dp), color = AkColor.SurfaceLow, contentColor = AkColor.Ink, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,23 +108,31 @@ internal fun MonthPicker(monday: LocalDate, today: LocalDate, onDay: (LocalDate)
                     Row(Modifier.background(if (week == monday) AkColor.PrimaryContainer else Color.Transparent, shape)) {
                         (0L..6L).map(week::plusDays).forEach { d ->
                             val isToday = d == today
+                            val filled = d == (picked ?: today)
+                            val kinds = dots[d].orEmpty()
                             Box(
                                 Modifier
                                     .weight(1f)
                                     .heightIn(min = 40.dp)
                                     .clip(shape)
-                                    .background(if (isToday) AkColor.Inverse else Color.Transparent)
-                                    .clickable(role = Role.Button, onClickLabel = "Show this week") { onDay(d) }
-                                    .semantics { contentDescription = d.format(MONTH_DAY) + if (isToday) ", today" else "" },
+                                    .background(if (filled) AkColor.Inverse else Color.Transparent)
+                                    .clickable(role = Role.Button, onClickLabel = if (monday != null) "Show this week" else "Pick this day") { onDay(d) }
+                                    .semantics {
+                                        contentDescription = (listOf(d.format(MONTH_DAY)) + listOfNotNull("today".takeIf { isToday }) + kinds.map { it.label }).joinToString(", ")
+                                        selected = d == picked
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     "${d.dayOfMonth}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (week == monday || isToday) FontWeight.Bold else null,
-                                    color = if (isToday) AkColor.OnInverse else if (YearMonth.from(d) == month) AkColor.Ink else AkColor.Faint,
+                                    fontWeight = if (week == monday || isToday || filled) FontWeight.Bold else null,
+                                    color = if (filled) AkColor.OnInverse else if (isToday) AkColor.Primary else if (YearMonth.from(d) == month) AkColor.Ink else AkColor.Faint,
                                     modifier = Modifier.clearAndSetSemantics {},
                                 )
+                                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    kinds.forEach { Box(Modifier.size(6.dp).background(if (filled) it.color else it.dot, CircleShape)) }
+                                }
                             }
                         }
                     }

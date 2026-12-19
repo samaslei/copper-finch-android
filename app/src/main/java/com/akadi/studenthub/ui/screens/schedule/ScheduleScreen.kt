@@ -1,7 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.widthIn
+import com.akadi.studenthub.ui.components.OneLineText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -148,7 +147,8 @@ fun ScheduleScreen(
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     val monday = thisMonday.plusWeeks(weekOffset.toLong())
     val month = remember { MutableTransitionState(false) }
-    val classes = state.weekClasses
+    val classes = state.weekClasses
+    val dots = remember(state.workItems, zone) { workDots(state.workItems, zone) }
 
     // The Schedule area ends where the nav bar starts; the Week board fits itself above that, 8dp clear.
     val density = LocalDensity.current
@@ -181,10 +181,11 @@ fun ScheduleScreen(
             }
             Column(Modifier.slideInFrom(view.ordinal), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f).padding(horizontal = 2.dp).semantics { heading() })
+                    // one line always, so paging through weeks never moves the board
+                    OneLineText(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f).padding(horizontal = 2.dp).semantics { heading() })
                     if (view == View.Week) {
-                        if (weekOffset != 0) TextButton(onClick = { weekOffset = 0 }, modifier = Modifier.widthIn(max = 160.dp).heightIn(min = 48.dp)) {
-                            Text("Back to this week", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary, textAlign = TextAlign.Center)
+                        if (weekOffset != 0) TextButton(onClick = { weekOffset = 0 }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Today", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
                         }
                         val turn by animateFloatAsState(if (month.targetState) 180f else 0f, if (animationsOff()) snap() else spring(), label = "monthTurn")
                         IconButton(
@@ -198,7 +199,7 @@ fun ScheduleScreen(
                     enter = if (animationsOff()) EnterTransition.None else fadeIn() + expandVertically(),
                     exit = if (animationsOff()) ExitTransition.None else fadeOut() + shrinkVertically(),
                 ) {
-                    MonthPicker(monday, today) { d ->
+                    MonthPicker(today, dots, monday = monday) { d ->
                         weekOffset = ChronoUnit.WEEKS.between(thisMonday, d.with(DayOfWeek.MONDAY)).toInt()
                         month.targetState = false
                     }
