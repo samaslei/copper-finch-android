@@ -125,7 +125,7 @@ fun SignInSheet(account: Account, create: Boolean, onDismiss: () -> Unit) {
             Text(
                 "An Akadi account backs up your semesters, subjects, grades, tasks and focus sessions to Akadi's server, " +
                     "run on Supabase, so they sync between phones. Your email is used only to sign you in. No ads, no " +
-                    "tracking. You can delete the account and its backup in Profile at any time.\n\n" +
+                    "tracking. You can delete the account and its backup in Profile, under Settings, at any time.\n\n" +
                     "What you made as a guest stays on this phone, apart from the account, and comes back when you sign out.",
                 style = MaterialTheme.typography.bodyMedium,
             )

@@ -63,7 +63,7 @@ Each release lists the APK's SHA-256 checksum, so you can check the file you dow
 
 The Copper Finch team, for CSIT 105 at Visayas State University. The app icon and wordmark are by the team's artist.
 
-Found a problem? Send feedback from **Profile** in the app, or [open an issue](https://github.com/samaslei/copper-finch-android/issues).
+Found a problem? Send feedback from **Profile → Settings** in the app, or [open an issue](https://github.com/samaslei/copper-finch-android/issues).
 
 ---
 
@@ -150,7 +150,7 @@ the guest's records back.
 Server changes ship first: run the schema migration in Supabase, deploy the API, then release the app.
 If the app is still newer than the server, sync doesn't fail. Records the server can't take yet (a table
 it doesn't have, or a column it refuses) wait on the phone, Profile says how many, and they back up in
-full once the server is updated. Profile → **Delete account…** deletes the account and
+full once the server is updated. Profile → Settings → **Delete account…** deletes the account and
 its backup through `POST /api/account/delete`, then clears the phone.
 
 ### Versioning

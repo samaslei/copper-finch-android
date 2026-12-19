@@ -180,7 +180,7 @@ fun AkadiApp(
         settings.tourDone = 1
         settings.tourStep = 0
         leaveSample()
-        if (finished) scope.launch { snackbar.showSnackbar("That's the guide done. Replay it from Profile any time.") }
+        if (finished) scope.launch { snackbar.showSnackbar("That's the guide done. Replay it from the settings on Profile any time.") }
     }
     // After the last step: offer an account, unless the student already has one.
     if (stepIndex >= COACH_STEPS.size) {

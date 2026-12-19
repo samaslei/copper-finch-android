@@ -7,7 +7,7 @@ Version 2026-12-19 (draft). Applies to the Akadi: Student Hub app and its server
 - Without an account, everything you enter stays on your phone. Akadi receives nothing.
 - With an account, your records are backed up to Akadi's server so they sync, and your email is used to sign you in.
 - We don't sell your data, show ads, or track you.
-- You can delete your account and everything backed up with it from Profile at any time.
+- You can delete your account and everything backed up with it from Profile → Settings at any time.
 
 ## Who we are
 
@@ -53,7 +53,7 @@ Under the Data Privacy Act you can:
 - see a copy of your data
 - correct it (you can edit any record in the app)
 - object to processing or withdraw consent: sign out and delete your account
-- have it deleted: Profile → Delete account, or email us
+- have it deleted: Profile → Settings → Delete account, or email us
 - get it in a portable format
 - complain to the National Privacy Commission (privacy.gov.ph)
 
