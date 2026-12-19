@@ -49,6 +49,12 @@ The key is the team's own and stays outside the repository. Its passwords aren't
 
 **Checked:**
 - The AAB's signature, version, SDK levels and source commit.
+- `upload_certificate.pem` was exported on 2026-12-20 and its SHA-256 matches the certificate that signed the AAB. It's kept with the key, outside the repository. To export it again, the key holder runs this and types the password when asked:
+
+  ```powershell
+  keytool -exportcert -rfc -keystore C:\secure\release-key.p12 -storetype PKCS12 -alias akadi -file C:\secure\upload_certificate.pem
+  ```
+
 - The release APK updated 007 to 008 on an emulator. The records were kept and every tab opened.
 - An app built from the AAB itself was not installed.
 
@@ -58,10 +64,4 @@ The key is the team's own and stays outside the repository. Its passwords aren't
 - The focus chime only plays while the Focus screen is open.
 
 **Still open:**
-- `upload_certificate.pem` hasn't been exported from the key yet. The key holder runs this and types the password when asked:
-
-  ```powershell
-  keytool -exportcert -rfc -keystore C:\secure\release-key.p12 -storetype PKCS12 -alias <alias> -file C:\secure\upload_certificate.pem
-  ```
-
 - The team decides whether and when to upload to Google Play.
