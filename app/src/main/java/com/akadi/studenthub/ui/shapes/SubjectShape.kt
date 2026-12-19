@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.shapes
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,10 @@ enum class SubjectShape(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SubjectShape.toComposeShape(): Shape = polygon().toShape()
+
+/** This size, grown with the text size so a grade still fits inside its shape. */
+@Composable
+fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
 
 /**
  * A subject's shape with centered content (a grade, INC, a date).

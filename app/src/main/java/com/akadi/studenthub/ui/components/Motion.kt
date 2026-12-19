@@ -198,7 +198,7 @@ fun animationsOff(): Boolean {
 }
 
 /**
- * The opening moment: on copper, the cap is tossed and its tassel swings with a ding, then the screen fades
+ * The opening moment: on copper, the A's cap is tossed and its tassel swings with a ding, then the screen fades
  * away over the app. Doesn't block taps; skipped when animations are off.
  */
 @Composable
@@ -219,6 +219,7 @@ fun LaunchIntro(onDone: () -> Unit, onChime: () -> Unit = {}) {
         Modifier.fillMaxSize().graphicsLayer { alpha = 1f - gone.value; scaleX = 1f + gone.value * 0.12f; scaleY = scaleX }.background(Color(0xFFA84A24)),
         contentAlignment = Alignment.Center,
     ) {
+        Image(painterResource(R.drawable.intro_letter), contentDescription = null, modifier = Modifier.size(288.dp))
         Box(Modifier.size(288.dp).graphicsLayer {
             // a small toss up and back down, from where the system splash left the icon
             val up = kotlin.math.sin(drop.value * kotlin.math.PI).toFloat()
@@ -227,7 +228,7 @@ fun LaunchIntro(onDone: () -> Unit, onChime: () -> Unit = {}) {
             Image(painterResource(R.drawable.intro_cap), contentDescription = null, modifier = Modifier.fillMaxSize())
             // the tassel hangs from the button in the middle of the board
             Image(painterResource(R.drawable.intro_tassel), contentDescription = null, modifier = Modifier.fillMaxSize().graphicsLayer {
-                transformOrigin = TransformOrigin(0.497f, 0.424f); rotationZ = swing.value
+                transformOrigin = TransformOrigin(0.42f, 0.338f); rotationZ = swing.value
             })
         }
     }

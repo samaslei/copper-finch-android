@@ -97,10 +97,12 @@ class ScheduleModelTest {
     }
 
     @Test
-    fun weekendShowsOnlyWhenSomethingFallsOnIt() {
-        assertEquals(5, boardDays(monday, listOf(ds), emptyList(), zone).size)
-        val sat = ClassTime("nstp", "pc", setOf(java.time.DayOfWeek.SATURDAY), 8 * 60, 180)
-        assertEquals(6, boardDays(monday, listOf(ds, sat), emptyList(), zone).size)
+    fun aMonthListsEveryWeekItTouches() {
+        // Feb 2027 is exactly four weeks; Aug 2026 runs over six
+        assertEquals(listOf(1, 8, 15, 22), monthWeeks(java.time.YearMonth.of(2027, 2)).map { it.dayOfMonth })
+        val august = monthWeeks(java.time.YearMonth.of(2026, 8))
+        assertEquals(6, august.size)
+        assertEquals(LocalDate.of(2026, 7, 27), august.first())
     }
 
     @Test

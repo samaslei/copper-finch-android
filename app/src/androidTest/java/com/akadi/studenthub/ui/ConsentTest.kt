@@ -38,10 +38,10 @@ class ConsentTest {
                 override fun save(session: AuthSession?) = Unit
             },
         )
-        compose.setContent { AkadiTheme { SignInSheet(account, onDismiss = {}) } }
+        compose.setContent { AkadiTheme { SignInSheet(account, create = true, onDismiss = {}) } }
 
         // Step 1 is only the agreements; the email field doesn't appear until they're all ticked.
-        compose.onNodeWithText("Before you sign in").assertIsDisplayed()
+        compose.onNodeWithText("Create an account").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithText("Email").fetchSemanticsNodes().size)
         compose.onNodeWithText("Continue").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("I agree to the Terms of Use and the Privacy Policy.").performScrollTo().performClick()
@@ -69,10 +69,10 @@ class ConsentTest {
                 override fun save(session: AuthSession?) = Unit
             },
         )
-        compose.setContent { AkadiTheme { SignInSheet(account, onDismiss = {}) } }
+        compose.setContent { AkadiTheme { SignInSheet(account, create = true, onDismiss = {}) } }
         compose.onNodeWithText("Read the Privacy Policy").performClick()
         compose.onNodeWithText("Akadi Privacy Policy").assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
-        compose.onNodeWithText("Before you sign in").assertIsDisplayed()
+        compose.onNodeWithText("Create an account").assertIsDisplayed()
     }
 }

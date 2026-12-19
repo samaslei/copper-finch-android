@@ -1,5 +1,18 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import com.akadi.studenthub.ui.components.TextButton
+import java.time.temporal.ChronoUnit
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import androidx.compose.ui.draw.rotate
@@ -107,7 +120,7 @@ internal data class SheetRequest(
 
 /**
  * Schedule: Upcoming groups what's ahead into exams, assignments and to-dos; Day shows one
- * day with classes and free gaps; Week shows Monday to Friday as morning, afternoon and evening.
+ * day with classes and free gaps; Week shows any week as morning, afternoon and evening.
  * Pass [fixedNow] to freeze the clock (screenshots, tests).
  */
 @Composable
@@ -129,7 +142,10 @@ fun ScheduleScreen(
     var dayEpoch by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var sheet by remember { mutableStateOf<SheetRequest?>(null) }
     val day = LocalDate.ofEpochDay(dayEpoch)
-    val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
+    val monday = thisMonday.plusWeeks(weekOffset.toLong())
+    val month = remember { MutableTransitionState(false) }
     val classes = state.weekClasses
 
     // The Schedule area ends where the nav bar starts; the Week board fits itself above that, 8dp clear.
@@ -150,18 +166,45 @@ fun ScheduleScreen(
             }),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Header(view, adding = sheet != null, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = if (view == View.Day) day else null) })
+            Header(view, adding = sheet != null, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = when {
+                view == View.Day -> day
+                // adding while looking at a later week means that week
+                view == View.Week && weekOffset > 0 -> monday
+                else -> null
+            }) })
             val title = when (view) {
                 View.Upcoming -> "Upcoming"
                 View.Day -> "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)}, ${day.format(MONTH_DAY)}"
                 View.Week -> weekTitle(monday)
             }
             Column(Modifier.slideInFrom(view.ordinal), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 2.dp).semantics { heading() })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f).padding(horizontal = 2.dp).semantics { heading() })
+                    if (view == View.Week) {
+                        if (weekOffset != 0) TextButton(onClick = { weekOffset = 0 }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("This week", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+                        }
+                        val turn by animateFloatAsState(if (month.targetState) 180f else 0f, if (animationsOff()) snap() else spring(), label = "monthTurn")
+                        IconButton(
+                            onClick = { month.targetState = !month.targetState },
+                            colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
+                        ) { Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = if (month.targetState) "Hide the month" else "Pick a week from the month", modifier = Modifier.rotate(turn)) }
+                    }
+                }
+                if (view == View.Week) AnimatedVisibility(
+                    month,
+                    enter = if (animationsOff()) EnterTransition.None else fadeIn() + expandVertically(),
+                    exit = if (animationsOff()) ExitTransition.None else fadeOut() + shrinkVertically(),
+                ) {
+                    MonthPicker(monday, today) { d ->
+                        weekOffset = ChronoUnit.WEEKS.between(thisMonday, d.with(DayOfWeek.MONDAY)).toInt()
+                        month.targetState = false
+                    }
+                }
                 when (view) {
                     View.Upcoming -> Upcoming(state, now, zone, upcomingOnly, actions, onOpen = { sheet = it })
                     View.Day -> DayView(state, classes, day, now, zone, actions, onDay = { dayEpoch = it.toEpochDay() }, onOpen = { sheet = it })
-                    View.Week -> WeekBoard(state, classes, monday, now, zone, viewBottom, scroll, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
+                    View.Week -> WeekBoard(state, classes, monday, now, zone, viewBottom, scroll, pushedDown = month.currentState || month.targetState, onWeek = { weekOffset += it }, onDay = { dayEpoch = it.toEpochDay(); view = View.Day }, onOpen = { sheet = it }, onMore = { view = View.Upcoming })
                 }
             }
         }
@@ -175,7 +218,7 @@ fun ScheduleScreen(
                     .onSizeChanged { filtersPx = it.height }
                     .background(Brush.verticalGradient(0f to AkColor.Bg.copy(alpha = 0f), 0.18f to AkColor.Bg))
                     .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-            ) { Filters(upcomingOnly, onChange = { upcomingOnly = it }, kinds = listOf(Kind.Exam, Kind.Assignment, Kind.Todo)) }
+            ) { Filters(upcomingOnly, onChange = { upcomingOnly = it }, kinds = listOf(Kind.Exam, Kind.Todo, Kind.Assignment)) }
         }
     }
 
@@ -195,8 +238,8 @@ fun ScheduleScreen(
 }
 
 private fun weekTitle(monday: LocalDate): String {
-    val friday = monday.plusDays(4)
-    return if (friday.month == monday.month) "${monday.format(MONTH_DAY)}–${friday.dayOfMonth}" else "${monday.format(MONTH_DAY)} – ${friday.format(MONTH_DAY)}"
+    val sunday = monday.plusDays(6)
+    return if (sunday.month == monday.month) "${monday.format(MONTH_DAY)}–${sunday.dayOfMonth}" else "${monday.format(MONTH_DAY)} – ${sunday.format(MONTH_DAY)}"
 }
 
 @Composable

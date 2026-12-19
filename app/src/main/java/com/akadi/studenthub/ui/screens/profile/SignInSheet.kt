@@ -46,9 +46,13 @@ private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 internal fun validCode(code: String) = code.length in 6..10 && code.all(Char::isDigit)
 internal fun validEmail(email: String) = EMAIL.matches(email.trim())
 
-/** Email one-time-code sign-in: enter email, get a code, type it in. */
+/**
+ * Email one-time-code sign-in: enter email, get a code, type it in. [create] starts with the
+ * agreements a new account needs; someone signing in to their own goes straight to the email.
+ */
 @Composable
-fun SignInSheet(account: Account, onDismiss: () -> Unit) {
+fun SignInSheet(account: Account, create: Boolean, onDismiss: () -> Unit) {
+    var creating by rememberSaveable { mutableStateOf(create) }
     var email by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var codeSent by rememberSaveable { mutableStateOf(false) }
@@ -98,12 +102,12 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
             fail("Enter a valid email address.")
             return
         }
-        if (!consent.complete) {
-            fail("Tick all three boxes to create or use an account.")
+        if (creating && !consent.complete) {
+            fail("Tick all three boxes to create an account.")
             return
         }
         run {
-            account.sendCode(email, consent.record())
+            account.sendCode(email, if (creating) consent.record() else null)
             codeSent = true
             code = ""
             resendIn = 60
@@ -112,11 +116,12 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
 
     val title = when {
         codeSent -> "Check your email"
+        !creating -> "Welcome back"
         agreed -> "Your email"
-        else -> "Before you sign in"
+        else -> "Create an account"
     }
     AkSheet(title, onDismiss) {
-        if (!agreed) {
+        if (creating && !agreed) {
             Text(
                 "An Akadi account backs up your semesters, subjects, grades, tasks and focus sessions to Akadi's server, " +
                     "run on Supabase, so they sync between phones. Your email is used only to sign you in. No ads, no " +
@@ -136,9 +141,13 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
             ConsentBox(records, { records = it }, "I agree that Akadi keeps my grades and other school records on its server to back them up and sync them.")
             ConsentBox(age, { age = it }, "I'm 18 or older, or my parent or guardian has agreed to this.")
             PrimaryButton("Continue", enabled = consent.complete) { agreed = true }
+            TextButton(onClick = { creating = false; error = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("I already have an account", color = AkColor.Primary)
+            }
         } else if (!codeSent) {
             Text(
-                "We'll email you a one-time code. There's no password. A new email creates your account.",
+                if (creating) "We'll email you a one-time code to finish creating your account. There's no password."
+                else "Enter the email you signed up with. We'll send you a one-time code. There's no password.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             AuthField(
@@ -148,9 +157,11 @@ fun SignInSheet(account: Account, onDismiss: () -> Unit) {
                 fails,
             )
             PrimaryButton(if (busy) "Sending…" else "Send code", enabled = !busy) { send() }
-            TextButton(onClick = { agreed = false; error = null }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Back to the terms")
-            }
+            TextButton(
+                onClick = { if (creating) agreed = false else creating = true; error = null },
+                enabled = !busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(if (creating) "Back to the terms" else "New here? Create an account", color = AkColor.Primary) }
         } else {
             Text("Enter the code we sent to ${email.trim()}.", style = MaterialTheme.typography.bodyMedium)
             AuthField(

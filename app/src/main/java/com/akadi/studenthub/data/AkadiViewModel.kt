@@ -1,6 +1,5 @@
 package com.akadi.studenthub.data
 
-import java.math.BigDecimal
 import java.time.LocalDate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -17,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -81,13 +81,11 @@ class AkadiViewModel(private val repo: AkadiRepository) : ViewModel() {
 
     fun setDropped(id: String, dropped: Boolean) = launchSave { repo.editSubject(id, SubjectEdits.setDropped(dropped)) }
 
-    fun saveScores(id: String, sheet: ScoreSheet) = launchSave { repo.saveScores(id, sheet) }
-
-    /** Copies the tracker's term grades into the subject; a term without scores keeps its grade. */
-    fun useScoreGrades(id: String, midterm: BigDecimal?, final: BigDecimal?) = launchSave {
-        repo.editSubject(id) { s ->
-            s.copy(midterm = midterm?.let { PeriodGrade.Value(it) } ?: s.midterm, final = final?.let { PeriodGrade.Value(it) } ?: s.final)
-        }
+    /** Saves the score tracker and updates the grades worked out from it. */
+    fun saveScores(id: String, sheet: ScoreSheet) = launchSave {
+        val before = repo.scoreSheets.first()[id]
+        repo.saveScores(id, sheet)
+        repo.editSubject(id) { it.withScores(before, sheet) }
     }
 
     fun createTerm(key: TermKey, onCreated: () -> Unit = {}) = launchSave {

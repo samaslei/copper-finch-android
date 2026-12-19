@@ -46,12 +46,19 @@ class AuthTest {
     @Test
     fun sendCodePostsEmailWithPublishableKeyOnly() = runTest {
         val http = FakeHttp(200 to "{}")
-        auth(http).sendCode("sam@example.com")
+        auth(http).sendCode("sam@example.com", kotlinx.serialization.json.JsonObject(emptyMap()))
         val (url, headers, body) = http.calls.single()
         assertEquals("$URL/auth/v1/otp", url)
         assertEquals("sb_publishable_x", headers["apikey"])
         assertNull(headers["Authorization"])
         assertTrue(body.contains("\"email\":\"sam@example.com\"") && body.contains("\"create_user\":true"))
+    }
+
+    @Test
+    fun signingInNeverCreatesAnAccount() = runTest {
+        val http = FakeHttp(422 to """{"error_code":"otp_disabled","msg":"Signups not allowed for otp"}""")
+        assertTrue(message { auth(http).sendCode("new@example.com") }.startsWith("No Akadi account uses that email"))
+        assertTrue(http.calls.single().third.contains("\"create_user\":false"))
     }
 
     @Test
