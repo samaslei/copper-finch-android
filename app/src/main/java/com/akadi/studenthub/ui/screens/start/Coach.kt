@@ -76,6 +76,7 @@ object Target {
     const val Gwa = "home.gwa"
     const val AddToSchedule = "schedule.add"
     const val Views = "schedule.views"
+    const val ClassTab = "schedule.classtab"
     const val ClassForm = "schedule.class"
     const val WorkForm = "schedule.work"
     const val Tick = "schedule.tick"
@@ -130,7 +131,8 @@ val COACH_STEPS = listOf(
         listOf(
             open("schedule", "Schedule"),
             part("Tap +", Target.AddToSchedule),
-            part("On Class, pick its days and times, then Save", Target.ClassForm),
+            part("Switch to Class", Target.ClassTab),
+            part("Pick its days and times, then Save", Target.ClassForm),
         ),
         CoachPlace.Tasks, note = "Akadi reminds you before each class.",
     ),
@@ -186,7 +188,7 @@ val COACH_STEPS = listOf(
         listOf(
             open("schedule", "Schedule"),
             part("Tap +", Target.AddToSchedule),
-            part("Pick Assignment, Exam or To-do, name it, set its date, then Save", Target.WorkForm),
+            part("Pick To-do, Assignment or Exam, name it, set its date, then Save", Target.WorkForm),
         ),
         CoachPlace.Tasks, note = "A time and a subject are optional.",
     ),

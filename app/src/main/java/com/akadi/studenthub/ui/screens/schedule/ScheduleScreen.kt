@@ -168,7 +168,7 @@ fun ScheduleScreen(
             }),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Header(view, adding = sheet != null, onView = { view = it }, onAdd = { sheet = SheetRequest(if (classes.isEmpty()) Kind.Class else Kind.Assignment, day = when {
+            Header(view, adding = sheet != null, onView = { view = it }, onAdd = { sheet = SheetRequest(Kind.Todo, day = when {
                 view == View.Day -> day
                 // adding while looking at a later week means that week
                 view == View.Week && weekOffset > 0 -> monday

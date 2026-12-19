@@ -83,6 +83,7 @@ class NarrowScreenTest {
         }
         // Found by its accessible label, which TalkBack also reads.
         compose.onNodeWithContentDescription("Add a class, assignment, exam or to-do").performSemanticsAction(SemanticsActions.OnClick)
+        compose.text("Class").performSemanticsAction(SemanticsActions.OnClick)
         // The class form's own button (it shows what is missing), below the fold at 2x text; it needs a scrollable sheet.
         compose.onNodeWithText("Pick at least one day").performScrollTo().assertIsDisplayed()
     }
@@ -98,9 +99,9 @@ class NarrowScreenTest {
             val b = compose.text(lower, useUnmergedTree = true).getBoundsInRoot()
             assertTrue("$lower should sit below $upper", b.top >= a.bottom)
         }
+        below("Subject (optional)", "Date")
+        compose.text("Class").performSemanticsAction(SemanticsActions.OnClick)
         // A wrapper Box once drew every field of the form on top of each other.
         below("Subject", "Days"); below("Days", "Starts"); below("Starts", "How long")
-        compose.text("To-do").performSemanticsAction(SemanticsActions.OnClick)
-        below("Subject (optional)", "When")
     }
 }

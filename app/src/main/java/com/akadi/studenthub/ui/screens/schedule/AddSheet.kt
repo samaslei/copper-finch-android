@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,8 +126,8 @@ internal fun AddSheet(
     val editingWork = request.workId?.let { id -> state.workItems.firstOrNull { it.id == id } }
     val tabs = when {
         editingClass != null -> listOf(Kind.Class)
-        editingWork != null -> listOf(Kind.Assignment, Kind.Exam, Kind.Todo)
-        else -> Kind.entries
+        editingWork != null -> listOf(Kind.Todo, Kind.Assignment, Kind.Exam)
+        else -> listOf(Kind.Todo, Kind.Assignment, Kind.Exam, Kind.Class)
     }
     var kind by rememberSaveable { mutableStateOf(request.kind) }
     val subjects = state.currentOrNull?.subjects.orEmpty().filter { !it.dropped }
@@ -200,7 +201,7 @@ private fun FolderTabs(tabs: List<Kind>, open: Kind, onPick: (Kind) -> Unit) {
         content = {
             tabs.forEachIndexed { i, k ->
                 // the tab must still fill the slot the layout gives it
-                Box(Modifier.settleIn(i), propagateMinConstraints = true) { FolderTab(k, k == open, fillLeft = i > 0, fillRight = i < tabs.lastIndex) { onPick(k) } }
+                Box(Modifier.settleIn(i).then(if (k == Kind.Class) Modifier.coachTarget(Target.ClassTab) else Modifier), propagateMinConstraints = true) { FolderTab(k, k == open, fillLeft = i > 0, fillRight = i < tabs.lastIndex) { onPick(k) } }
             }
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -458,7 +459,8 @@ private fun WorkForm(
     var quiz by rememberSaveable { mutableStateOf(initial?.type == WorkType.Quiz) }
     var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
     var subjectId by rememberSaveable { mutableStateOf(initial?.subjectId) }
-    var dueEpochDay by rememberSaveable { mutableStateOf((initial?.dueDay(zone) ?: prefillDay ?: if (kind == Kind.Todo) today else today.plusDays(1)).toEpochDay()) }
+    // null until a day is picked, so the tab decides it: today for a to-do, tomorrow for the rest
+    var pickedDay by rememberSaveable { mutableStateOf((initial?.dueDay(zone) ?: prefillDay)?.toEpochDay()) }
     var minutes by rememberSaveable { mutableStateOf(initial?.startMinute(zone) ?: prefillMinute) }
     // a to-do's end time, as minutes after its start; null for none
     var length by rememberSaveable { mutableStateOf(initial?.lengthMinutes) }
@@ -467,14 +469,16 @@ private fun WorkForm(
     var fails by rememberSaveable { mutableIntStateOf(0) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    // How many days in a row a to-do or assignment runs; the end moves with the start date.
-    var span by rememberSaveable { mutableIntStateOf(initial?.let { (it.lastDay(zone).toEpochDay() - it.dueDay(zone).toEpochDay()).toInt() + 1 } ?: 1) }
+    // How many days in a row an assignment runs; the end moves with the start date.
+    var days by rememberSaveable { mutableIntStateOf(initial?.let { (it.lastDay(zone).toEpochDay() - it.dueDay(zone).toEpochDay()).toInt() + 1 } ?: 1) }
     var pickEnd by rememberSaveable { mutableStateOf(false) }
     val sfx = LocalSfx.current
     val type = kind.defaultType(quiz)
-    val due = LocalDate.ofEpochDay(dueEpochDay)
+    // only assignments ask for several days; a to-do saved with them keeps them until its date changes
+    val span = if (kind == Kind.Assignment || kind == Kind.Todo && initial?.type == WorkType.Task) days else 1
+    val due = pickedDay?.let(LocalDate::ofEpochDay) ?: if (kind == Kind.Todo) today else today.plusDays(1)
     val ends = length?.takeIf { kind == Kind.Todo && minutes != null && minutes!! + it <= 24 * 60 }
-    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (kind != Kind.Exam && span > 1) due.plusDays(span - 1L) else null, lengthMinutes = ends).named(subjects.firstOrNull { it.id == subjectId }?.name)
+    val input = WorkInput(type, title, subjectId, due, minutes, endDate = if (span > 1) due.plusDays(span - 1L) else null, lengthMinutes = ends).named(subjects.firstOrNull { it.id == subjectId }?.name)
     val error = if (tried) input.titleError() else null
     val clash = if (kind == Kind.Todo) minutes?.let { m -> todoDuring(work, (0 until span).map { due.plusDays(it.toLong()) }, m, m + (ends ?: 1), zone, initial?.id) } else null
 
@@ -512,7 +516,7 @@ private fun WorkForm(
         SubjectChips(subjects, subjectId, allowNone = true) { subjectId = it }
     }
 
-    Label(if (kind == Kind.Assignment) "Due" else "When")
+    DateButton(whenText(due, due.plusDays(span - 1L), minutes, ends, today), onClick = { pickDate = true })
     val nowLocal = now.atZone(zone).toLocalDateTime()
     val suggestions = if (kind == Kind.Assignment && subjectId != null) nextMeetings(classes, subjectId!!, nowLocal) else emptyList()
     if (suggestions.isNotEmpty()) {
@@ -531,35 +535,11 @@ private fun WorkForm(
                 MorphChip(
                     "${if (i == 0) "Next class" else "Class after"} · $dayText ${clock(m)}",
                     selected = due == t.toLocalDate() && minutes == m,
-                    onClick = { dueEpochDay = t.toLocalDate().toEpochDay(); minutes = m },
+                    onClick = { pickedDay = t.toLocalDate().toEpochDay(); minutes = m },
                     minHeight = 44.dp,
                 )
             }
         }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("Today" to today, "Tomorrow" to today.plusDays(1), "In a week" to today.plusDays(7)).forEach { (label, day) ->
-            MorphChip(label, selected = due == day, onClick = { dueEpochDay = day.toEpochDay() }, minHeight = 44.dp)
-        }
-    }
-    // Second row: Pick a date, Set a time, All day (tester report R-006).
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val custom = due != today && due != today.plusDays(1) && due != today.plusDays(7)
-        MorphChip(if (custom) due.format(MONTH_DAY) else "Pick a date", selected = custom, onClick = { pickDate = true }, minHeight = 44.dp)
-        MorphChip(minutes?.let(::clock) ?: "Set a time", selected = minutes != null, onClick = { pickTime = true }, minHeight = 44.dp)
-        MorphChip("All day", selected = minutes == null, onClick = { minutes = null }, minHeight = 44.dp)
-    }
-    // A to-do with a time can also end at a set time.
-    if (kind == Kind.Todo && minutes != null) {
-        val from = minutes!!
-        Label("Ends")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MorphChip("No end time", selected = ends == null, onClick = { length = null }, minHeight = 44.dp)
-            listOf(30, 60, 120).filter { from + it <= 24 * 60 }.forEach { m -> MorphChip(lengthText(m), selected = ends == m, onClick = { length = m }, minHeight = 44.dp) }
-            val custom = ends != null && ends !in listOf(30, 60, 120)
-            MorphChip(if (custom) "Until ${clock(from + ends!!)}" else "Pick a time", selected = custom, onClick = { pickEndTime = true }, minHeight = 44.dp)
-        }
-        if (ends != null) Text("${clock(from)} to ${clock(from + ends)}", style = MaterialTheme.typography.titleSmall)
     }
     // A to-do may sit over classes and assignments, not over another to-do: say which, and offer the time after it.
     if (clash != null) {
@@ -574,10 +554,10 @@ private fun WorkForm(
         )
         if (after < 24 * 60) MorphChip("After it · ${clock(after)}", selected = false, onClick = { minutes = after }, minHeight = 44.dp)
     }
-    if (kind != Kind.Exam) {
+    if (kind == Kind.Assignment) {
         Label("How long")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            (1..3).forEach { n -> MorphChip(if (n == 1) "1 day" else "$n days", selected = span == n, onClick = { span = n }, minHeight = 44.dp) }
+            (1..3).forEach { n -> MorphChip(if (n == 1) "1 day" else "$n days", selected = span == n, onClick = { days = n }, minHeight = 44.dp) }
             val longer = span > 3
             MorphChip(if (longer) "Until ${due.plusDays(span - 1L).format(MONTH_DAY)}" else "Until a date", selected = longer, onClick = { pickEnd = true }, minHeight = 44.dp)
         }
@@ -595,18 +575,33 @@ private fun WorkForm(
     if (onDelete != null) DeleteButton(onDelete)
 
     if (pickDate) {
-        // DatePicker works in UTC millis; the picked day is a calendar date, not an instant.
-        val picker = rememberDatePickerState(initialSelectedDateMillis = due.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    picker.selectedDateMillis?.let { dueEpochDay = it / 86_400_000L }
-                    pickDate = false
-                }) { Text("OK") }
+        DateSheet(
+            day = due,
+            minutes = minutes,
+            today = today,
+            dots = remember(work, zone) { workDots(work, zone) },
+            onDay = {
+                pickedDay = it.toEpochDay()
+                // a to-do is on one day; an older one over several becomes one once its day is picked again
+                if (kind == Kind.Todo) days = 1
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
-        ) { DatePicker(picker) }
+            onTime = { pickTime = true },
+            onAllDay = { minutes = null },
+            onDone = { pickDate = false },
+        ) {
+            // A to-do with a time can also end at a set time.
+            if (kind == Kind.Todo && minutes != null) {
+                val from = minutes!!
+                Label("Ends")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MorphChip("No end time", selected = ends == null, onClick = { length = null }, minHeight = 44.dp)
+                    listOf(30, 60, 120).filter { from + it <= 24 * 60 }.forEach { m -> MorphChip(lengthText(m), selected = ends == m, onClick = { length = m }, minHeight = 44.dp) }
+                    val custom = ends != null && ends !in listOf(30, 60, 120)
+                    MorphChip(if (custom) "Until ${clock(from + ends!!)}" else "Pick a time", selected = custom, onClick = { pickEndTime = true }, minHeight = 44.dp)
+                }
+                if (ends != null) Text("${clock(from)} to ${clock(from + ends)}", style = MaterialTheme.typography.titleSmall)
+            }
+        }
     }
     if (pickEnd) {
         val first = due.plusDays(1)
@@ -620,7 +615,7 @@ private fun WorkForm(
             onDismissRequest = { pickEnd = false },
             confirmButton = {
                 TextButton(onClick = {
-                    picker.selectedDateMillis?.let { span = (it / 86_400_000L - dueEpochDay).toInt() + 1 }
+                    picker.selectedDateMillis?.let { days = (it / 86_400_000L - due.toEpochDay()).toInt() + 1 }
                     pickEnd = false
                 }) { Text("OK") }
             },
