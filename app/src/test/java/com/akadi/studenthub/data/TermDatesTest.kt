@@ -19,6 +19,17 @@ class TermDatesTest {
     }
 
     @Test
+    fun progressRunsFromTheFirstDayToTheLast() {
+        fun at(day: LocalDate) = termProgress(aug, dec, day, Locale.US)!!
+        assertEquals(TermProgress(0, "Starts Aug 12"), at(aug.minusDays(1)))
+        assertEquals(TermProgress(0, "Week 1 of 19 · ends Dec 20"), at(aug))
+        assertEquals(TermProgress(49, "Week 10 of 19 · ends Dec 20"), at(LocalDate.of(2026, 10, 16)))
+        assertEquals(TermProgress(99, "Week 19 of 19 · ends Dec 20"), at(dec))
+        assertEquals(TermProgress(100, "Ended Dec 20"), at(dec.plusDays(1)))
+        assertNull("needs both dates", termProgress(aug, null, aug))
+    }
+
+    @Test
     fun labelShowsWhatIsSet() {
         val en = Locale.US
         assertEquals("Aug 12 – Dec 20, 2026", termDatesLabel(aug, dec, en))

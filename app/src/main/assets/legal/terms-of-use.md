@@ -1,8 +1,8 @@
 # Akadi Terms of Use
 
-Version 2026-12-11 (draft).
+Version 2026-12-19 (draft).
 
-These terms are an agreement between you and Frans Andrew B. Vermeir ("we") for using the Akadi: Student Hub
+These terms are an agreement between you and Team Copper Finch ("we") for using the Akadi: Student Hub
 app and its server. By creating an account you agree to them. Without an account you may use the app on your
 phone under the same terms.
 
@@ -65,4 +65,4 @@ Commerce Act (RA 8792).
 
 ## Contact
 
-VermeirfransAndrew@gmail.com · Visayas State University, Baybay City, Leyte
+akadii.team@gmail.com · Visayas State University, Baybay City, Leyte

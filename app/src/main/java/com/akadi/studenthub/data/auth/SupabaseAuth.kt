@@ -43,12 +43,14 @@ class SupabaseAuth(
 ) {
     val configured get() = url.isNotEmpty() && key.isNotEmpty()
 
-    /** Emails a one-time code, creating the account on first use. */
-    /** [consent] becomes the new account's user metadata; Supabase ignores it for an existing account. */
+    /**
+     * Emails a one-time code. With [consent] a new email gets an account, and the consent becomes its
+     * user metadata (ignored for an existing account); without it, only an existing account gets a code.
+     */
     suspend fun sendCode(email: String, consent: JsonObject? = null) {
         call("otp", buildJsonObject {
             put("email", email)
-            put("create_user", true)
+            put("create_user", consent != null)
             if (consent != null) put("data", buildJsonObject { put("consent", consent) })
         })
     }
@@ -107,6 +109,8 @@ class SupabaseAuth(
                     AuthException("You were signed out. Sign in again.", signedOut = true)
                 code == "email_address_invalid" || code == "validation_failed" ->
                     AuthException("Enter a valid email address.")
+                code == "otp_disabled" || code == "signup_disabled" || code == "user_not_found" ->
+                    AuthException("No Akadi account uses that email. Check it, or create an account.")
                 status >= 500 -> AuthException("The sign-in service is having trouble. Try again later.")
                 status == 400 || status == 401 || status == 403 ->
                     AuthException("That code is wrong or has expired. Check it or send a new one.")

@@ -29,9 +29,9 @@
 
 ## What it does
 
-**Plan your grades.** Add each subject with its units and enter your midterm and final grades as they come out. Akadi works out your GWA for the term and across terms, and tells you the final grade you need to reach a target, or when it's out of reach. INC and dropped subjects are handled the way your school records them.
+**Plan your grades.** Add each subject with its units and record your quiz, lab and exam scores as they come out. Akadi works out your midterm and final grades from them, then your GWA for the term and across terms, and tells you the final grade you need to reach a target, or when it's out of reach. INC and dropped subjects are handled the way your school records them.
 
-**Keep your class schedule.** Add your classes once with their days, times and rooms. See them as Upcoming, Day or Week, and get a reminder before each class.
+**Keep your class schedule.** Add your classes once with their days, times and rooms. See them as Upcoming, Day or Week, swipe between weeks or jump from a month, and get a reminder before each class.
 
 **Stay ahead of what's due.** Track assignments, exams, quizzes and to-dos, including ones that run over several days. Tick them off as you go.
 
@@ -124,7 +124,7 @@ B3 mockup data. Release builds start empty.
 
 ### Sign-in
 
-Profile → **Sign in with email** uses Supabase Auth email one-time codes. A build needs the project URL
+Profile → **Sign in** and **Create account** use Supabase Auth email one-time codes. A build needs the project URL
 and its publishable key, passed as Gradle properties or environment variables (never committed):
 
 ```powershell

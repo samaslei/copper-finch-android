@@ -79,6 +79,22 @@ fun TermKey.label(): String {
     }
 }
 
+/** How far through its dates a term is. [percent] is 0 before it starts and 100 once it has ended. */
+data class TermProgress(val percent: Int, val note: String)
+
+/** Null until the term has both dates. */
+fun termProgress(startsOn: LocalDate?, endsOn: LocalDate?, today: LocalDate, locale: Locale = Locale.getDefault()): TermProgress? {
+    if (startsOn == null || endsOn == null || endsOn < startsOn) return null
+    val day = DateTimeFormatter.ofPattern("MMM d", locale)
+    val total = endsOn.toEpochDay() - startsOn.toEpochDay() + 1
+    val gone = today.toEpochDay() - startsOn.toEpochDay()
+    return when {
+        gone < 0 -> TermProgress(0, "Starts ${day.format(startsOn)}")
+        gone >= total -> TermProgress(100, "Ended ${day.format(endsOn)}")
+        else -> TermProgress((gone * 100 / total).toInt(), "Week ${gone / 7 + 1} of ${(total + 6) / 7} · ends ${day.format(endsOn)}")
+    }
+}
+
 /** Why these dates can't be saved, or null. Either may be empty; the end can't come first. */
 fun termDatesError(startsOn: LocalDate?, endsOn: LocalDate?): String? =
     if (startsOn != null && endsOn != null && endsOn < startsOn) "The end date can't be before the start date." else null

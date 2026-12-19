@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import com.akadi.studenthub.ui.shapes.withText
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import androidx.compose.ui.text.font.FontWeight
@@ -212,7 +213,7 @@ fun SubjectsScreen(
                     Icon(Icons.Outlined.DateRange, contentDescription = null, tint = AkColor.Primary)
                     Column(Modifier.weight(1f)) {
                         Text(if (dates == null) "Add semester dates" else "${term.label} dates", style = MaterialTheme.typography.titleSmall)
-                        Text(dates ?: "Optional. They show where you are in the term.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                        Text(dates ?: "Optional. They show your progress on Profile.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                     }
                 }
             }
@@ -256,7 +257,7 @@ private enum class TermSheet { None, Terms, Finish, Dates }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
+internal fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
     // Epoch days survive rotation; null means not set.
     var start by rememberSaveable { mutableStateOf(term.startsOn?.toEpochDay()) }
     var end by rememberSaveable { mutableStateOf(term.endsOn?.toEpochDay()) }
@@ -296,7 +297,7 @@ private fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit,
             Text(error, style = MaterialTheme.typography.bodyMedium, color = AkColor.Error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         Text(
-            "Optional. They help you see where you are in the semester.",
+            "Optional. They show your semester progress on Profile.",
             style = MaterialTheme.typography.bodyMedium,
             color = AkColor.Muted,
         )
@@ -415,7 +416,7 @@ private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ShapeBadge(subject.shape, 46.dp) {
+            ShapeBadge(subject.shape, 46.dp.withText()) {
                 Text(badge, style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
             }
             Column(Modifier.weight(1f)) {

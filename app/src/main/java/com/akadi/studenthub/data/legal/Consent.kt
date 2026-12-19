@@ -6,7 +6,7 @@ import kotlinx.serialization.json.put
 import java.time.Instant
 
 /** The version of the bundled Terms of Use and Privacy Policy; change it whenever either document changes. */
-const val LEGAL_VERSION = "2026-12-11-draft"
+const val LEGAL_VERSION = "2026-12-19-draft"
 
 /**
  * What a student agreed to before creating an account. Each part is its own unticked choice, because the

@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -151,6 +153,8 @@ fun AkadiApp(
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val sfx = rememberSfx { settings.sound }
+    val view = LocalView.current
+    SideEffect { view.isHapticFeedbackEnabled = settings.haptics == 1 }
     var celebrate by remember { mutableStateOf(false) }
 
     // The guide: a welcome, then steps on a sample semester, each done when it's tried or on Next.
@@ -181,10 +185,11 @@ fun AkadiApp(
     // After the last step: offer an account, unless the student already has one.
     if (stepIndex >= COACH_STEPS.size) {
         LaunchedEffect(Unit) { leaveSample() }
-        var signingUp by rememberSaveable { mutableStateOf(false) }
+        // true creates an account, false signs in to one
+        var signing by rememberSaveable { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(account.session) { if (account.session != null) endGuide(true) }
-        CoachAccount(account.configured, onCreate = { signingUp = true }, onNotNow = { endGuide(true) })
-        if (signingUp) SignInSheet(account, onDismiss = { signingUp = false })
+        CoachAccount(account.configured, onCreate = { signing = true }, onSignIn = { signing = false }, onNotNow = { endGuide(true) })
+        signing?.let { create -> SignInSheet(account, create, onDismiss = { signing = null }) }
         return
     }
     val coach: (CoachEvent) -> Unit = { event ->
@@ -320,6 +325,7 @@ fun AkadiApp(
                 WithTerm(needSubjects = false, archiveOk = true) { s ->
                     SubjectScreen(
                         state = s,
+                        defaultScale = settings.scale,
                         startId = entry.arguments?.getString("id").orEmpty(),
                         actions = SubjectActions(
                             setMidterm = { id, grade -> vm.setMidterm(id, grade); if (grade != null) { sfx(Sfx.Save); coach(CoachEvent.GradeSet) } },
@@ -412,6 +418,8 @@ fun AkadiApp(
                 }
                 ProfileScreen(
                     settings, account, sync,
+                    term = state?.currentOrNull,
+                    onSetDates = { id, start, end -> vm.setTermDates(id, start, end); sfx(Sfx.Save) },
                     onClearAll = clearPhone,
                     // only this account's space goes; the guest's records stay
                     onDeleteAccount = {
