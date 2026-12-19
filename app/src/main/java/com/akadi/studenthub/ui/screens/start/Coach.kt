@@ -215,7 +215,7 @@ val COACH_STEPS = listOf(
             open("profile", "Profile"),
             part("Change the default midterm and final weights", Target.Weights),
         ),
-        CoachPlace.Profile, note = "Profile is also where you sign in to back up, send feedback, and replay this guide. Settings here are your own, not the sample's.",
+        CoachPlace.Profile, note = "Profile is also where you sign in to back up. Its settings button has sounds, text size, feedback and this guide. These are your own, not the sample's.",
     ),
 )
 

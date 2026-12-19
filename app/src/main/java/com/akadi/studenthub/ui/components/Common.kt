@@ -99,20 +99,6 @@ fun MorphChip(
 fun OneLineText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) =
     Text(text, modifier, color, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize), style = style, maxLines = 1, softWrap = false)
 
-/** Small read-only tag such as a course code or unit count. */
-@Composable
-fun MetaTag(text: String, modifier: Modifier = Modifier) {
-    if (text.isBlank()) return
-    Text(
-        text,
-        modifier = modifier
-            .background(AkColor.Surface, RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = AkColor.Muted,
-    )
-}
-
 /** Tonal card used for sections; big radius per B3. */
 @Composable
 fun SectionCard(
