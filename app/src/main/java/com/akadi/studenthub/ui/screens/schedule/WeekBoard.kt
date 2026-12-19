@@ -456,7 +456,7 @@ private val Kind.icon: ImageVector
         Kind.Todo -> Icons.Outlined.TaskAlt
     }
 
-/** Show only: several kinds can be on, two to a row. Hidden kinds wear a closed eye. */
+/** Show only: several kinds can be on. Three share one row, four go two to a row. Hidden kinds wear a closed eye. */
 @Composable
 internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Exam, Kind.Todo, Kind.Assignment)) {
     val sfx = LocalSfx.current
@@ -472,18 +472,19 @@ internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds
             )
         }
     }
-    kinds.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEach { k ->
+    val one = kinds.size == 3
+    kinds.chunked(if (one) 3 else 2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(if (one) 4.dp else 8.dp)) {
+            row.forEach { k ->
                 val on = k.name in only
                 val hidden = only.isNotEmpty() && !on
-                FilterButton(k, on, hidden, Modifier.weight(1f)) {
+                // in one row a longer name gets a wider share; the 10 stands for the icon
+                FilterButton(k, on, hidden, Modifier.weight(if (one) 10f + k.plural.length else 1f)) {
                     sfx(Sfx.Blip)
                     val next = if (on) only - k.name else only + k.name
                     onChange(if (next.size == kinds.size) emptyList() else next)
                 }
             }
-            if (pair.size == 1) Box(Modifier.weight(1f))
         }
     }
 }
