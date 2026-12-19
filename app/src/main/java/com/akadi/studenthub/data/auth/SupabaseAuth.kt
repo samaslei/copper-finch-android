@@ -7,8 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -78,13 +77,14 @@ class SupabaseAuth(
         } catch (e: IOException) {
             throw AuthException("Couldn't reach the sign-in service. Check your connection and try again.")
         }
-        val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrDefault(JsonObject(emptyMap()))
-        if (status in 200..299) return json
-        throw failure(status, json)
+        val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+        // Signing out answers with nothing; anything else unreadable isn't the sign-in service.
+        if (status in 200..299) return json ?: throw AuthException("The sign-in service sent a reply Akadi can't read. Try again later.")
+        throw failure(status, json ?: JsonObject(emptyMap()))
     }
 
     private fun session(json: JsonObject): AuthSession {
-        val user = json["user"]?.jsonObject
+        val user = json["user"] as? JsonObject
         fun str(o: JsonObject?, k: String) = (o?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.content
         val access = str(json, "access_token")
         val refresh = str(json, "refresh_token")
@@ -93,14 +93,14 @@ class SupabaseAuth(
             throw AuthException("Sign-in failed. Try again.")
         }
         // By this phone's clock, which may be off from the server's.
-        val expiresAt = json["expires_in"]?.jsonPrimitive?.long?.let { now() + it }
-            ?: json["expires_at"]?.jsonPrimitive?.long ?: (now() + 3600)
+        val expiresAt = (json["expires_in"] as? JsonPrimitive)?.longOrNull?.let { now() + it }
+            ?: (json["expires_at"] as? JsonPrimitive)?.longOrNull ?: (now() + 3600)
         return AuthSession(access, refresh, expiresAt, id, str(user, "email").orEmpty())
     }
 
     companion object {
         internal fun failure(status: Int, json: JsonObject): AuthException {
-            val code = (json["error_code"] ?: json["error"])?.jsonPrimitive?.content.orEmpty()
+            val code = ((json["error_code"] ?: json["error"]) as? JsonPrimitive)?.content.orEmpty()
             return when {
                 status == 429 || code.startsWith("over_") ->
                     AuthException("Too many tries. Wait a minute, then try again.")
