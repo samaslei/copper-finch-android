@@ -1,5 +1,15 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import com.akadi.studenthub.ui.components.slideInFrom
+import kotlin.math.abs
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -124,13 +134,16 @@ internal fun WeekBoard(
     zone: ZoneId,
     viewBottom: Float,
     scroll: ScrollState,
+    /** The month is open above the board, so it keeps its size and is pushed down instead of refitting. */
+    pushedDown: Boolean,
+    onWeek: (Int) -> Unit,
     onDay: (LocalDate) -> Unit,
     onOpen: (SheetRequest) -> Unit,
     onMore: () -> Unit,
 ) {
     val today = now.atZone(zone).toLocalDate()
     val nowMinute = now.atZone(zone).toLocalTime().let { it.hour * 60 + it.minute }
-    val days = boardDays(monday, classes, state.workItems, zone)
+    val days = (0L..6L).map(monday::plusDays)
     var only by rememberSaveable { mutableStateOf(listOf<String>()) }
     val shows = { k: Kind -> only.isEmpty() || k.name in only }
     val perDay = days.associateWith { dayEntries(classes, state.workItems, it, zone) }
@@ -166,11 +179,20 @@ internal fun WeekBoard(
 
     // Blocks pack 3dp apart like the approved demo. Each is a full column wide and about 33dp tall,
     // so Material's 48dp touch padding (which left a dead band under every block) is turned off here.
+    // The days scroll sideways together, past the fixed times of day: five fill the width, with the
+    // edge of Saturday showing that there is more.
+    val sideways = rememberScrollState()
+    LaunchedEffect(monday) { sideways.scrollTo(if (today in days.drop(5)) Int.MAX_VALUE else 0) }
+    val swipe = rememberWeekSwipe(onWeek)
+    val weekIndex = Math.floorDiv(monday.toEpochDay(), 7L).toInt()
+    val lane = Modifier.horizontalScroll(sideways).slideInFrom(weekIndex)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Column(Modifier.onGloballyPositioned { top = it.positionInRoot().y + scroll.value }, verticalArrangement = Arrangement.spacedBy(Gap)) {
+        BoxWithConstraints {
+        val dayWidth = (maxWidth - LabelWidth - Gap * 6) / DaysInView
+        Column(Modifier.onGloballyPositioned { if (!pushedDown || top.isNaN()) top = it.positionInRoot().y + scroll.value }.nestedScroll(swipe), verticalArrangement = Arrangement.spacedBy(Gap)) {
             Row(Modifier.onSizeChanged { headerPx = it.height }, horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 Box(Modifier.width(LabelWidth))
-                days.forEach { d ->
+                Row(Modifier.weight(1f).then(lane), horizontalArrangement = Arrangement.spacedBy(Gap)) { days.forEach { d ->
                     val on = d == today
                     // Same tile as the board's cells, 40dp tall as in the approved demo.
                     Surface(
@@ -178,7 +200,7 @@ internal fun WeekBoard(
                         shape = RoundedCornerShape(16.dp),
                         color = if (on) AkColor.Inverse else TileColor,
                         border = if (on) null else BorderStroke(1.dp, TileEdge),
-                        modifier = Modifier.weight(1f).semantics {
+                        modifier = Modifier.width(dayWidth).semantics {
                             contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
                         },
                     ) {
@@ -187,7 +209,7 @@ internal fun WeekBoard(
                             Text("${d.dayOfMonth}", fontFamily = DisplayFont, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
                         }
                     }
-                }
+                } }
             }
             Part.entries.forEachIndexed { i, part ->
                 // a cut row keeps its last line for "+N more"
@@ -214,17 +236,51 @@ internal fun WeekBoard(
                             measurePolicy = Sideways,
                         )
                     }
-                    tiles.forEach { tile ->
+                    Row(Modifier.weight(1f).fillMaxHeight().then(lane), horizontalArrangement = Arrangement.spacedBy(Gap)) { tiles.forEach { tile ->
                         TileView(
                             tile, today, nowMinute, shows, classes, state,
                             minHeight = if (roomy) (base[part.ordinal] + share).dp else 56.dp,
                             onOpen = onOpen, onMore = onMore,
-                            modifier = Modifier.weight(tile.days.size.toFloat()).fillMaxHeight(),
+                            modifier = Modifier.width(dayWidth * tile.days.size + Gap * (tile.days.size - 1)).fillMaxHeight(),
                         )
-                    }
+                    } }
                 }
             }
             Column(Modifier.onSizeChanged { filtersPx = it.height }) { Filters(only, onChange = { only = it }) }
+        }
+        }
+    }
+}
+
+/** Five days and a sliver of the next. */
+private const val DaysInView = 5.12f
+
+/**
+ * Swiping past the first or last day calls [onWeek] with -1 or 1. Only a swipe that starts at that
+ * edge counts, so scrolling over to the weekend never runs on into the next week.
+ */
+@Composable
+private fun rememberWeekSwipe(onWeek: (Int) -> Unit): NestedScrollConnection {
+    val go by rememberUpdatedState(onWeek)
+    val enough = with(LocalDensity.current) { 48.dp.toPx() }
+    return remember(enough) {
+        object : NestedScrollConnection {
+            var pull = 0f
+            var scrolled = false
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (consumed.x != 0f) scrolled = true
+                    pull += available.x
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!scrolled && abs(pull) >= enough) go(if (pull > 0) -1 else 1)
+                pull = 0f
+                scrolled = false
+                return Velocity.Zero
+            }
         }
     }
 }

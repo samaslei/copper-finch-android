@@ -119,12 +119,6 @@ internal enum class Part(val label: String, val range: String) {
     }
 }
 
-/** Monday to Friday, plus a weekend day only when something falls on it. */
-internal fun boardDays(monday: LocalDate, classes: List<ClassTime>, work: List<WorkItem>, zone: ZoneId): List<LocalDate> =
-    (0L..6L).map { monday.plusDays(it) }.filter { d ->
-        d.dayOfWeek < DayOfWeek.SATURDAY || classes.any { d.dayOfWeek in it.days } || work.any { it.covers(d, zone) }
-    }
-
 /** A block on the board covering columns [from]..[to] of its tile, on line [line]. */
 internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int, val frameTo: Int = -1, val inset: Boolean = false)
 
