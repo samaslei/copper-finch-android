@@ -2,7 +2,7 @@
   <img src="docs/brand/akadi-icon.svg" width="96" alt="">
 </p>
 <p align="center">
-  <img src="docs/brand/akadi-wordmark.svg" width="320" alt="Akadi">
+  <img src="docs/brand/akadi-wordmark.svg" width="240" alt="Akadi">
 </p>
 <h3 align="center">Your grades, classes and deadlines, in one student app.</h3>
 <p align="center">

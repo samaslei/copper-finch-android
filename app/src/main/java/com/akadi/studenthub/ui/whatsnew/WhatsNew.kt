@@ -25,6 +25,7 @@ val RELEASES = listOf(
             "The guide now uses a sample semester, so you can try everything without entering your own grades. The sample is removed when the guide ends.",
             "Every guide step has a Next button.",
             "Fixed: the fields in the add sheet overlapped.",
+            "A new Akadi logo and app icon.",
         ),
     ),
     Release(
