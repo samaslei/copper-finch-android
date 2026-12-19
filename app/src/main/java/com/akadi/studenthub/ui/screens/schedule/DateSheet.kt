@@ -1,5 +1,9 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,6 +85,8 @@ internal fun DateSheet(
     onDone: () -> Unit,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
+    var jump by remember { mutableIntStateOf(0) }
+    val onShortcut: (LocalDate) -> Unit = { onDay(it); jump++ }
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(28.dp), color = AkColor.Bg, contentColor = AkColor.Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,13 +95,13 @@ internal fun DateSheet(
                     Text("Date", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
                     Surface(shape = RoundedCornerShape(20.dp), color = Color.White, contentColor = AkColor.Ink) {
                         Column {
-                            Quick(Icons.Outlined.Today, "Today", today, day, onDay)
-                            Quick(Icons.Outlined.Event, "Tomorrow", today.plusDays(1), day, onDay)
-                            Quick(Icons.Outlined.NextWeek, "Next week", today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), day, onDay)
-                            Quick(Icons.Outlined.Weekend, "Next weekend", today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)), day, onDay)
+                            Quick(Icons.Outlined.Today, "Today", today, day, onShortcut)
+                            Quick(Icons.Outlined.Event, "Tomorrow", today.plusDays(1), day, onShortcut)
+                            Quick(Icons.Outlined.NextWeek, "Next week", today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), day, onShortcut)
+                            Quick(Icons.Outlined.Weekend, "Next weekend", today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)), day, onShortcut)
                         }
                     }
-                    MonthPicker(today, dots, picked = day, onDay = onDay)
+                    MonthPicker(today, dots, picked = day, jump = jump, onDay = onDay)
                     Surface(shape = RoundedCornerShape(16.dp), color = Color.White, contentColor = AkColor.Ink) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PickRow(Icons.Outlined.Schedule, "Time", minutes?.let(::clock) ?: "All day", strong = minutes != null, modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onTime))

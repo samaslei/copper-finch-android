@@ -80,5 +80,5 @@ internal fun upcoming(items: List<WorkItem>, zone: ZoneId, now: Instant): List<U
 /** Two letters for a subject's shape: "IM" for Information Management, "DS" for DSA. */
 internal fun initials(name: String): String {
     val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-    return (if (words.size > 1) words.take(2).joinToString("") { it.take(1) } else words.firstOrNull().orEmpty().take(2)).uppercase()
+    return (if (words.size > 1) words.take(2).joinToString("") { it.take(1) } else words.firstOrNull().orEmpty().take(2)).uppercase().ifEmpty { "?" }
 }

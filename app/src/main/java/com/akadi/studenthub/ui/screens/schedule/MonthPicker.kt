@@ -76,10 +76,12 @@ internal fun MonthPicker(
     dots: Map<LocalDate, List<Kind>>,
     monday: LocalDate? = null,
     picked: LocalDate? = null,
+    /** Changing it brings the picked day's month back. */
+    jump: Int = 0,
     onDay: (LocalDate) -> Unit,
 ) {
     // a week over two months opens on the one most of it is in, and the month follows a swipe to another week
-    var month by remember(monday, picked) { mutableStateOf(YearMonth.from(monday?.plusDays(3) ?: picked ?: today)) }
+    var month by remember(monday, picked, jump) { mutableStateOf(YearMonth.from(monday?.plusDays(3) ?: picked ?: today)) }
     Surface(shape = RoundedCornerShape(26.dp), color = AkColor.SurfaceLow, contentColor = AkColor.Ink, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.components.rememberNow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudDone
@@ -106,7 +107,8 @@ fun HomeScreen(
     var allTerms by rememberSaveable { mutableIntStateOf(0) }
     val coach = LocalCoach.current
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    val now = rememberNow()
+    val today = now.atZone(zone).toLocalDate()
     val counted = term.gwa.gradedUnits.toInt()
     val units = term.gwa.totalUnits.toInt() - droppedUnits(term.subjects)
 
@@ -145,8 +147,8 @@ fun HomeScreen(
                     modifier = m.coachTarget(Target.Gwa),
                 )
             }
-            HomeCard.Streak -> StreakTile(focusStreak(state.focusSessions, zone, today, Instant.now()), onClick = onStartFocus, modifier = m)
-            HomeCard.Upcoming -> UpcomingCard(upcoming(state.workItems, zone, Instant.now()), zone, today, onClick = onOpenTasks, modifier = m)
+            HomeCard.Streak -> StreakTile(focusStreak(state.focusSessions, zone, today, now), onClick = onStartFocus, modifier = m)
+            HomeCard.Upcoming -> UpcomingCard(upcoming(state.workItems, zone, now), zone, today, onClick = onOpenTasks, modifier = m)
         }
     }
 
