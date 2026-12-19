@@ -1,6 +1,5 @@
 package com.akadi.studenthub.ui.screens.schedule
 
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
@@ -456,7 +455,7 @@ private val Kind.icon: ImageVector
         Kind.Todo -> Icons.Outlined.TaskAlt
     }
 
-/** Show only: several kinds can be on. Three share one row, four go two to a row. Hidden kinds wear a closed eye. */
+/** Show only: several kinds can be on. Icons only, so each button speaks its name. Hidden kinds wear a closed eye. */
 @Composable
 internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Exam, Kind.Todo, Kind.Assignment)) {
     val sfx = LocalSfx.current
@@ -472,18 +471,14 @@ internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds
             )
         }
     }
-    val one = kinds.size == 3
-    kinds.chunked(if (one) 3 else 2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(if (one) 4.dp else 8.dp)) {
-            row.forEach { k ->
-                val on = k.name in only
-                val hidden = only.isNotEmpty() && !on
-                // in one row a longer name gets a wider share; the 10 stands for the icon
-                FilterButton(k, on, hidden, Modifier.weight(if (one) 10f + k.plural.length else 1f)) {
-                    sfx(Sfx.Blip)
-                    val next = if (on) only - k.name else only + k.name
-                    onChange(if (next.size == kinds.size) emptyList() else next)
-                }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        kinds.forEach { k ->
+            val on = k.name in only
+            val hidden = only.isNotEmpty() && !on
+            FilterButton(k, on, hidden, Modifier.weight(1f)) {
+                sfx(Sfx.Blip)
+                val next = if (on) only - k.name else only + k.name
+                onChange(if (next.size == kinds.size) emptyList() else next)
             }
         }
     }
@@ -504,33 +499,23 @@ private fun FilterButton(kind: Kind, on: Boolean, hidden: Boolean, modifier: Mod
     val face = when { hidden -> Face.Closed; opening -> Face.Opening; else -> Face.Kind }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
-        contentColor = AkColor.Ink,
-        modifier = modifier.alpha(if (hidden) 0.5f else 1f).semantics {
+        shape = RoundedCornerShape(18.dp),
+        color = kind.color,
+        contentColor = kind.onColor,
+        border = if (on) BorderStroke(2.dp, kind.onColor) else null,
+        modifier = modifier.height(52.dp).alpha(if (hidden) 0.5f else 1f).semantics {
+            contentDescription = kind.plural
             stateDescription = when { on -> "Showing"; hidden -> "Hidden"; else -> "Shown" }
         },
     ) {
-        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            val tile = RoundedCornerShape(13.dp)
-            Box(Modifier.size(40.dp).background(kind.color, tile).then(if (on) Modifier.border(2.dp, kind.onColor, tile) else Modifier), contentAlignment = Alignment.Center) {
-                AnimatedContent(face, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.4f)) togetherWith fadeOut() }, label = "filterIcon") { f ->
-                    Icon(
-                        when (f) { Face.Closed -> Icons.Outlined.VisibilityOff; Face.Opening -> Icons.Outlined.Visibility; Face.Kind -> kind.icon },
-                        contentDescription = null,
-                        tint = kind.onColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+        Box(contentAlignment = Alignment.Center) {
+            AnimatedContent(face, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.4f)) togetherWith fadeOut() }, label = "filterIcon") { f ->
+                Icon(
+                    when (f) { Face.Closed -> Icons.Outlined.VisibilityOff; Face.Opening -> Icons.Outlined.Visibility; Face.Kind -> kind.icon },
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
             }
-            // shrinks to stay on one line with large text; "Assignments" is the longest
-            Text(
-                kind.plural,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
-            )
         }
     }
 }
