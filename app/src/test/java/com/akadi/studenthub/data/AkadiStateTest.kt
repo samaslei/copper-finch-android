@@ -52,11 +52,19 @@ class AkadiStateTest {
     }
 
     @Test
-    fun usingScoreGradesKeepsATermWithoutScores() {
-        vm.useScoreGrades("calc2", midterm = null, final = BigDecimal("1.75"))
+    fun scoresSetTheirOwnPeriodsGradeOnly() {
+        val scored = ScoreSheet(finals = ScoreTerm(listOf(ScoreCategory("All", 1.0, listOf(Assessment(82.0, 100.0))))))
+        vm.saveScores("calc2", scored)
         val calc = state().subject("calc2")!!
         org.junit.Assert.assertEquals(PeriodGrade.Value(BigDecimal("2.50")), calc.midterm)
         org.junit.Assert.assertEquals(PeriodGrade.Value(BigDecimal("1.75")), calc.final)
+        // removing the last score takes back the grade it gave, not the one typed in
+        vm.saveScores("calc2", ScoreSheet())
+        org.junit.Assert.assertEquals(PeriodGrade.Value(BigDecimal("2.50")), state().subject("calc2")!!.midterm)
+        org.junit.Assert.assertNull(state().subject("calc2")!!.final)
+        // an INC waits for its completion grade, whatever the scores say
+        vm.saveScores("phys", scored)
+        org.junit.Assert.assertEquals(PeriodGrade.Inc, state().subject("phys")!!.final)
     }
 
     @Test

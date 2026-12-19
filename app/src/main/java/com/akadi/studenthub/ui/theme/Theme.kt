@@ -83,6 +83,7 @@ val BodyFont: FontFamily = FontFamily(
     figtree(500),
     figtree(600),
     figtree(700),
+    figtree(800),
 )
 
 private fun display(size: Int, line: Float, tracking: Float = -0.02f) = TextStyle(

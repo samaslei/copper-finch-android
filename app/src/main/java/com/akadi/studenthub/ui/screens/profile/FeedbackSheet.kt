@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +46,7 @@ fun FeedbackSheet(onSend: suspend (FeedbackReport) -> Unit, onSent: () -> Unit, 
     var message by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var tried by rememberSaveable { mutableStateOf(false) }
-    var sending by rememberSaveable { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     var failure by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val report = FeedbackReport(reportUuid, bug, title, message, email)

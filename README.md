@@ -2,7 +2,7 @@
   <img src="docs/brand/akadi-icon.svg" width="96" alt="">
 </p>
 <p align="center">
-  <img src="docs/brand/akadi-wordmark.svg" width="320" alt="Akadi">
+  <img src="docs/brand/akadi-wordmark.svg" width="240" alt="Akadi">
 </p>
 <h3 align="center">Your grades, classes and deadlines, in one student app.</h3>
 <p align="center">
@@ -29,9 +29,9 @@
 
 ## What it does
 
-**Plan your grades.** Add each subject with its units, then enter and save its midterm and final grades as they come out. You can revise either grade later. Akadi works out your GWA for the term and across terms, and tells you the final grade you need to reach a target, or when it's out of reach. INC and dropped subjects are handled the way your school records them.
+**Plan your grades.** Add each subject with its units and record your quiz, lab and exam scores as they come out. Akadi works out your midterm and final grades from them, then your GWA for the term and across terms, and tells you the final grade you need to reach a target, or when it's out of reach. INC and dropped subjects are handled the way your school records them.
 
-**Keep your class schedule.** Add your classes once with their days, times and rooms. See them as Upcoming, Day or Week, and get a reminder before each class.
+**Keep your class schedule.** Add your classes once with their days, times and rooms. See them as Upcoming, Day or Week, swipe between weeks or jump from a month, and get a reminder before each class.
 
 **Stay ahead of what's due.** Track assignments, exams, quizzes and to-dos, including ones that run over several days. Tick them off as you go.
 
@@ -63,7 +63,7 @@ Each release lists the APK's SHA-256 checksum, so you can check the file you dow
 
 The Copper Finch team, for CSIT 105 at Visayas State University. The app icon and wordmark are by the team's artist.
 
-Found a problem? Send feedback from **Profile** in the app, or [open an issue](https://github.com/samaslei/copper-finch-android/issues).
+Found a problem? Send feedback from **Profile → Settings** in the app, or [open an issue](https://github.com/samaslei/copper-finch-android/issues).
 
 ---
 
@@ -78,7 +78,7 @@ Kotlin + Jetpack Compose, Material 3. Application ID and namespace `com.akadi.st
 | Item | Version | Notes |
 | --- | --- | --- |
 | Application ID / namespace | `com.akadi.studenthub` | Do not change; it is the Play identity |
-| `versionName` / `versionCode` | `ACN.01.0.006` / `10006` | Format from `copper-finch-specs/Deployment/git-guidelines.md` |
+| `versionName` / `versionCode` | `ACN.01.0.008` / `10008` | Format from `copper-finch-specs/Deployment/git-guidelines.md` |
 | `minSdk` | 26 (Android 8.0) | Same as the LT8 handout |
 | `targetSdk` | 37 | Handout says 36; see below |
 | `compileSdk` | 37.2 | Handout says 36; see below |
@@ -124,7 +124,7 @@ B3 mockup data. Release builds start empty.
 
 ### Sign-in
 
-Profile → **Sign in with email** uses Supabase Auth email one-time codes. A build needs the project URL
+Profile → **Sign in** and **Create account** use Supabase Auth email one-time codes. A build needs the project URL
 and its publishable key, passed as Gradle properties or environment variables (never committed):
 
 ```powershell
@@ -150,7 +150,7 @@ the guest's records back.
 Server changes ship first: run the schema migration in Supabase, deploy the API, then release the app.
 If the app is still newer than the server, sync doesn't fail. Records the server can't take yet (a table
 it doesn't have, or a column it refuses) wait on the phone, Profile says how many, and they back up in
-full once the server is updated. Profile → **Delete account…** deletes the account and
+full once the server is updated. Profile → Settings → **Delete account…** deletes the account and
 its backup through `POST /api/account/delete`, then clears the phone.
 
 ### Versioning

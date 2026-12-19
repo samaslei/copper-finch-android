@@ -43,12 +43,14 @@ class SupabaseAuth(
 ) {
     val configured get() = url.isNotEmpty() && key.isNotEmpty()
 
-    /** Emails a one-time code, creating the account on first use. */
-    /** [consent] becomes the new account's user metadata; Supabase ignores it for an existing account. */
+    /**
+     * Emails a one-time code. With [consent] a new email gets an account, and the consent becomes its
+     * user metadata (ignored for an existing account); without it, only an existing account gets a code.
+     */
     suspend fun sendCode(email: String, consent: JsonObject? = null) {
         call("otp", buildJsonObject {
             put("email", email)
-            put("create_user", true)
+            put("create_user", consent != null)
             if (consent != null) put("data", buildJsonObject { put("consent", consent) })
         })
     }
@@ -59,9 +61,9 @@ class SupabaseAuth(
     suspend fun refresh(refreshToken: String): AuthSession =
         session(call("token?grant_type=refresh_token", buildJsonObject { put("refresh_token", refreshToken) }))
 
-    /** Revokes the refresh token on the server. Best effort: the local session is cleared regardless. */
+    /** Ends this phone's session on the server, not the account's other phones. Best effort: the local session is cleared regardless. */
     suspend fun signOut(accessToken: String) {
-        runCatching { call("logout", JsonObject(emptyMap()), bearer = accessToken) }
+        runCatching { call("logout?scope=local", JsonObject(emptyMap()), bearer = accessToken) }
     }
 
     private suspend fun call(path: String, body: JsonObject, bearer: String? = null): JsonObject {
@@ -90,8 +92,9 @@ class SupabaseAuth(
         if (access == null || refresh == null || id == null) {
             throw AuthException("Sign-in failed. Try again.")
         }
-        val expiresAt = json["expires_at"]?.jsonPrimitive?.long
-            ?: (now() + (json["expires_in"]?.jsonPrimitive?.long ?: 3600))
+        // By this phone's clock, which may be off from the server's.
+        val expiresAt = json["expires_in"]?.jsonPrimitive?.long?.let { now() + it }
+            ?: json["expires_at"]?.jsonPrimitive?.long ?: (now() + 3600)
         return AuthSession(access, refresh, expiresAt, id, str(user, "email").orEmpty())
     }
 
@@ -107,6 +110,8 @@ class SupabaseAuth(
                     AuthException("You were signed out. Sign in again.", signedOut = true)
                 code == "email_address_invalid" || code == "validation_failed" ->
                     AuthException("Enter a valid email address.")
+                code == "otp_disabled" || code == "signup_disabled" || code == "user_not_found" ->
+                    AuthException("No Akadi account uses that email. Check it, or create an account.")
                 status >= 500 -> AuthException("The sign-in service is having trouble. Try again later.")
                 status == 400 || status == 401 || status == 403 ->
                     AuthException("That code is wrong or has expired. Check it or send a new one.")

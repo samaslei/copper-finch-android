@@ -119,12 +119,6 @@ internal enum class Part(val label: String, val range: String) {
     }
 }
 
-/** Monday to Friday, plus a weekend day only when something falls on it. */
-internal fun boardDays(monday: LocalDate, classes: List<ClassTime>, work: List<WorkItem>, zone: ZoneId): List<LocalDate> =
-    (0L..6L).map { monday.plusDays(it) }.filter { d ->
-        d.dayOfWeek < DayOfWeek.SATURDAY || classes.any { d.dayOfWeek in it.days } || work.any { it.covers(d, zone) }
-    }
-
 /** A block on the board covering columns [from]..[to] of its tile, on line [line]. */
 internal data class Block(val entry: Entry, val from: Int, val to: Int, val line: Int, val frameTo: Int = -1, val inset: Boolean = false)
 
@@ -241,6 +235,10 @@ internal fun fitLines(need: List<Int>, fit: (List<Int>) -> Boolean): List<Int> {
 
 /** Whole days until [day], for an exam's countdown pill. */
 internal fun daysUntil(day: LocalDate, today: LocalDate) = (day.toEpochDay() - today.toEpochDay()).toInt()
+
+/** Not done and late: an assignment once its time passes, anything else once its last day does. */
+internal fun WorkItem.overdue(now: Instant, zone: ZoneId): Boolean =
+    !done && if (kind == Kind.Assignment && dueAt != null) lastDueAt(zone)!!.isBefore(now) else lastDay(zone) < now.atZone(zone).toLocalDate()
 
 /** Still to come, or not done yet: past deadlines and to-dos stay until they're ticked. */
 internal fun WorkItem.upcoming(now: Instant, zone: ZoneId): Boolean = when {

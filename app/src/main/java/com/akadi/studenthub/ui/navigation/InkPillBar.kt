@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import com.akadi.studenthub.ui.components.OneLineText
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import kotlin.math.roundToInt
@@ -54,7 +56,7 @@ fun InkPillBar(selected: Destination?, onOpen: (Destination) -> Unit) {
     val glide = spring<Dp>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
     val x by animateDpAsState(with(density) { (spot?.first ?: 0).toDp() }, glide, label = "capsuleX")
     val w by animateDpAsState(with(density) { (spot?.second ?: 0).toDp() }, glide, label = "capsuleW")
-    Box(
+    BoxWithConstraints(
         Modifier
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
@@ -63,6 +65,8 @@ fun InkPillBar(selected: Destination?, onOpen: (Destination) -> Unit) {
             .background(AkColor.Inverse, CircleShape)
             .padding(6.dp),
     ) {
+        // On a narrow phone the tabs sit closer, so the last one isn't squeezed out.
+        val tight = maxWidth < 340.dp
         if (spot != null) Box(Modifier.offset(x = x).width(w).height(52.dp).background(AkColor.Primary, CircleShape))
         Row(
             Modifier.fillMaxWidth().selectableGroup(),
@@ -72,7 +76,8 @@ fun InkPillBar(selected: Destination?, onOpen: (Destination) -> Unit) {
             Destination.entries.forEach { dest ->
                 val on = dest == selected
                 Row(
-                    Modifier
+                    // the open tab takes what the others leave; its name shrinks before they do
+                    (if (on) Modifier.weight(1f, fill = false) else Modifier)
                         .height(52.dp)
                         .coachTarget(Target.tab(dest.route))
                         .clip(CircleShape)
@@ -81,13 +86,13 @@ fun InkPillBar(selected: Destination?, onOpen: (Destination) -> Unit) {
                         // The name is drawn only on the active tab, so the others carry it for screen readers.
                         .then(if (on) Modifier else Modifier.semantics { contentDescription = dest.label })
                         .animateContentSize(tween(300))
-                        .padding(horizontal = if (on) 18.dp else 14.dp),
+                        .padding(horizontal = if (on) (if (tight) 14.dp else 18.dp) else (if (tight) 12.dp else 14.dp)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(dest.icon, contentDescription = null, tint = if (on) AkColor.OnPrimary else AkColor.InverseMuted)
                     if (on) {
                         Spacer(Modifier.width(8.dp))
-                        Text(dest.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = AkColor.OnPrimary, maxLines = 1)
+                        OneLineText(dest.label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = AkColor.OnPrimary, modifier = Modifier.weight(1f, fill = false))
                     }
                 }
             }

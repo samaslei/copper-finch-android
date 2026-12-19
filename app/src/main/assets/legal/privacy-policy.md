@@ -1,19 +1,19 @@
 # Akadi Privacy Policy
 
-Version 2026-12-11 (draft). Applies to the Akadi: Student Hub app and its server.
+Version 2026-12-19 (draft). Applies to the Akadi: Student Hub app and its server.
 
 ## The short version
 
 - Without an account, everything you enter stays on your phone. Akadi receives nothing.
 - With an account, your records are backed up to Akadi's server so they sync, and your email is used to sign you in.
 - We don't sell your data, show ads, or track you.
-- You can delete your account and everything backed up with it from Profile at any time.
+- You can delete your account and everything backed up with it from Profile → Settings at any time.
 
 ## Who we are
 
-Akadi is made by Frans Andrew B. Vermeir, Visayas State University, Baybay City, Leyte ("we"). We decide how your personal data is used, which makes
+Akadi is made by Team Copper Finch, a student team at Visayas State University, Baybay City, Leyte ("we"). We decide how your personal data is used, which makes
 us the personal information controller under the Data Privacy Act of 2012 (RA 10173). Our Data Protection
-Officer is Frans Andrew B. Vermeir, reachable at VermeirfransAndrew@gmail.com.
+Officer is reachable at akadii.team@gmail.com.
 
 ## What we collect and why
 
@@ -53,11 +53,11 @@ Under the Data Privacy Act you can:
 - see a copy of your data
 - correct it (you can edit any record in the app)
 - object to processing or withdraw consent: sign out and delete your account
-- have it deleted: Profile → Delete account, or email us
+- have it deleted: Profile → Settings → Delete account, or email us
 - get it in a portable format
 - complain to the National Privacy Commission (privacy.gov.ph)
 
-To use a right we can't yet offer in the app, such as getting a copy of your data, email VermeirfransAndrew@gmail.com.
+To use a right we can't yet offer in the app, such as getting a copy of your data, email akadii.team@gmail.com.
 We reply within 15 working days.
 
 Withdrawing consent doesn't affect what was done before. You can always keep using Akadi without an account.
@@ -84,4 +84,4 @@ consent again.
 
 ## Contact
 
-VermeirfransAndrew@gmail.com · Visayas State University, Baybay City, Leyte
+akadii.team@gmail.com · Visayas State University, Baybay City, Leyte

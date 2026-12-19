@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.start
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.akadi.studenthub.ui.components.OutlinedButton
@@ -51,7 +54,7 @@ import com.akadi.studenthub.ui.theme.AkColor
 
 /** Things a student does that the tutorial waits for. Screens report them through [LocalCoach]. */
 enum class CoachEvent {
-    TermCreated, SubjectAdded, ClassSaved, DatesSaved, GradeSet, TargetPicked, DropAsked,
+    SubjectAdded, ClassSaved, TermChanged, GradeSet, TargetPicked, DropAsked,
     FinishAsked, ScopeChanged, WorkSaved, WorkTicked, FocusStarted, SettingChanged,
 }
 
@@ -68,12 +71,15 @@ object Target {
     const val AddSubject = "subject.add"
     const val SubjectForm = "subject.form"
     const val SubjectRow = "subject.row"
-    const val Midterm = "subject.midterm"
+    const val SubjectMenu = "subject.menu"
+    const val Scores = "subject.scores"
+    const val ScoreForm = "subject.scoreform"
     const val AimFor = "subject.aim"
     const val Drop = "subject.drop"
     const val Gwa = "home.gwa"
     const val AddToSchedule = "schedule.add"
     const val Views = "schedule.views"
+    const val ClassTab = "schedule.classtab"
     const val ClassForm = "schedule.class"
     const val WorkForm = "schedule.work"
     const val Tick = "schedule.tick"
@@ -89,10 +95,9 @@ private fun part(text: String, vararg targets: String) = CoachPart(text, targets
 private fun open(route: String, label: String) = part("Open $label", Target.tab(route))
 
 /**
- * One tutorial step: the student does it in the real app, and it's done when [event] happens.
- * [parts] are its checklist. [note] is anything worth knowing that isn't a thing to tap.
- * Steps that would change records (drop, finish) only ask the student to open the control and cancel.
- * [already] skips a step the student has clearly done before, for example on a replay.
+ * One tutorial step, shown on the guide's sample semester. Trying it ([event]) or tapping Next
+ * moves on, so no step ever waits on the student's own records. [parts] are its checklist;
+ * [note] is anything worth knowing that isn't a thing to tap.
  */
 data class CoachStep(
     val event: CoachEvent,
@@ -100,7 +105,6 @@ data class CoachStep(
     val parts: List<CoachPart>,
     val place: CoachPlace,
     val note: String = "",
-    val already: (AkadiState) -> Boolean = { false },
 )
 
 /** Reports a [CoachEvent]; a no-op outside the app, such as in previews and screen tests. */
@@ -108,78 +112,71 @@ val LocalCoach = staticCompositionLocalOf<(CoachEvent) -> Unit> { {} }
 
 val COACH_STEPS = listOf(
     CoachStep(
-        CoachEvent.TermCreated, "Start your semester",
+        CoachEvent.TermChanged, "Your semester",
         listOf(
-            part("Tap Start a semester", Target.StartTerm),
-            part("Pick the semester and school year, then Create", Target.TermForm),
+            open("subjects", "Subjects"),
+            part("Tap the semester next to the title", Target.TermChip),
+            part("Switch semesters, or add its dates", Target.TermDates),
         ),
-        CoachPlace.NewTerm, already = { it.currentOrNull != null },
+        CoachPlace.Subjects, note = "Dates are optional. They show your semester progress on Profile, and stop class reminders when it ends.",
     ),
     CoachStep(
         CoachEvent.SubjectAdded, "Add a subject",
         listOf(
+            open("subjects", "Subjects"),
             part("Tap Add subject", Target.AddSubject),
             part("Give it a name, code and units, then Add subject", Target.SubjectForm),
         ),
         CoachPlace.AddSubject, note = "Each subject gets its own shape and colour.",
-        already = { s -> s.currentOrNull?.subjects?.isNotEmpty() == true },
     ),
     CoachStep(
-        CoachEvent.ClassSaved, "Add its class times",
+        CoachEvent.ClassSaved, "Class times",
         listOf(
             open("schedule", "Schedule"),
             part("Tap +", Target.AddToSchedule),
-            part("On Class, pick its days and times, then Save", Target.ClassForm),
+            part("Switch to Class", Target.ClassTab),
+            part("Pick its days and times, then Save", Target.ClassForm),
         ),
         CoachPlace.Tasks, note = "Akadi reminds you before each class.",
-        already = { it.classTimes.isNotEmpty() },
     ),
     CoachStep(
-        CoachEvent.DatesSaved, "Set your semester's dates",
-        listOf(
-            open("subjects", "Subjects"),
-            part("Tap the semester next to the title", Target.TermChip),
-            part("Tap Add semester dates, pick a start and an end, then Save dates", Target.TermDates),
-        ),
-        CoachPlace.Subjects, note = "Both are optional.",
-        already = { s -> s.currentOrNull?.let { it.startsOn != null || it.endsOn != null } == true },
-    ),
-    CoachStep(
-        CoachEvent.GradeSet, "Enter a grade",
+        CoachEvent.GradeSet, "Enter your scores",
         listOf(
             open("subjects", "Subjects"),
             part("Open a subject", Target.SubjectRow),
-            part("Tap Midterm grade and pick a grade", Target.Midterm),
+            part("Scroll down and tap Open score tracker", Target.Scores),
+            part("Add a score, like 45 out of 50, then Done", Target.ScoreForm),
         ),
         CoachPlace.Subject,
-        note = "1.00 is best and 3.00 passes. INC stays out of your GWA until you record the completion grade.",
-        already = { s -> s.currentOrNull?.subjects?.any { it.midterm != null } == true },
+        note = "Akadi works out your grade from them. Only have the grade, or an INC? Use Set grade or INC in the subject's settings.",
     ),
     CoachStep(
         CoachEvent.TargetPicked, "Plan your final",
         listOf(
             open("subjects", "Subjects"),
-            part("Open a subject with only a midterm", Target.SubjectRow),
-            part("Pick a grade under Aim for", Target.AimFor),
+            part("Open Calculus II, which has only a midterm", Target.SubjectRow),
+            part("Tap the settings button at the top", Target.SubjectMenu),
+            part("Tap Aim for and pick a grade", Target.AimFor),
         ),
-        CoachPlace.MidtermOnlySubject, note = "Akadi shows the final-term grade you need, or says it's out of reach.",
+        CoachPlace.MidtermOnlySubject, note = "Akadi shows the final grade you need, or says it's out of reach.",
     ),
     CoachStep(
         CoachEvent.DropAsked, "Dropping a subject",
         listOf(
             open("subjects", "Subjects"),
             part("Open a subject", Target.SubjectRow),
-            part("Scroll down, tap Drop subject, then Keep it", Target.Drop),
+            part("Tap the settings button at the top", Target.SubjectMenu),
+            part("Tap Drop subject", Target.Drop),
         ),
-        CoachPlace.Subject, note = "A dropped subject is left out of your GWA.",
+        CoachPlace.Subject, note = "A dropped subject is left out of your GWA. Go ahead and try it: this is only the sample.",
     ),
     CoachStep(
         CoachEvent.FinishAsked, "Finishing a semester",
         listOf(
             open("subjects", "Subjects"),
-            part("Scroll down, tap Finish this semester, then Not yet", Target.FinishTerm),
+            part("Scroll down and tap Finish this semester", Target.FinishTerm),
         ),
-        CoachPlace.Subjects, note = "Finishing locks its grades.",
+        CoachPlace.Subjects, note = "Finishing moves a semester to the archive and locks its grades. It's off for the sample, so tap Not yet.",
     ),
     CoachStep(
         CoachEvent.ScopeChanged, "See your GWA",
@@ -187,23 +184,23 @@ val COACH_STEPS = listOf(
             open("home", "Home"),
             part("Tap the GWA card", Target.Gwa),
         ),
-        CoachPlace.Home, note = "It switches between this term and all terms.",
+        CoachPlace.Home, note = "It switches between this semester and all semesters.",
     ),
     CoachStep(
         CoachEvent.WorkSaved, "Add something due",
         listOf(
             open("schedule", "Schedule"),
             part("Tap +", Target.AddToSchedule),
-            part("Pick Assignment, Exam or To-do, name it, set its date, then Save", Target.WorkForm),
+            part("Pick To-do, Assignment or Exam, name it, set its date, then Save", Target.WorkForm),
         ),
         CoachPlace.Tasks, note = "A time and a subject are optional.",
-        already = { it.workItems.isNotEmpty() },
     ),
     CoachStep(
         CoachEvent.WorkTicked, "Tick it off",
         listOf(
             open("schedule", "Schedule"),
-            part("On Upcoming, tick an item", Target.Views, Target.Tick),
+            part("Switch to Upcoming", Target.Views),
+            part("Tick an item", Target.Tick),
         ),
         CoachPlace.Tasks, note = "Tap again to undo. Exams and quizzes unlock once they start.",
     ),
@@ -214,7 +211,6 @@ val COACH_STEPS = listOf(
             part("Pick Pomodoro or Stopwatch, then start", Target.FocusSetup),
         ),
         CoachPlace.Focus, note = "Link a subject if you like. Pause or end it any time.",
-        already = { it.focusSessions.isNotEmpty() },
     ),
     CoachStep(
         CoachEvent.SettingChanged, "Make it yours",
@@ -222,21 +218,14 @@ val COACH_STEPS = listOf(
             open("profile", "Profile"),
             part("Change the default midterm and final weights", Target.Weights),
         ),
-        CoachPlace.Profile, note = "Profile is also where you sign in to back up, send feedback, and replay this guide.",
+        CoachPlace.Profile, note = "Profile is also where you sign in to back up. Its settings button has sounds, text size, feedback and this guide. These are your own, not the sample's.",
     ),
 )
 
-/** The step to show from [index] on: steps the records already show as done are skipped. Returns the size when finished. */
-fun nextCoachStep(index: Int, state: AkadiState?, steps: List<CoachStep> = COACH_STEPS): Int {
-    var i = index
-    while (i < steps.size && state != null && steps[i].already(state)) i++
-    return i
-}
-
 @Composable
-fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Column(
-        modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp),
+        modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -247,8 +236,9 @@ fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
         Text("Welcome to Akadi", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.size(8.dp))
         Text(
-            "Learn it by doing it. A short guide walks you through setting up your semester, grades, tasks and focus timer, " +
-                "one step at a time, in the app itself. Grades here are planning estimates, not your official record.",
+            "A short guide shows you around with a sample semester: grades, classes, things due and the focus timer, " +
+                "one step at a time. Try anything, or just tap Next. The sample is removed when the guide ends. " +
+                "Grades here are planning estimates, not your official record.",
             style = MaterialTheme.typography.bodyLarge,
             color = AkColor.Muted,
             textAlign = TextAlign.Center,
@@ -256,10 +246,11 @@ fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
         Spacer(Modifier.size(24.dp))
         Button(
             onClick = onStart,
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
         ) { Text("Start the guide", style = MaterialTheme.typography.labelLarge) }
-        TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = onSkip, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
             Text("Skip, I'll explore", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
         }
     }
@@ -274,7 +265,7 @@ fun CoachCard(
     index: Int,
     part: Int,
     onShowMe: () -> Unit,
-    onSkipStep: () -> Unit,
+    onNext: () -> Unit,
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
     steps: List<CoachStep> = COACH_STEPS,
@@ -299,21 +290,27 @@ fun CoachCard(
                 }
             }
             if (open) {
-                Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // With large text the list scrolls, so the buttons below always fit.
+                val most = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.4f).toDp() }
+                Column(Modifier.padding(end = 8.dp).heightIn(max = most).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     step.parts.forEachIndexed { i, p -> CheckRow(i, p.text, done = i < part, now = i == part) }
                     if (step.note.isNotEmpty()) Text(step.note, style = MaterialTheme.typography.bodySmall, color = AkColor.InverseMuted)
+                    Text("Sample semester · removed when the guide ends", style = MaterialTheme.typography.labelSmall, color = AkColor.PrimaryLight)
                 }
-                Row {
-                    TextButton(onClick = onShowMe, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Show me", color = AkColor.PrimaryLight, style = MaterialTheme.typography.labelLarge)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row {
+                        TextButton(onClick = onShowMe, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Show me", color = AkColor.PrimaryLight, style = MaterialTheme.typography.labelLarge)
+                        }
+                        TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("End guide", color = AkColor.OnInverse, style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                    TextButton(onClick = onSkipStep, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Skip step", color = AkColor.OnInverse, style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("End guide", color = AkColor.OnInverse, style = MaterialTheme.typography.labelLarge)
-                    }
+                    Button(
+                        onClick = onNext,
+                        modifier = Modifier.padding(end = 4.dp).heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
+                    ) { Text(if (index == steps.lastIndex) "Finish" else "Next", style = MaterialTheme.typography.labelLarge) }
                 }
             }
         }
@@ -352,7 +349,7 @@ private fun CheckRow(i: Int, text: String, done: Boolean, now: Boolean) {
  * action: the NPC's deceptive-design advisory forbids making refusal harder to find.
  */
 @Composable
-fun CoachAccount(configured: Boolean, onCreate: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
+fun CoachAccount(configured: Boolean, onCreate: () -> Unit, onSignIn: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
@@ -379,14 +376,17 @@ fun CoachAccount(configured: Boolean, onCreate: () -> Unit, onNotNow: () -> Unit
                 colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
             ) { Text("Create my account", style = MaterialTheme.typography.labelLarge) }
             Spacer(Modifier.size(12.dp))
+            OutlinedButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("I already have one", style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.size(12.dp))
         } else {
             Text("Accounts aren't set up in this build yet.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, textAlign = TextAlign.Center)
             Spacer(Modifier.size(12.dp))
         }
-        OutlinedButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(if (configured) "Not now" else "Finish", style = MaterialTheme.typography.labelLarge)
+        TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(if (configured) "Not now" else "Finish", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
         }
-        Spacer(Modifier.size(12.dp))
-        Text("You can create one later in Profile.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        Text("You can do this later in Profile.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
     }
 }

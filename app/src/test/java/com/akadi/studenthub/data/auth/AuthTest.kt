@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data.auth
 
+import kotlinx.coroutines.runBlocking
 import com.akadi.studenthub.ui.screens.profile.validCode
 import com.akadi.studenthub.ui.screens.profile.validEmail
 import kotlinx.coroutines.test.runTest
@@ -46,12 +47,19 @@ class AuthTest {
     @Test
     fun sendCodePostsEmailWithPublishableKeyOnly() = runTest {
         val http = FakeHttp(200 to "{}")
-        auth(http).sendCode("sam@example.com")
+        auth(http).sendCode("sam@example.com", kotlinx.serialization.json.JsonObject(emptyMap()))
         val (url, headers, body) = http.calls.single()
         assertEquals("$URL/auth/v1/otp", url)
         assertEquals("sb_publishable_x", headers["apikey"])
         assertNull(headers["Authorization"])
         assertTrue(body.contains("\"email\":\"sam@example.com\"") && body.contains("\"create_user\":true"))
+    }
+
+    @Test
+    fun signingInNeverCreatesAnAccount() = runTest {
+        val http = FakeHttp(422 to """{"error_code":"otp_disabled","msg":"Signups not allowed for otp"}""")
+        assertTrue(message { auth(http).sendCode("new@example.com") }.startsWith("No Akadi account uses that email"))
+        assertTrue(http.calls.single().third.contains("\"create_user\":false"))
     }
 
     @Test
@@ -63,8 +71,8 @@ class AuthTest {
     }
 
     @Test
-    fun expiresInIsUsedWhenExpiresAtIsMissing() = runTest {
-        val body = """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"$USER"}}"""
+    fun expiryFollowsThisPhonesClock() = runTest {
+        val body = """{"access_token":"a","refresh_token":"r","expires_in":3600,"expires_at":99,"user":{"id":"$USER"}}"""
         assertEquals(4_600L, auth(FakeHttp(200 to body), now = 1_000).verify("e@x.co", "123456").expiresAt)
     }
 
@@ -114,6 +122,30 @@ class AuthTest {
         message { account.accessToken() }
         assertNull(account.session)
         assertNull(store.saved)
+        assertTrue("the app can say why", account.ended)
+    }
+
+    @Test
+    fun aRejectedTokenIsRefreshedThoughItLooksFresh() = runTest {
+        val http = FakeHttp(200 to sessionJson("access-2", 9_999))
+        val account = Account(auth(http), MemoryStore(AuthSession("a", "r", 9_999, USER, "e@x.co"))) { 1_000 }
+        assertEquals("a", account.accessToken())
+        assertEquals("access-2", account.accessToken(rejected = "a"))
+    }
+
+    @Test
+    fun signingOutDuringARefreshStaysSignedOut() = runTest {
+        val store = MemoryStore(AuthSession("a", "r", 900, USER, "e@x.co"))
+        lateinit var account: Account
+        val http = Http { _, url, _, _ ->
+            if ("refresh_token" in url) runBlocking { account.signOut() }
+            200 to sessionJson("access-2", 9_999)
+        }
+        account = Account(auth(http), store) { 1_000 }
+        assertNull(account.accessToken())
+        assertNull(account.session)
+        assertNull(store.saved)
+        assertFalse(account.ended)
     }
 
     @Test

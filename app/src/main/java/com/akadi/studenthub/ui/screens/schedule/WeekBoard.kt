@@ -1,5 +1,16 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.components.OneLineText
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import com.akadi.studenthub.ui.components.slideInFrom
+import kotlin.math.abs
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -124,15 +135,18 @@ internal fun WeekBoard(
     zone: ZoneId,
     viewBottom: Float,
     scroll: ScrollState,
+    /** The month is open above the board, so it keeps its size and is pushed down instead of refitting. */
+    pushedDown: Boolean,
+    onWeek: (Int) -> Unit,
     onDay: (LocalDate) -> Unit,
     onOpen: (SheetRequest) -> Unit,
     onMore: () -> Unit,
 ) {
     val today = now.atZone(zone).toLocalDate()
     val nowMinute = now.atZone(zone).toLocalTime().let { it.hour * 60 + it.minute }
-    val days = boardDays(monday, classes, state.workItems, zone)
+    val days = (0L..6L).map(monday::plusDays)
     var only by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val shows = { k: Kind -> k == Kind.Exam || only.isEmpty() || k.name in only }
+    val shows = { k: Kind -> only.isEmpty() || k.name in only }
     val perDay = days.associateWith { dayEntries(classes, state.workItems, it, zone) }
     // Only things with a time sit on the board; all-day items live in Day and Upcoming.
     val rows = Part.entries.map { part -> days.map { d -> perDay.getValue(d).filter { it.start != null && Part.of(it.start) == part } } }
@@ -166,11 +180,20 @@ internal fun WeekBoard(
 
     // Blocks pack 3dp apart like the approved demo. Each is a full column wide and about 33dp tall,
     // so Material's 48dp touch padding (which left a dead band under every block) is turned off here.
+    // The days scroll sideways together, past the fixed times of day: five fill the width, with the
+    // edge of Saturday showing that there is more.
+    val sideways = rememberScrollState()
+    LaunchedEffect(monday) { sideways.scrollTo(if (today in days.drop(5)) Int.MAX_VALUE else 0) }
+    val swipe = rememberWeekSwipe(onWeek)
+    val weekIndex = Math.floorDiv(monday.toEpochDay(), 7L).toInt()
+    val lane = Modifier.horizontalScroll(sideways).slideInFrom(weekIndex)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Column(Modifier.onGloballyPositioned { top = it.positionInRoot().y + scroll.value }, verticalArrangement = Arrangement.spacedBy(Gap)) {
+        BoxWithConstraints {
+        val dayWidth = (maxWidth - LabelWidth - Gap * 6) / DaysInView * density.fontScale.coerceIn(1f, 1.6f)
+        Column(Modifier.onGloballyPositioned { if (!pushedDown || top.isNaN()) top = it.positionInRoot().y + scroll.value }.nestedScroll(swipe), verticalArrangement = Arrangement.spacedBy(Gap)) {
             Row(Modifier.onSizeChanged { headerPx = it.height }, horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 Box(Modifier.width(LabelWidth))
-                days.forEach { d ->
+                Row(Modifier.weight(1f).then(lane), horizontalArrangement = Arrangement.spacedBy(Gap)) { days.forEach { d ->
                     val on = d == today
                     // Same tile as the board's cells, 40dp tall as in the approved demo.
                     Surface(
@@ -178,7 +201,7 @@ internal fun WeekBoard(
                         shape = RoundedCornerShape(16.dp),
                         color = if (on) AkColor.Inverse else TileColor,
                         border = if (on) null else BorderStroke(1.dp, TileEdge),
-                        modifier = Modifier.weight(1f).semantics {
+                        modifier = Modifier.width(dayWidth).semantics {
                             contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + d.format(MONTH_DAY) + (if (on) ", today" else "") + ". Open the day."
                         },
                     ) {
@@ -187,7 +210,7 @@ internal fun WeekBoard(
                             Text("${d.dayOfMonth}", fontFamily = DisplayFont, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = if (on) AkColor.OnInverse else AkColor.Ink)
                         }
                     }
-                }
+                } }
             }
             Part.entries.forEachIndexed { i, part ->
                 // a cut row keeps its last line for "+N more"
@@ -214,17 +237,51 @@ internal fun WeekBoard(
                             measurePolicy = Sideways,
                         )
                     }
-                    tiles.forEach { tile ->
+                    Row(Modifier.weight(1f).fillMaxHeight().then(lane), horizontalArrangement = Arrangement.spacedBy(Gap)) { tiles.forEach { tile ->
                         TileView(
                             tile, today, nowMinute, shows, classes, state,
                             minHeight = if (roomy) (base[part.ordinal] + share).dp else 56.dp,
                             onOpen = onOpen, onMore = onMore,
-                            modifier = Modifier.weight(tile.days.size.toFloat()).fillMaxHeight(),
+                            modifier = Modifier.width(dayWidth * tile.days.size + Gap * (tile.days.size - 1)).fillMaxHeight(),
                         )
-                    }
+                    } }
                 }
             }
             Column(Modifier.onSizeChanged { filtersPx = it.height }) { Filters(only, onChange = { only = it }) }
+        }
+        }
+    }
+}
+
+/** Five days and a sliver of the next; fewer, wider ones with large text. */
+private const val DaysInView = 5.12f
+
+/**
+ * Swiping past the first or last day calls [onWeek] with -1 or 1. Only a swipe that starts at that
+ * edge counts, so scrolling over to the weekend never runs on into the next week.
+ */
+@Composable
+private fun rememberWeekSwipe(onWeek: (Int) -> Unit): NestedScrollConnection {
+    val go by rememberUpdatedState(onWeek)
+    val enough = with(LocalDensity.current) { 48.dp.toPx() }
+    return remember(enough) {
+        object : NestedScrollConnection {
+            var pull = 0f
+            var scrolled = false
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (consumed.x != 0f) scrolled = true
+                    pull += available.x
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!scrolled && abs(pull) >= enough) go(if (pull > 0) -1 else 1)
+                pull = 0f
+                scrolled = false
+                return Velocity.Zero
+            }
         }
     }
 }
@@ -399,11 +456,12 @@ private val Kind.icon: ImageVector
         Kind.Todo -> Icons.Outlined.TaskAlt
     }
 
-/** Show only: several kinds can be on (on Week, exams always show). Hidden kinds wear a closed eye. */
+/** Show only: several kinds can be on. Icons only, so each button speaks its name. Hidden kinds wear a closed eye. */
 @Composable
-internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Assignment, Kind.Todo)) {
+internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Exam, Kind.Todo, Kind.Assignment)) {
     val sfx = LocalSfx.current
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    // as tall as Show all, so the board above keeps its size when that appears
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Show only", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, modifier = Modifier.weight(1f).semantics { heading() })
         if (only.isNotEmpty()) {
             Text(
@@ -440,27 +498,29 @@ private fun FilterButton(kind: Kind, on: Boolean, hidden: Boolean, modifier: Mod
         wasHidden = hidden
     }
     val face = when { hidden -> Face.Closed; opening -> Face.Opening; else -> Face.Kind }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         color = kind.color,
         contentColor = kind.onColor,
         border = if (on) BorderStroke(2.dp, kind.onColor) else null,
-        modifier = modifier.alpha(if (hidden) 0.5f else 1f).semantics {
+        modifier = Modifier.fillMaxWidth().height(48.dp).alpha(if (hidden) 0.5f else 1f).semantics {
+            contentDescription = kind.plural
             stateDescription = when { on -> "Showing"; hidden -> "Hidden"; else -> "Shown" }
         },
     ) {
-        Column(Modifier.heightIn(min = 76.dp).padding(top = 12.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(34.dp).background(Color.White.copy(alpha = 0.55f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                AnimatedContent(face, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.4f)) togetherWith fadeOut() }, label = "filterIcon") { f ->
-                    Icon(
-                        when (f) { Face.Closed -> Icons.Outlined.VisibilityOff; Face.Opening -> Icons.Outlined.Visibility; Face.Kind -> kind.icon },
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+        Box(contentAlignment = Alignment.Center) {
+            AnimatedContent(face, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.4f)) togetherWith fadeOut() }, label = "filterIcon") { f ->
+                Icon(
+                    when (f) { Face.Closed -> Icons.Outlined.VisibilityOff; Face.Opening -> Icons.Outlined.Visibility; Face.Kind -> kind.icon },
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
             }
-            Text(kind.plural, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
+    }
+    // The button already says its name to a screen reader.
+    OneLineText(kind.plural, MaterialTheme.typography.titleLarge.copy(fontSize = 13.sp), Modifier.clearAndSetSemantics {}, color = AkColor.Muted)
     }
 }

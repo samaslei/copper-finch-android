@@ -1,5 +1,15 @@
 package com.akadi.studenthub.ui.components
 
+import kotlinx.coroutines.delay
+import java.time.Instant
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Arrangement
 
 import androidx.compose.foundation.layout.Row
@@ -93,19 +103,10 @@ fun MorphChip(
     }
 }
 
-/** Small read-only tag such as a course code or unit count. */
+/** Text that stays on one line, shrinking to fit the width it is given. */
 @Composable
-fun MetaTag(text: String, modifier: Modifier = Modifier) {
-    if (text.isBlank()) return
-    Text(
-        text,
-        modifier = modifier
-            .background(AkColor.Surface, RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = AkColor.Muted,
-    )
-}
+fun OneLineText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) =
+    Text(text, modifier, color, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize), style = style, maxLines = 1, softWrap = false)
 
 /** Tonal card used for sections; big radius per B3. */
 @Composable
@@ -140,4 +141,20 @@ fun AkFab(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modif
         shape = RoundedCornerShape(20.dp),
         modifier = modifier.semantics { contentDescription = label },
     )
+}
+
+/** The time, kept within half a minute while the screen is in front and right as soon as it comes back. */
+@Composable
+internal fun rememberNow(): Instant {
+    var now by remember { mutableStateOf(Instant.now()) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = Instant.now()
+                delay(30_000)
+            }
+        }
+    }
+    return now
 }

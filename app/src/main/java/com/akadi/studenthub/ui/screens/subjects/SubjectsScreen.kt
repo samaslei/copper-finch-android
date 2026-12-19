@@ -1,7 +1,9 @@
 package com.akadi.studenthub.ui.screens.subjects
 
+import com.akadi.studenthub.ui.shapes.withText
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
@@ -88,9 +90,13 @@ fun SubjectsScreen(
     onFinishTerm: (String) -> Unit,
     onSetDates: (String, LocalDate?, LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
+    /** False during the guide, so the sample semester can't be archived. */
+    canFinish: Boolean = true,
+    /** True once the guide is past choosing a semester, as its later steps need the current one. */
+    onlyCurrent: Boolean = false,
 ) {
     var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
-    val term = state.terms.firstOrNull { it.id == viewingId } ?: state.currentOrNull ?: state.terms.first()
+    val term = state.terms.firstOrNull { it.id == viewingId && !onlyCurrent } ?: state.currentOrNull ?: state.terms.first()
     var sheet by rememberSaveable { mutableStateOf(TermSheet.None) }
     var showDropped by rememberSaveable { mutableStateOf(false) }
     val dropped = term.subjects.filter { it.dropped }
@@ -112,12 +118,12 @@ fun SubjectsScreen(
                 Surface(
                     onClick = { sheet = TermSheet.Terms },
                     shape = RoundedCornerShape(50),
-                    color = AkColor.Surface,
+                    color = Color.Transparent,
                     contentColor = AkColor.OnPrimaryContainer,
                     modifier = Modifier.coachTarget(Target.TermChip).semantics { contentDescription = "${term.label}. Change semester" },
                 ) {
                     Row(
-                        Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp),
+                        Modifier.heightIn(min = 48.dp).padding(start = 12.dp, end = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -148,14 +154,15 @@ fun SubjectsScreen(
         }
         if (!term.archived) {
             item {
-                Button(
-                    onClick = onAddSubject,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 4.dp).coachTarget(Target.AddSubject),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text("Add subject", style = MaterialTheme.typography.labelLarge)
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                    Button(
+                        onClick = onAddSubject,
+                        modifier = Modifier.heightIn(min = 52.dp).coachTarget(Target.AddSubject),
+                        colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Text("Add subject", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -208,11 +215,12 @@ fun SubjectsScreen(
                     Icon(Icons.Outlined.DateRange, contentDescription = null, tint = AkColor.Primary)
                     Column(Modifier.weight(1f)) {
                         Text(if (dates == null) "Add semester dates" else "${term.label} dates", style = MaterialTheme.typography.titleSmall)
-                        Text(dates ?: "Optional. They show where you are in the term.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+                        Text(dates ?: "Optional. They show your progress on Profile.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                     }
                 }
             }
-            TextButton(onClick = { sheet = TermSheet.None; onNewTerm() }, modifier = Modifier.heightIn(min = 48.dp)) {
+            // an empty new semester would leave the guide with nothing to point at
+            if (canFinish) TextButton(onClick = { sheet = TermSheet.None; onNewTerm() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Start a new semester", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
             }
         }
@@ -222,12 +230,18 @@ fun SubjectsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = AkColor.Muted,
             )
+            if (!canFinish) Text(
+                "Archiving is off in the guide's sample. You can finish your own semesters once the guide ends.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AkColor.Primary,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { sheet = TermSheet.None }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     Text("Not yet", style = MaterialTheme.typography.labelLarge)
                 }
                 Button(
                     onClick = { sheet = TermSheet.None; onFinishTerm(term.id) },
+                    enabled = canFinish,
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AkColor.Inverse, contentColor = AkColor.OnInverse),
                 ) { Text("Archive", style = MaterialTheme.typography.labelLarge) }
@@ -246,7 +260,7 @@ private enum class TermSheet { None, Terms, Finish, Dates }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
+internal fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
     // Epoch days survive rotation; null means not set.
     var start by rememberSaveable { mutableStateOf(term.startsOn?.toEpochDay()) }
     var end by rememberSaveable { mutableStateOf(term.endsOn?.toEpochDay()) }
@@ -286,7 +300,7 @@ private fun TermDatesSheet(term: Term, onSave: (LocalDate?, LocalDate?) -> Unit,
             Text(error, style = MaterialTheme.typography.bodyMedium, color = AkColor.Error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         Text(
-            "Optional. They help you see where you are in the semester.",
+            "Optional. They show your semester progress on Profile.",
             style = MaterialTheme.typography.bodyMedium,
             color = AkColor.Muted,
         )
@@ -336,7 +350,7 @@ internal fun LockedBanner(modifier: Modifier = Modifier) {
 }
 
 /**
- * A soft card holding one group of subjects as white rows. With [onToggle] the header is a
+ * One group of subjects as white rows under its title. With [onToggle] the header is a
  * button that shows or hides the rows (the Dropped group).
  */
 @Composable
@@ -347,33 +361,31 @@ private fun SubjectGroup(
     onToggle: (() -> Unit)? = null,
     rows: @Composable () -> Unit,
 ) {
-    Surface(shape = RoundedCornerShape(26.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val header = Modifier.fillMaxWidth().heightIn(min = 48.dp).let {
-                if (onToggle == null) {
-                    it.semantics { heading() }
-                } else {
-                    it.clickable(onClickLabel = if (expanded) "Hide" else "Show", role = Role.Button, onClick = onToggle)
-                        .semantics { stateDescription = if (expanded) "Shown" else "Hidden" }
-                }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val header = Modifier.fillMaxWidth().heightIn(min = 48.dp).let {
+            if (onToggle == null) {
+                it.semantics { heading() }
+            } else {
+                it.clickable(onClickLabel = if (expanded) "Hide" else "Show", role = Role.Button, onClick = onToggle)
+                    .semantics { stateDescription = if (expanded) "Shown" else "Hidden" }
             }
-            Row(header.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Text(
-                    if (onToggle == null) "$count" else "$count · ${if (expanded) "Hide" else "Show"}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = AkColor.Muted,
-                )
-                if (onToggle != null) {
-                    Icon(
-                        if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = AkColor.Muted,
-                    )
-                }
-            }
-            rows()
         }
+        Row(header.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(
+                if (onToggle == null) "$count" else "$count · ${if (expanded) "Hide" else "Show"}",
+                style = MaterialTheme.typography.labelLarge,
+                color = AkColor.Muted,
+            )
+            if (onToggle != null) {
+                Icon(
+                    if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = AkColor.Muted,
+                )
+            }
+        }
+        rows()
     }
 }
 
@@ -407,11 +419,11 @@ private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ShapeBadge(subject.shape, 46.dp) {
+            ShapeBadge(subject.shape, 46.dp.withText()) {
                 Text(badge, style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
             }
             Column(Modifier.weight(1f)) {
-                Text(subject.name, style = MaterialTheme.typography.titleSmall)
+                Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Text(caption(subject), style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                 Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
             }

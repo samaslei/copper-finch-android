@@ -56,6 +56,8 @@ import com.akadi.studenthub.data.roundPercent
 import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.components.SectionCard
 import com.akadi.studenthub.ui.components.gradeText
+import com.akadi.studenthub.ui.screens.start.Target
+import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.theme.AkColor
 import java.math.BigDecimal
 
@@ -67,20 +69,20 @@ internal fun percentText(p: Double?): String = p?.let { "${roundPercent(it).toPl
 internal fun ScoreSheet.resultText(percent: Double?): String =
     percent?.let { "${percentText(it)} · ${grade(it)!!.gradeText()}" } ?: "—"
 
-private enum class ScoreTab(val label: String) { Midterm("Midterm"), Finals("Finals"), Scale("Grade scale") }
+private enum class ScoreTab(val label: String) { Midterm("Midterm"), Finals("Finals"), Scale("Permutation") }
 
 /** Which category dialog is open: [index] -1 adds a new one. */
 private data class CategoryEdit(val period: ScorePeriod, val index: Int)
 
 @Composable
-internal fun ScoreTrackerSheet(subjectName: String, sheet: ScoreSheet, onChange: (ScoreSheet) -> Unit, onDismiss: () -> Unit) {
+internal fun ScoreTrackerSheet(subjectName: String, sheet: ScoreSheet, defaultScale: GradeScale, onChange: (ScoreSheet) -> Unit, onDismiss: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(ScoreTab.Midterm) }
     var category by remember { mutableStateOf<CategoryEdit?>(null) }
     var editScale by remember { mutableStateOf(false) }
     var editWeights by remember { mutableStateOf(false) }
 
     AkSheet("Scores · $subjectName", onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.coachTarget(Target.ScoreForm), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ScoreTab.entries.forEach { t ->
                 MorphChip(t.label, selected = t == tab, onClick = { tab = t }, modifier = Modifier.weight(1f))
             }
@@ -96,7 +98,7 @@ internal fun ScoreTrackerSheet(subjectName: String, sheet: ScoreSheet, onChange:
                     onEdit = { category = CategoryEdit(period, it) },
                 )
             }
-            ScoreTab.Scale -> ScaleView(sheet, onWeights = { editWeights = true }, onEdit = { editScale = true }, onReset = { onChange(sheet.copy(scale = GradeScale.DEFAULT)) })
+            ScoreTab.Scale -> ScaleView(sheet, defaultScale, onWeights = { editWeights = true }, onEdit = { editScale = true }, onReset = { onChange(sheet.copy(scale = defaultScale)) })
         }
         Button(
             onClick = onDismiss,
@@ -121,7 +123,7 @@ internal fun ScoreTrackerSheet(subjectName: String, sheet: ScoreSheet, onChange:
             onDismiss = { category = null },
         )
     }
-    if (editScale) ScaleDialog(sheet.scale, onSave = { onChange(sheet.copy(scale = it)); editScale = false }, onDismiss = { editScale = false })
+    if (editScale) ScaleDialog(sheet.scale, "For $subjectName only. New subjects start from your default in Profile.", onSave = { onChange(sheet.copy(scale = it)); editScale = false }, onDismiss = { editScale = false })
     if (editWeights) {
         WeightsDialog(
             midterm = sheet.midtermWeight,
@@ -230,7 +232,7 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 }
 
 @Composable
-private fun ScaleView(sheet: ScoreSheet, onWeights: () -> Unit, onEdit: () -> Unit, onReset: () -> Unit) {
+private fun ScaleView(sheet: ScoreSheet, defaultScale: GradeScale, onWeights: () -> Unit, onEdit: () -> Unit, onReset: () -> Unit) {
     SectionCard(color = AkColor.SurfaceLow) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -247,7 +249,7 @@ private fun ScaleView(sheet: ScoreSheet, onWeights: () -> Unit, onEdit: () -> Un
     }
     SectionCard(color = AkColor.SurfaceLow) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Percent to grade", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("Permutation", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
             TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Edit", color = AkColor.Primary, style = MaterialTheme.typography.labelLarge)
             }
@@ -257,13 +259,13 @@ private fun ScaleView(sheet: ScoreSheet, onWeights: () -> Unit, onEdit: () -> Un
         }
         ScaleLine("Below that", sheet.scale.below.gradeText())
     }
-    if (sheet.scale != GradeScale.DEFAULT) {
+    if (sheet.scale != defaultScale) {
         TextButton(onClick = onReset, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Reset to the default scale", color = AkColor.Primary, style = MaterialTheme.typography.labelLarge)
+            Text("Reset to your default permutation", color = AkColor.Primary, style = MaterialTheme.typography.labelLarge)
         }
     }
     Text(
-        "Percents are rounded to two decimals before the lookup. This scale only changes this subject.",
+        "Percents are rounded to two decimals before the lookup. This only changes this subject.",
         style = MaterialTheme.typography.bodySmall,
         color = AkColor.Muted,
     )
@@ -331,7 +333,7 @@ private fun WeightsDialog(midterm: Double, onSave: (Double) -> Unit, onDismiss: 
 }
 
 @Composable
-private fun ScaleDialog(scale: GradeScale, onSave: (GradeScale) -> Unit, onDismiss: () -> Unit) {
+internal fun ScaleDialog(scale: GradeScale, note: String, onSave: (GradeScale) -> Unit, onDismiss: () -> Unit, onReset: (() -> Unit)? = null) {
     val steps = scale.steps.sortedByDescending { it.minPercent }
     var mins by remember { mutableStateOf(steps.map { numText(it.minPercent) }) }
     var grades by remember { mutableStateOf(steps.map { it.grade.gradeText() }) }
@@ -339,9 +341,10 @@ private fun ScaleDialog(scale: GradeScale, onSave: (GradeScale) -> Unit, onDismi
     var error by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Percent to grade") },
+        title = { Text("Edit permutation") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(note, style = MaterialTheme.typography.bodyMedium)
                 mins.indices.forEach { i ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberField("From %", mins[i], { v -> mins = mins.toMutableList().also { it[i] = v } }, error && parseScoreNumber(mins[i]) == null, Modifier.weight(1f))
@@ -349,6 +352,7 @@ private fun ScaleDialog(scale: GradeScale, onSave: (GradeScale) -> Unit, onDismi
                     }
                 }
                 NumberField("Grade below that", below, { below = it }, error && parseScaleGrade(below) == null, Modifier.fillMaxWidth())
+                if (onReset != null) TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back to Akadi's own", color = AkColor.Primary) }
                 if (error) Text("Percents must be 0 or more and grades 1.00 to 5.00.", color = AkColor.Error, style = MaterialTheme.typography.bodySmall)
             }
         },

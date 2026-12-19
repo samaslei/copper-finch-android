@@ -52,6 +52,17 @@ class SyncRowsTest {
     }
 
     @Test
+    fun aDroppedSubjectKeepsItsIncThroughSync() {
+        val row = SubjectGradeEntity("g", "s", SubjectGradeEntity.DRP, midtermGrade = "2.00", midtermWeight = "0.4000", finalWeight = "0.6000",
+            incPeriod = SubjectGradeEntity.PERIOD_FINAL, drpAt = "2026-12-01T10:00:00Z", createdAt = "2026-12-01T10:00:00Z", updatedAt = "2026-12-01T10:00:00Z")
+        assertEquals(row, GRADES.fromJson(GRADES.toJson(row), row))
+        // another phone knows the period only once the INC has its grade
+        assertNull(GRADES.fromJson(GRADES.toJson(row), null).incPeriod)
+        val resolved = row.copy(incResolvedGrade = "2.25", incResolvedAt = "2026-12-01T10:00:00Z")
+        assertEquals(resolved, GRADES.fromJson(GRADES.toJson(resolved), null))
+    }
+
+    @Test
     fun onlyServerColumnsArePushed() {
         val term = TermEntity("t1", "setup", "1st Sem 2026–27", schoolYearStart = 2026, semester = "FIRST",
             createdAt = "2026-12-01T10:00:00Z", updatedAt = "2026-12-01T10:00:00Z")

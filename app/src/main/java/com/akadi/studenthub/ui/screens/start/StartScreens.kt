@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.start
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +63,7 @@ fun EmptyState(
     actionTarget: String? = null,
 ) {
     Column(
-        modifier.fillMaxSize().padding(horizontal = 28.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
