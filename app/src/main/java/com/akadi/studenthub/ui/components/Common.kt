@@ -1,5 +1,14 @@
 package com.akadi.studenthub.ui.components
 
+import kotlinx.coroutines.delay
+import java.time.Instant
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Arrangement
 
@@ -132,4 +141,20 @@ fun AkFab(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modif
         shape = RoundedCornerShape(20.dp),
         modifier = modifier.semantics { contentDescription = label },
     )
+}
+
+/** The time, kept within half a minute while the screen is in front and right as soon as it comes back. */
+@Composable
+internal fun rememberNow(): Instant {
+    var now by remember { mutableStateOf(Instant.now()) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = Instant.now()
+                delay(30_000)
+            }
+        }
+    }
+    return now
 }

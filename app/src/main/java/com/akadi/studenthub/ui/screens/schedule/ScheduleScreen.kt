@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.components.rememberNow
+import androidx.compose.runtime.saveable.Saver
 import com.akadi.studenthub.ui.components.OneLineText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -117,7 +119,18 @@ internal data class SheetRequest(
     val classId: String? = null,
     val day: LocalDate? = null,
     val minute: Int? = null,
-)
+) {
+    companion object {
+        /** Keeps the sheet open on the same record through a rotation, with what was typed. */
+        val Saver = Saver<SheetRequest?, Any>(
+            save = { r -> r?.let { arrayListOf(it.kind.name, it.workId, it.classId, it.day?.toEpochDay(), it.minute) } },
+            restore = {
+                val v = it as List<*>
+                SheetRequest(Kind.valueOf(v[0] as String), v[1] as String?, v[2] as String?, (v[3] as Long?)?.let(LocalDate::ofEpochDay), v[4] as Int?)
+            },
+        )
+    }
+}
 
 /**
  * Schedule: Upcoming groups what's ahead into exams, assignments and to-dos; Day shows one
@@ -132,20 +145,24 @@ fun ScheduleScreen(
     zone: ZoneId = ZoneId.systemDefault(),
     fixedNow: Instant? = null,
 ) {
-    var tick by rememberSaveable { mutableLongStateOf(0L) }
-    LaunchedEffect(fixedNow) {
-        while (fixedNow == null) { delay(30_000); tick++ }
-    }
-    val now = remember(tick, fixedNow) { fixedNow ?: Instant.now() }
+    val now = fixedNow ?: rememberNow()
     val today = now.atZone(zone).toLocalDate()
 
     var view by rememberSaveable { mutableStateOf(View.Upcoming) }
     var dayEpoch by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
-    var sheet by remember { mutableStateOf<SheetRequest?>(null) }
+    var sheet by rememberSaveable(stateSaver = SheetRequest.Saver) { mutableStateOf(null) }
     val day = LocalDate.ofEpochDay(dayEpoch)
     val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     val monday = thisMonday.plusWeeks(weekOffset.toLong())
+    // Past midnight, Day moves on if it was on today, and Week stays on the week it shows.
+    var lastToday by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    LaunchedEffect(today) {
+        val before = LocalDate.ofEpochDay(lastToday)
+        if (dayEpoch == lastToday) dayEpoch = today.toEpochDay()
+        if (weekOffset != 0) weekOffset -= ChronoUnit.WEEKS.between(before.with(DayOfWeek.MONDAY), thisMonday).toInt()
+        lastToday = today.toEpochDay()
+    }
     val month = remember { MutableTransitionState(false) }
     val classes = state.weekClasses
     val dots = remember(state.workItems, zone) { workDots(state.workItems, zone) }

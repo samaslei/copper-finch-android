@@ -78,6 +78,6 @@ class HomeFactsTest {
         assertEquals("IM", initials("Information Management"))
         assertEquals("DS", initials("DSA"))
         assertEquals("C1", initials("Calculus 1"))
-        assertEquals("", initials(""))
+        assertEquals("?", initials("")) // and a name that is only emoji
     }
 }

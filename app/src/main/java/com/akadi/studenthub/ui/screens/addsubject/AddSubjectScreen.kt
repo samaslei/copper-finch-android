@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.addsubject
 
+import com.akadi.studenthub.ui.screens.home.initials
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import androidx.compose.ui.graphics.Color
@@ -67,11 +68,6 @@ import com.akadi.studenthub.ui.shapes.SubjectShape
 import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
 import java.math.BigDecimal
-
-/** Initials shown inside the preview badge, "DS" for Data Structures. */
-internal fun initials(name: String): String =
-    name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
-        .joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
 
 @Composable
 fun AddSubjectScreen(

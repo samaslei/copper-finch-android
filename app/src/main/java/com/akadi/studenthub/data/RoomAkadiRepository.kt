@@ -54,7 +54,7 @@ class RoomAkadiRepository(
     override suspend fun saveWorkItem(id: String?, input: WorkInput): String {
         input.titleError()?.let { throw RecordRuleException(it) }
         val previous = id?.let { dao.workItem(it) ?: throw RecordRuleException("That item no longer exists.") }
-        val dueAt = input.dueMinutes?.let { input.dueDate.atStartOfDay(zone()).plusMinutes(it.toLong()).toInstant() }
+        val dueAt = input.dueMinutes?.let { input.dueDate.atTime(it / 60, it % 60).atZone(zone()).toInstant() }
         val now = now()
         val uuid = previous?.workUuid ?: newId()
         val dueDate = if (dueAt == null) input.dueDate else null

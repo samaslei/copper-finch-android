@@ -289,7 +289,7 @@ private fun WorkCard(w: WorkItem, state: AkadiState, zone: ZoneId, now: Instant,
                                     // over several days: say which ("Today–Thu 2:30 PM"), not "due today"
                                     w.lastDay(zone) != w.dueDay(zone) -> whenText(w, zone, now.atZone(zone).toLocalDate())
                                     todo -> time?.let { "planned $it" } ?: "To-do"
-                                    else -> "due ${time ?: "today"}"
+                                    else -> time?.let { "due $it" } ?: "all day"
                                 },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,

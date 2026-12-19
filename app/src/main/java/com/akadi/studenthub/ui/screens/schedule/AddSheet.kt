@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.settleIn
@@ -134,6 +135,9 @@ internal fun AddSheet(
     val first = tabs.first() == kind
     val last = tabs.last() == kind
 
+    // Class has its own form; each keeps what was typed while the other is open.
+    val forms = rememberSaveableStateHolder()
+
     val sfx = LocalSfx.current
     LaunchedEffect(Unit) { sfx(Sfx.Open) }
     ModalBottomSheet(
@@ -159,7 +163,7 @@ internal fun AddSheet(
                         Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp).navigationBarsPadding().imePadding(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (kind == Kind.Class) Column(Modifier.coachTarget(Target.ClassForm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (kind == Kind.Class) forms.SaveableStateProvider("class") { Column(Modifier.coachTarget(Target.ClassForm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             ClassForm(
                                 initial = editingClass,
                                 subjects = subjects,
@@ -171,7 +175,7 @@ internal fun AddSheet(
                                 },
                                 onDelete = editingClass?.let { c -> { actions.deleteClass(c.id); onDismiss() } },
                             )
-                        } else Column(Modifier.coachTarget(Target.WorkForm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        } } else forms.SaveableStateProvider("work") { Column(Modifier.coachTarget(Target.WorkForm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             WorkForm(
                                 kind = kind,
                                 initial = editingWork,
@@ -186,7 +190,7 @@ internal fun AddSheet(
                                 onSave = { input -> actions.saveWork(editingWork?.id, input) { onSaved(input.dueDate) } },
                                 onDelete = editingWork?.let { w -> { actions.deleteWork(w.id); onDismiss() } },
                             )
-                        }
+                        } }
                     }
                 }
             }
@@ -633,13 +637,19 @@ private fun WorkForm(
     }
     if (pickEndTime && minutes != null) {
         val from = minutes!!
-        val endAt = (from + (ends ?: 60)).coerceAtMost(24 * 60 - 1)
+        val endAt = minOf(from + (ends ?: 60), 24 * 60) % (24 * 60)
         val picker = rememberTimePickerState(initialHour = endAt / 60, initialMinute = endAt % 60)
+        // 12:00 AM is the end of the day here, not its start
+        val picked = (picker.hour * 60 + picker.minute).let { if (it == 0) 24 * 60 else it }
         DatePickerDialog(
             onDismissRequest = { pickEndTime = false },
-            // an end at or before the start isn't an end; keep what was there
-            confirmButton = { TextButton(onClick = { (picker.hour * 60 + picker.minute - from).takeIf { it > 0 }?.let { length = it }; pickEndTime = false }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { length = picked - from; pickEndTime = false }, enabled = picked > from) { Text("OK") } },
             dismissButton = { TextButton(onClick = { pickEndTime = false }) { Text("Cancel") } },
-        ) { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { TimePicker(picker) } }
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                TimePicker(picker)
+                if (picked <= from) Help("Pick a time after it starts, ${clock(from)}.", live = true)
+            }
+        }
     }
 }
