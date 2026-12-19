@@ -2,6 +2,7 @@ package com.akadi.studenthub.ui.screens.subjects
 
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.akadi.studenthub.ui.screens.start.LocalCoach
 import com.akadi.studenthub.ui.screens.start.CoachEvent
@@ -114,12 +115,12 @@ fun SubjectsScreen(
                 Surface(
                     onClick = { sheet = TermSheet.Terms },
                     shape = RoundedCornerShape(50),
-                    color = AkColor.Surface,
+                    color = Color.Transparent,
                     contentColor = AkColor.OnPrimaryContainer,
                     modifier = Modifier.coachTarget(Target.TermChip).semantics { contentDescription = "${term.label}. Change semester" },
                 ) {
                     Row(
-                        Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp),
+                        Modifier.heightIn(min = 48.dp).padding(start = 12.dp, end = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -150,14 +151,15 @@ fun SubjectsScreen(
         }
         if (!term.archived) {
             item {
-                Button(
-                    onClick = onAddSubject,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 4.dp).coachTarget(Target.AddSubject),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text("Add subject", style = MaterialTheme.typography.labelLarge)
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                    Button(
+                        onClick = onAddSubject,
+                        modifier = Modifier.heightIn(min = 52.dp).coachTarget(Target.AddSubject),
+                        colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Text("Add subject", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -344,7 +346,7 @@ internal fun LockedBanner(modifier: Modifier = Modifier) {
 }
 
 /**
- * A soft card holding one group of subjects as white rows. With [onToggle] the header is a
+ * One group of subjects as white rows under its title. With [onToggle] the header is a
  * button that shows or hides the rows (the Dropped group).
  */
 @Composable
@@ -355,33 +357,31 @@ private fun SubjectGroup(
     onToggle: (() -> Unit)? = null,
     rows: @Composable () -> Unit,
 ) {
-    Surface(shape = RoundedCornerShape(26.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val header = Modifier.fillMaxWidth().heightIn(min = 48.dp).let {
-                if (onToggle == null) {
-                    it.semantics { heading() }
-                } else {
-                    it.clickable(onClickLabel = if (expanded) "Hide" else "Show", role = Role.Button, onClick = onToggle)
-                        .semantics { stateDescription = if (expanded) "Shown" else "Hidden" }
-                }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val header = Modifier.fillMaxWidth().heightIn(min = 48.dp).let {
+            if (onToggle == null) {
+                it.semantics { heading() }
+            } else {
+                it.clickable(onClickLabel = if (expanded) "Hide" else "Show", role = Role.Button, onClick = onToggle)
+                    .semantics { stateDescription = if (expanded) "Shown" else "Hidden" }
             }
-            Row(header.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Text(
-                    if (onToggle == null) "$count" else "$count · ${if (expanded) "Hide" else "Show"}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = AkColor.Muted,
-                )
-                if (onToggle != null) {
-                    Icon(
-                        if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = AkColor.Muted,
-                    )
-                }
-            }
-            rows()
         }
+        Row(header.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(
+                if (onToggle == null) "$count" else "$count · ${if (expanded) "Hide" else "Show"}",
+                style = MaterialTheme.typography.labelLarge,
+                color = AkColor.Muted,
+            )
+            if (onToggle != null) {
+                Icon(
+                    if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = AkColor.Muted,
+                )
+            }
+        }
+        rows()
     }
 }
 
@@ -419,7 +419,7 @@ private fun SubjectRow(subject: Subject, onClick: () -> Unit) {
                 Text(badge, style = MaterialTheme.typography.labelLarge, color = subject.shape.onFill)
             }
             Column(Modifier.weight(1f)) {
-                Text(subject.name, style = MaterialTheme.typography.titleSmall)
+                Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Text(caption(subject), style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
                 Text(note, style = MaterialTheme.typography.labelMedium, color = noteColor)
             }

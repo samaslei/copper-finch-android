@@ -98,7 +98,7 @@ internal fun HeroCard(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column {
-                    Text(selected.name, style = MaterialTheme.typography.titleMedium)
+                    Text(selected.name, style = MaterialTheme.typography.titleLarge)
                     Text(facts.caption, style = MaterialTheme.typography.bodySmall, color = soft)
                 }
                 Text(
@@ -203,11 +203,11 @@ private fun StatTile(
     }
 }
 
-/** The GWA estimate. Tapping it switches between this term and all terms. */
+/** The GWA estimate. Tapping it switches between this semester and all semesters. */
 @Composable
 internal fun GwaTile(showAll: Boolean, gwa: String?, note: String, hint: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val label = if (showAll) "GWA, all terms" else "Estimated GWA"
-    val swap = if (showAll) "Shows this term" else "Shows all terms"
+    val label = if (showAll) "All Semesters GWA" else "Semester GWA"
+    val swap = if (showAll) "Shows this semester" else "Shows all semesters"
     StatTile(
         color = AkColor.PrimaryContainer,
         contentColor = AkColor.OnPrimaryContainer,
@@ -215,8 +215,8 @@ internal fun GwaTile(showAll: Boolean, gwa: String?, note: String, hint: String,
         onClick = onToggle,
         modifier = modifier,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+            Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(20.dp))
         }
         if (gwa != null) {
@@ -250,7 +250,7 @@ internal fun StreakTile(streak: FocusStreak, onClick: () -> Unit, modifier: Modi
             )
         },
     ) {
-        Text("Streak", style = MaterialTheme.typography.labelMedium)
+        Text("Streak", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             RollingText("${streak.days}", style = MaterialTheme.typography.displayMedium, modifier = Modifier.alignByBaseline())
             Text(unit, style = MaterialTheme.typography.titleMedium, modifier = Modifier.alignByBaseline())
