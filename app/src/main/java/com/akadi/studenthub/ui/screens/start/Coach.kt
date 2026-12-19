@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.start
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.akadi.studenthub.ui.components.OutlinedButton
@@ -113,7 +116,7 @@ val COACH_STEPS = listOf(
         listOf(
             open("subjects", "Subjects"),
             part("Tap the semester next to the title", Target.TermChip),
-            part("Switch semesters, start a new one, or add its dates", Target.TermDates),
+            part("Switch semesters, or add its dates", Target.TermDates),
         ),
         CoachPlace.Subjects, note = "Dates are optional. They show your semester progress on Profile, and stop class reminders when it ends.",
     ),
@@ -220,9 +223,9 @@ val COACH_STEPS = listOf(
 )
 
 @Composable
-fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Column(
-        modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp),
+        modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -243,10 +246,11 @@ fun CoachWelcome(onStart: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
         Spacer(Modifier.size(24.dp))
         Button(
             onClick = onStart,
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
         ) { Text("Start the guide", style = MaterialTheme.typography.labelLarge) }
-        TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = onSkip, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
             Text("Skip, I'll explore", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
         }
     }
@@ -286,19 +290,22 @@ fun CoachCard(
                 }
             }
             if (open) {
-                Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // With large text the list scrolls, so the buttons below always fit.
+                val most = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.4f).toDp() }
+                Column(Modifier.padding(end = 8.dp).heightIn(max = most).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     step.parts.forEachIndexed { i, p -> CheckRow(i, p.text, done = i < part, now = i == part) }
                     if (step.note.isNotEmpty()) Text(step.note, style = MaterialTheme.typography.bodySmall, color = AkColor.InverseMuted)
                     Text("Sample semester · removed when the guide ends", style = MaterialTheme.typography.labelSmall, color = AkColor.PrimaryLight)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onShowMe, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Show me", color = AkColor.PrimaryLight, style = MaterialTheme.typography.labelLarge)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row {
+                        TextButton(onClick = onShowMe, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Show me", color = AkColor.PrimaryLight, style = MaterialTheme.typography.labelLarge)
+                        }
+                        TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("End guide", color = AkColor.OnInverse, style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                    TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("End guide", color = AkColor.OnInverse, style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.weight(1f))
                     Button(
                         onClick = onNext,
                         modifier = Modifier.padding(end = 4.dp).heightIn(min = 48.dp),

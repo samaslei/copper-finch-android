@@ -104,10 +104,12 @@ fun SubjectScreen(
     modifier: Modifier = Modifier,
     /** The student's own default permutation, used until this subject has scores or its own. */
     defaultScale: GradeScale = GradeScale.DEFAULT,
+    /** Shown instead when the subject no longer exists. */
+    onGone: @Composable () -> Unit = {},
 ) {
     var currentId by rememberSaveable { mutableStateOf(startId) }
-    val subject = state.subject(currentId) ?: return
-    val term = state.termOf(subject.id) ?: return
+    val subject = state.subject(currentId) ?: return onGone()
+    val term = state.termOf(subject.id) ?: return onGone()
     val locked = term.archived
     var sheet by rememberSaveable { mutableStateOf(SheetKind.None) }
     var askDrop by rememberSaveable { mutableStateOf(false) }

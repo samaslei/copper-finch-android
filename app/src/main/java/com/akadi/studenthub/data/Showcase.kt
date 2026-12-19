@@ -1,5 +1,7 @@
 package com.akadi.studenthub.data
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import java.time.DayOfWeek.FRIDAY
 import java.time.DayOfWeek.MONDAY
 import java.time.DayOfWeek.THURSDAY
@@ -17,9 +19,11 @@ import kotlinx.coroutines.flow.first
 class Showcase(private val spaces: Spaces, running: Boolean) {
     private val on = MutableStateFlow(running)
     val running: StateFlow<Boolean> = on
+    /** One at a time: each of these empties or fills the sample. */
+    private val lock = Mutex()
 
     /** Fills a fresh sample space and switches the app to it. */
-    suspend fun start() {
+    suspend fun start() = lock.withLock {
         spaces.drop(Spaces.SAMPLE)
         fill(spaces.of(Spaces.SAMPLE).repo)
         on.value = true
@@ -29,11 +33,11 @@ class Showcase(private val spaces: Spaces, running: Boolean) {
     suspend fun end() {
         on.value = false
         // shortcut: not closed here, as screens may still be reading it for a moment; settle() deletes the file.
-        spaces.of(Spaces.SAMPLE).repo.clearAll()
+        lock.withLock { spaces.of(Spaces.SAMPLE).repo.clearAll() }
     }
 
     /** At app start: refills a sample the guide still needs, or deletes one left behind. */
-    suspend fun settle() {
+    suspend fun settle() = lock.withLock {
         if (!on.value) spaces.drop(Spaces.SAMPLE)
         else if (spaces.of(Spaces.SAMPLE).repo.terms.first().isEmpty()) fill(spaces.of(Spaces.SAMPLE).repo)
     }

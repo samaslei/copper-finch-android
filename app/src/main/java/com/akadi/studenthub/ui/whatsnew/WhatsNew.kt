@@ -31,6 +31,8 @@ val RELEASES = listOf(
             "A plainer subject page, with Edit subject next to Drop and Delete in its settings.",
             "Fixed: ending the guide could leave you without the bottom bar.",
             "Fixed: signing out on one phone signed you out on your other phones too.",
+            "Fixed: a sync could undo an edit, and dropping a subject lost its INC.",
+            "Fixed: turning the phone while editing could mix up two items.",
         ),
     ),
     Release(

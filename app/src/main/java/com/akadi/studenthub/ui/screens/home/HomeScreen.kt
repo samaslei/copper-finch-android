@@ -101,6 +101,7 @@ fun HomeScreen(
     onLayoutChange: (HomeLayout) -> Unit = {},
     editHintSeen: Boolean = true,
     onEditUsed: () -> Unit = {},
+    canEdit: Boolean = true,
 ) {
     val term = state.current
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
@@ -114,7 +115,7 @@ fun HomeScreen(
 
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(editing) { editing = false }
-    val startEdit = { if (!editing) { editing = true; onEditUsed() } }
+    val startEdit = { if (canEdit && !editing) { editing = true; onEditUsed() } }
     val heights = remember { mutableStateMapOf<HomeCard, Int>() }
     val gap = with(LocalDensity.current) { 12.dp.toPx() }
     // The hero starts on the first subject that needs watching; a tap on another shape moves it.
