@@ -78,7 +78,7 @@ Kotlin + Jetpack Compose, Material 3. Application ID and namespace `com.akadi.st
 | Item | Version | Notes |
 | --- | --- | --- |
 | Application ID / namespace | `com.akadi.studenthub` | Do not change; it is the Play identity |
-| `versionName` / `versionCode` | `ACN.01.0.007` / `10007` | Format from `copper-finch-specs/Deployment/git-guidelines.md` |
+| `versionName` / `versionCode` | `ACN.01.0.008` / `10008` | Format from `copper-finch-specs/Deployment/git-guidelines.md` |
 | `minSdk` | 26 (Android 8.0) | Same as the LT8 handout |
 | `targetSdk` | 37 | Handout says 36; see below |
 | `compileSdk` | 37.2 | Handout says 36; see below |

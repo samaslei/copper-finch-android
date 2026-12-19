@@ -13,7 +13,7 @@ plugins {
 // lifecycle and resets Patch to 1; Major (0X) starts a new requirements cycle.
 val acnMajor = 1
 val acnMinor = 0
-val acnPatch = 7
+val acnPatch = 8
 // Candidate label for release testing (a, a2, b, rc, ...), e.g. ./gradlew bundleRelease -Pacn.label=rc
 val acnLabel = (findProperty("acn.label") as String?).orEmpty()
 require(acnLabel.matches(Regex("((a|b|rc)([2-9]|[1-9][0-9]+)?)?"))) { "acn.label must be a, b or rc, optionally with an iteration from 2" }

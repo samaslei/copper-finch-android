@@ -20,6 +20,20 @@ data class Release(val code: Int, val name: String, val notes: List<String>)
 /** Newest first. When you bump the version in app/build.gradle.kts, add its entry here in plain words. */
 val RELEASES = listOf(
     Release(
+        10_008, "ACN.01.0.008",
+        listOf(
+            "Upcoming on Home now starts with what's overdue and what's on today.",
+            "Home's subject shapes show initials. Tap one to see its grade.",
+            "Adding something: To-do comes first, and one Date button sets the day and time.",
+            "The month on Week has dots on days with an exam, assignment or to-do.",
+            "The Show only icons have their names again.",
+            "Sounds, text size, feedback, your data and more moved to the settings button on Profile.",
+            "A plainer subject page, with Edit subject next to Drop and Delete in its settings.",
+            "Fixed: ending the guide could leave you without the bottom bar.",
+            "Fixed: signing out on one phone signed you out on your other phones too.",
+        ),
+    ),
+    Release(
         10_007, "ACN.01.0.007",
         listOf(
             "The guide now uses a sample semester, so you can try everything without entering your own grades. The sample is removed when the guide ends.",
