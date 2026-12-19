@@ -118,6 +118,12 @@ private fun NavController.openTab(dest: Destination) {
     }
 }
 
+/** Home with nothing behind it and no tab's saved screens, so none can reopen on a subject that is gone. */
+private fun NavController.startOver() {
+    Destination.entries.forEach { clearBackStack(it.route) }
+    navigate(Destination.Home.route) { popUpTo(graph.findStartDestination().id) { inclusive = true } }
+}
+
 @Composable
 fun AkadiApp(
     vm: AkadiViewModel = viewModel(factory = AkadiViewModel.Factory),
@@ -163,7 +169,8 @@ fun AkadiApp(
     if (guideOn && settings.tourStep == 0) {
         CoachWelcome(
             onStart = { scope.launch { showcase.start(); runCatching { navController.openTab(Destination.Home) }; settings.tourStep = 1 } },
-            onSkip = { settings.tourDone = 1 },
+            // someone new has nothing to catch up on
+            onSkip = { if (settings.seenVersion == 0) settings.seenVersion = BuildConfig.VERSION_CODE; settings.tourDone = 1 },
         )
         return
     }
@@ -175,7 +182,7 @@ fun AkadiApp(
     val data = (uiState as? AkadiUiState.Ready)?.data
     val stepIndex = if (guideOn) settings.tourStep - 1 else -1
     // Leaving the sample: back to Home on the student's own records, as the sample's screens are gone.
-    val leaveSample = { scope.launch { runCatching { navController.openTab(Destination.Home) }; showcase.end() } }
+    val leaveSample = { scope.launch { runCatching { navController.startOver() }; showcase.end() } }
     val endGuide = { finished: Boolean ->
         settings.tourDone = 1
         settings.tourStep = 0
