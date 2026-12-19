@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data.auth
 
+import kotlinx.coroutines.runBlocking
 import com.akadi.studenthub.ui.screens.profile.validCode
 import com.akadi.studenthub.ui.screens.profile.validEmail
 import kotlinx.coroutines.test.runTest
@@ -70,8 +71,8 @@ class AuthTest {
     }
 
     @Test
-    fun expiresInIsUsedWhenExpiresAtIsMissing() = runTest {
-        val body = """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"$USER"}}"""
+    fun expiryFollowsThisPhonesClock() = runTest {
+        val body = """{"access_token":"a","refresh_token":"r","expires_in":3600,"expires_at":99,"user":{"id":"$USER"}}"""
         assertEquals(4_600L, auth(FakeHttp(200 to body), now = 1_000).verify("e@x.co", "123456").expiresAt)
     }
 
@@ -121,6 +122,30 @@ class AuthTest {
         message { account.accessToken() }
         assertNull(account.session)
         assertNull(store.saved)
+        assertTrue("the app can say why", account.ended)
+    }
+
+    @Test
+    fun aRejectedTokenIsRefreshedThoughItLooksFresh() = runTest {
+        val http = FakeHttp(200 to sessionJson("access-2", 9_999))
+        val account = Account(auth(http), MemoryStore(AuthSession("a", "r", 9_999, USER, "e@x.co"))) { 1_000 }
+        assertEquals("a", account.accessToken())
+        assertEquals("access-2", account.accessToken(rejected = "a"))
+    }
+
+    @Test
+    fun signingOutDuringARefreshStaysSignedOut() = runTest {
+        val store = MemoryStore(AuthSession("a", "r", 900, USER, "e@x.co"))
+        lateinit var account: Account
+        val http = Http { _, url, _, _ ->
+            if ("refresh_token" in url) runBlocking { account.signOut() }
+            200 to sessionJson("access-2", 9_999)
+        }
+        account = Account(auth(http), store) { 1_000 }
+        assertNull(account.accessToken())
+        assertNull(account.session)
+        assertNull(store.saved)
+        assertFalse(account.ended)
     }
 
     @Test

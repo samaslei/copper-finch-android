@@ -92,8 +92,9 @@ class SupabaseAuth(
         if (access == null || refresh == null || id == null) {
             throw AuthException("Sign-in failed. Try again.")
         }
-        val expiresAt = json["expires_at"]?.jsonPrimitive?.long
-            ?: (now() + (json["expires_in"]?.jsonPrimitive?.long ?: 3600))
+        // By this phone's clock, which may be off from the server's.
+        val expiresAt = json["expires_in"]?.jsonPrimitive?.long?.let { now() + it }
+            ?: json["expires_at"]?.jsonPrimitive?.long ?: (now() + 3600)
         return AuthSession(access, refresh, expiresAt, id, str(user, "email").orEmpty())
     }
 

@@ -70,7 +70,8 @@ import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
 
 /** Home's account button. Profile has the details. */
-internal fun accountLabel(signedIn: Boolean, failed: Boolean, synced: Boolean): String = when {
+internal fun accountLabel(signedIn: Boolean, failed: Boolean, synced: Boolean, ended: Boolean = false): String = when {
+    !signedIn && ended -> "Signed out"
     !signedIn -> "Guest · Sync"
     failed -> SYNC_FAILED
     synced -> "Backed up"
