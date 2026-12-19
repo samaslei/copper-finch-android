@@ -29,7 +29,8 @@ class CoachTest {
         assertEquals("off the path: no part, nothing held", null, coachPart(step, emptySet()))
         assertEquals(0, coachPart(step, setOf(Target.tab("schedule"), Target.tab("home"))))
         assertEquals("on Schedule, + is next", 1, coachPart(step, setOf(Target.tab("schedule"), Target.AddToSchedule)))
-        assertEquals("the class form is open", 2, coachPart(step, setOf(Target.tab("schedule"), Target.AddToSchedule, Target.ClassForm)))
+        assertEquals("the sheet opens on To-do, so Class is next", 2, coachPart(step, setOf(Target.tab("schedule"), Target.AddToSchedule, Target.ClassTab, Target.WorkForm)))
+        assertEquals("the class form is open", 3, coachPart(step, setOf(Target.tab("schedule"), Target.AddToSchedule, Target.ClassTab, Target.ClassForm)))
     }
 
     @Test
