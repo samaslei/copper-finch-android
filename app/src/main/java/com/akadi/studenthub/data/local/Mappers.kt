@@ -26,7 +26,7 @@ import java.time.LocalDate
  *    `in_progress` (so the server's "counts toward GWA" agrees with the app, D6).
  *  - INC is `grade_status = inc` with the INC period's grade left null; the
  *    released grade goes in `inc_resolved_grade` and replaces only that period (D5).
- *  - DRP keeps any grades entered and stamps `drp_at`.
+ *  - DRP keeps any grades entered, an INC included, and stamps `drp_at`.
  */
 
 private val HUNDRED = BigDecimal(100)
@@ -52,7 +52,7 @@ fun SubjectWithGrades.toSubject(): Subject {
     val row = grade
     var midterm: PeriodGrade? = row?.midtermGrade?.toGrade()
     var final: PeriodGrade? = row?.finalGrade?.toGrade()
-    if (row?.gradeStatus == SubjectGradeEntity.INC) {
+    if (row?.gradeStatus == SubjectGradeEntity.INC || row?.gradeStatus == SubjectGradeEntity.DRP && row.incPeriod != null) {
         val period: PeriodGrade = row.incResolvedGrade?.toGrade() ?: PeriodGrade.Inc
         when (row.incPeriod) {
             SubjectGradeEntity.PERIOD_MIDTERM -> midterm = period
@@ -98,7 +98,7 @@ fun TermWithSubjects.toTerm(): Term {
  */
 fun Subject.toGradeEntity(previous: SubjectGradeEntity?, gradeUuid: String, now: String): SubjectGradeEntity {
     val (mw, fw) = weights.toColumns()
-    val resolvedInc = previous?.takeIf { it.gradeStatus == SubjectGradeEntity.INC && it.incResolvedGrade != null }
+    val resolvedInc = previous?.takeIf { it.incPeriod != null && it.incResolvedGrade != null }
     val incPeriod = when {
         midterm == PeriodGrade.Inc -> SubjectGradeEntity.PERIOD_MIDTERM
         final == PeriodGrade.Inc -> SubjectGradeEntity.PERIOD_FINAL
@@ -129,9 +129,10 @@ fun Subject.toGradeEntity(previous: SubjectGradeEntity?, gradeUuid: String, now:
         finalGrade = finalColumn,
         midtermWeight = mw,
         finalWeight = fw,
-        incPeriod = if (status == SubjectGradeEntity.INC) incPeriod else null,
-        incResolvedAt = if (status == SubjectGradeEntity.INC && resolvedGrade != null) resolvedInc?.incResolvedAt ?: now else null,
-        incResolvedGrade = if (status == SubjectGradeEntity.INC) resolvedGrade else null,
+        // kept while dropped, so undoing the drop brings the INC back
+        incPeriod = incPeriod,
+        incResolvedAt = if (resolvedGrade != null) resolvedInc?.incResolvedAt ?: now else null,
+        incResolvedGrade = resolvedGrade,
         drpAt = if (dropped) previous?.drpAt ?: now else null,
         createdAt = previous?.createdAt ?: now,
         updatedAt = now,
