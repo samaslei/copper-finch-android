@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.runtime.remember
 import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.Sfx
 import com.akadi.studenthub.ui.components.LocalSfx
@@ -57,7 +58,7 @@ fun SignInSheet(account: Account, create: Boolean, onDismiss: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     var codeSent by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    var busy by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var resendIn by rememberSaveable { mutableIntStateOf(0) }
     var terms by rememberSaveable { mutableStateOf(false) }
     var records by rememberSaveable { mutableStateOf(false) }
@@ -125,7 +126,7 @@ fun SignInSheet(account: Account, create: Boolean, onDismiss: () -> Unit) {
             Text(
                 "An Akadi account backs up your semesters, subjects, grades, tasks and focus sessions to Akadi's server, " +
                     "run on Supabase, so they sync between phones. Your email is used only to sign you in. No ads, no " +
-                    "tracking. You can delete the account and its backup in Profile at any time.\n\n" +
+                    "tracking. You can delete the account and its backup in Profile, under Settings, at any time.\n\n" +
                     "What you made as a guest stays on this phone, apart from the account, and comes back when you sign out.",
                 style = MaterialTheme.typography.bodyMedium,
             )

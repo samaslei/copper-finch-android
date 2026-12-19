@@ -1,5 +1,14 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.components.rememberNow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import com.akadi.studenthub.R
 import androidx.compose.ui.res.painterResource
@@ -62,11 +71,21 @@ import com.akadi.studenthub.ui.theme.AkColor
 import com.akadi.studenthub.ui.theme.AkadiTheme
 
 /** Home's account button. Profile has the details. */
-internal fun accountLabel(signedIn: Boolean, failed: Boolean, synced: Boolean): String = when {
+internal fun accountLabel(signedIn: Boolean, failed: Boolean, synced: Boolean, ended: Boolean = false): String = when {
+    !signedIn && ended -> "Signed out"
     !signedIn -> "Guest · Sync"
-    failed -> "Sync failed"
+    failed -> SYNC_FAILED
     synced -> "Backed up"
     else -> "Signed in"
+}
+
+private const val SYNC_FAILED = "Sync failed"
+
+private fun accountIcon(account: String): ImageVector? = when (account) {
+    "Backed up" -> Icons.Outlined.CloudDone
+    SYNC_FAILED -> Icons.Outlined.CloudOff
+    "Signed in" -> Icons.Outlined.Cloud
+    else -> null
 }
 
 @Composable
@@ -82,19 +101,21 @@ fun HomeScreen(
     onLayoutChange: (HomeLayout) -> Unit = {},
     editHintSeen: Boolean = true,
     onEditUsed: () -> Unit = {},
+    canEdit: Boolean = true,
 ) {
     val term = state.current
     val active = term.subjects.filter { it.status != SubjectState.Dropped }
     var allTerms by rememberSaveable { mutableIntStateOf(0) }
     val coach = LocalCoach.current
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    val now = rememberNow()
+    val today = now.atZone(zone).toLocalDate()
     val counted = term.gwa.gradedUnits.toInt()
     val units = term.gwa.totalUnits.toInt() - droppedUnits(term.subjects)
 
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(editing) { editing = false }
-    val startEdit = { if (!editing) { editing = true; onEditUsed() } }
+    val startEdit = { if (canEdit && !editing) { editing = true; onEditUsed() } }
     val heights = remember { mutableStateMapOf<HomeCard, Int>() }
     val gap = with(LocalDensity.current) { 12.dp.toPx() }
     // The hero starts on the first subject that needs watching; a tap on another shape moves it.
@@ -127,8 +148,8 @@ fun HomeScreen(
                     modifier = m.coachTarget(Target.Gwa),
                 )
             }
-            HomeCard.Streak -> StreakTile(focusStreak(state.focusSessions, zone, today, Instant.now()), onClick = onStartFocus, modifier = m)
-            HomeCard.Upcoming -> UpcomingCard(upcoming(state.workItems, zone, today), zone, today, onClick = onOpenTasks, modifier = m)
+            HomeCard.Streak -> StreakTile(focusStreak(state.focusSessions, zone, today, now), onClick = onStartFocus, modifier = m)
+            HomeCard.Upcoming -> UpcomingCard(upcoming(state.workItems, zone, now), zone, today, onClick = onOpenTasks, modifier = m)
         }
     }
 
@@ -176,18 +197,16 @@ fun HomeScreen(
         } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.akadi_wordmark), contentDescription = "Akadi", modifier = Modifier.padding(start = 4.dp).height(40.dp).aspectRatio(361.1f / 141.5f))
-            Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
-                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            // A guest gets words, as signing in is theirs to do; an account only needs its state.
+            val icon = accountIcon(account)
+            Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = if (account == SYNC_FAILED) AkColor.Error else AkColor.PrimaryContainer, contentColor = if (account == SYNC_FAILED) Color.White else AkColor.OnPrimaryContainer) {
+                if (icon != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = "$account. Opens Profile")
+                } else Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text(account, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
-
-        Text(
-            headline(active),
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp).semantics { heading() },
-        )
 
             val cards = layout.shown.filter(::hasContent)
             // on launch the cards rise in one after another, as the opening intro fades
@@ -222,15 +241,6 @@ private fun gwaHint(active: List<Subject>): String =
     active.firstOrNull { it.status == SubjectState.MidtermOnly || it.status == SubjectState.Ungraded }
         ?.let { "Add your final scores in ${it.name} to see your estimate." }
         ?: if (active.isEmpty()) "Add your subjects on the Subjects tab to see your estimate." else "Finish a subject's grades to see your estimate."
-
-private val WORDS = listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
-
-private fun headline(active: List<Subject>): String {
-    val watch = active.count { it.toWatch }
-    val n = WORDS.getOrElse(active.size) { active.size.toString() }
-    val noun = if (active.size == 1) "subject" else "subjects"
-    return if (watch == 0) "$n $noun. All on track." else "$n $noun. ${WORDS.getOrElse(watch) { "$watch" }} to watch."
-}
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F5, widthDp = 390, heightDp = 844)
 @Composable

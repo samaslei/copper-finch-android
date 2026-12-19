@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.components.OneLineText
+import androidx.compose.ui.text.font.FontWeight
 import com.akadi.studenthub.ui.shapes.withText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -172,7 +174,7 @@ private fun SubjectStrip(subjects: List<Subject>, selectedId: String, onSelect: 
             ) {
                 // The subject's light tint: several full fills (copper, teal, brown) vanish on this band.
                 Box(Modifier.size(42.dp.withText()).clip(outline).background(s.shape.soft), contentAlignment = Alignment.Center) {
-                    Text(badge, style = MaterialTheme.typography.labelMedium, color = s.shape.onSoft)
+                    Text(initials(s.name), style = MaterialTheme.typography.labelLarge, color = s.shape.onSoft)
                 }
             }
         }
@@ -217,7 +219,7 @@ internal fun GwaTile(showAll: Boolean, gwa: String?, note: String, hint: String,
         modifier = modifier,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            OneLineText(label, MaterialTheme.typography.titleLarge, Modifier.weight(1f))
             Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(20.dp))
         }
         if (gwa != null) {
@@ -266,10 +268,10 @@ internal fun StreakTile(streak: FocusStreak, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** The next exam, deadline and task on one connected timeline; opens Schedule. */
+/** What's late, on today, and next of each kind, on one connected timeline; opens Schedule. */
 @Composable
 internal fun UpcomingCard(
-    rows: List<Pair<UpcomingKind, WorkItem?>>,
+    rows: List<UpcomingRow>,
     zone: ZoneId,
     today: LocalDate,
     onClick: () -> Unit,
@@ -277,13 +279,13 @@ internal fun UpcomingCard(
 ) {
     Tile(modifier, onClick = onClick) {
         Text("Upcoming", style = MaterialTheme.typography.titleLarge)
-        if (rows.all { it.second == null }) {
+        if (rows.all { it.item == null }) {
             Text("Nothing coming up", style = MaterialTheme.typography.titleSmall)
             Text("Add a task", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
         } else {
             Column {
-                rows.forEachIndexed { i, (kind, item) ->
-                    TimelineRow(kind, item, zone, today, first = i == 0, last = i == rows.lastIndex)
+                rows.forEachIndexed { i, row ->
+                    TimelineRow(row, zone, today, first = i == 0, last = i == rows.lastIndex)
                 }
             }
         }
@@ -291,8 +293,11 @@ internal fun UpcomingCard(
 }
 
 @Composable
-private fun TimelineRow(kind: UpcomingKind, item: WorkItem?, zone: ZoneId, today: LocalDate, first: Boolean, last: Boolean) {
+private fun TimelineRow(row: UpcomingRow, zone: ZoneId, today: LocalDate, first: Boolean, last: Boolean) {
+    val (kind, item, more) = row
     val dot = when (kind) {
+        UpcomingKind.Overdue -> AkColor.Error
+        UpcomingKind.Today -> AkColor.Inverse
         UpcomingKind.Exam -> AkColor.WorkExam
         UpcomingKind.Due -> AkColor.WorkDue
         UpcomingKind.Task -> AkColor.WorkTask
@@ -309,9 +314,9 @@ private fun TimelineRow(kind: UpcomingKind, item: WorkItem?, zone: ZoneId, today
             if (item != null) drawCircle(dot, 7.dp.toPx(), c) else drawCircle(line, 6.dp.toPx(), c, style = Stroke(2.dp.toPx()))
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp)) {
-            Text(kind.label, style = MaterialTheme.typography.labelSmall, color = AkColor.Muted)
+            Text(kind.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = if (kind == UpcomingKind.Overdue) AkColor.Error else AkColor.Ink)
             if (item != null) {
-                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
                 Text("None yet", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
             }
@@ -319,8 +324,12 @@ private fun TimelineRow(kind: UpcomingKind, item: WorkItem?, zone: ZoneId, today
         if (item != null) {
             val whenDue = dueLabel(item, zone, today)
             Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
-                Text(whenDue.substringBefore(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
-                Text(whenDue.substringAfter(" · "), style = MaterialTheme.typography.labelSmall, color = AkColor.Muted)
+                // the Today row already says the day, so its time takes the bold line
+                val (day, time) = whenDue.split(" · ", limit = 2)
+                val onToday = kind == UpcomingKind.Today
+                Text(if (onToday) time.replaceFirstChar { it.uppercase() } else day, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                val under = if (more > 0) "and $more more" else time.takeIf { !onToday }
+                if (under != null) Text(under, style = MaterialTheme.typography.labelSmall, color = AkColor.Muted)
             }
         }
     }

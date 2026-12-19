@@ -1,5 +1,10 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -137,10 +142,14 @@ fun ProfileScreen(
     onDeleteAccount: suspend () -> Unit,
     onSendFeedback: suspend (FeedbackReport) -> Unit,
     onReplayTour: () -> Unit,
+    /** Which side shows: the account, or Settings. */
+    inSettings: Boolean,
+    onSettings: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var askDelete by rememberSaveable { mutableStateOf(false) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
+    // not saved: rotating cancels the request, so a saved true would never clear
+    var deleting by remember { mutableStateOf(false) }
     var deleteError by rememberSaveable { mutableStateOf<String?>(null) }
     var askClear by rememberSaveable { mutableStateOf(false) }
     // true creates an account, false signs in to one
@@ -155,11 +164,19 @@ fun ProfileScreen(
     val coach = LocalCoach.current
     val uri = LocalUriHandler.current
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Profile", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+    BackHandler(inSettings) { onSettings(false) }
+    // Each side keeps its own scroll, so coming back lands where you left.
+    val sides = modifier.fillMaxSize()
+    val inside = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp)
+    val mainScroll = rememberScrollState()
+    if (!inSettings) Column(sides.verticalScroll(mainScroll).then(inside), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Profile", style = MaterialTheme.typography.displayMedium, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
+            IconButton(
+                onClick = { onSettings(true) },
+                colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
+            ) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+        }
 
         AccountCard {
             val session = account.session
@@ -167,7 +184,10 @@ fun ProfileScreen(
                 Avatar((session?.email ?: "Guest").first().uppercaseChar())
                 Column {
                     Text(if (session != null) "Signed in" else "Guest", style = MaterialTheme.typography.titleLarge)
-                    Text(session?.email ?: "Everything stays on this phone.", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        session?.email ?: if (account.ended) "You were signed out. Sign in again to see your account's records." else "Everything stays on this phone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             if (session != null) {
@@ -229,10 +249,6 @@ fun ProfileScreen(
         if (term != null) Semester(term, onDates = { dating = true })
 
         Group("Grading") {
-            Card {
-                Row2("Scale", "1.00 best · 5.00 fail")
-                Row2("Passing grade", "3.00")
-            }
             val w = settings.midtermWeight
             Box(Modifier.coachTarget(Target.Weights)) { Counter(
                 "Default weights", "$w / ${100 - w}", "Less midterm weight", "More midterm weight",
@@ -244,6 +260,15 @@ fun ProfileScreen(
             Card {
                 LinkRow("Default permutation", if (settings.scale == GradeScale.DEFAULT) "The percent you need for each grade, for new subjects." else "Your own percents, for new subjects.") { editScale = true }
             }
+        }
+
+    } else Column(sides.verticalScroll(rememberScrollState()).then(inside), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconButton(
+                onClick = { onSettings(false) },
+                colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
+            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Profile") }
+            Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
         }
 
         Group("Sound and touch") {
@@ -272,7 +297,7 @@ fun ProfileScreen(
         Group("Help and feedback") {
             val canSend = account.session != null && sync.configured
             Card {
-                LinkRow("Replay the guide", "Walk through every feature again.", onReplayTour)
+                LinkRow("Replay the guide", "Walk through every feature again.") { onSettings(false); onReplayTour() }
                 HorizontalDivider(color = RowLine)
                 LinkRow(
                     "Send feedback or report a bug",
@@ -344,7 +369,7 @@ fun ProfileScreen(
         }
 
         Text(
-            "Akadi: Student Hub · ${BuildConfig.VERSION_NAME}\nMade by Team Copper Finch · akadii.team@gmail.com\nGrades shown are planning estimates, not your official record.",
+            "Akadi: Student Hub · ${BuildConfig.VERSION_NAME}\nMade by Team Copper Finch · akadii.team@gmail.com",
             style = MaterialTheme.typography.bodySmall,
             color = AkColor.Muted,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -541,14 +566,6 @@ private fun LinkRow(title: String, note: String, onClick: (() -> Unit)?) {
             Text(note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
         }
         if (onClick != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = AkColor.Muted)
-    }
-}
-
-@Composable
-private fun Row2(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(value, style = MaterialTheme.typography.titleSmall)
     }
 }
 

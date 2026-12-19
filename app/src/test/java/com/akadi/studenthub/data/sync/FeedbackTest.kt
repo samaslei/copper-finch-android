@@ -32,7 +32,10 @@ class FeedbackTest {
             override fun load() = AuthSession("access", "refresh", Long.MAX_VALUE / 2, "user-1", "e@x.co")
             override fun save(session: AuthSession?) = Unit
         }
-        val account = Account(SupabaseAuth("https://auth.test", "key", { _, _, _, _ -> error("no auth calls") }), store)
+        val account = Account(SupabaseAuth("https://auth.test", "key", { _, _, _, _ ->
+            // a refresh after a 401
+            200 to """{"access_token":"access","refresh_token":"r","expires_in":3600,"user":{"id":"user-1"}}"""
+        }), store)
         return AkadiApi("https://api.test", account, http) to bodies
     }
 

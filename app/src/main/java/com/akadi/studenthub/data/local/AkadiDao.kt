@@ -108,6 +108,18 @@ interface AkadiDao {
 
     // --- sync: every row, archived included ---
 
+    @Query("SELECT * FROM subjects WHERE subject_uuid = :id")
+    suspend fun anySubject(id: String): SubjectEntity?
+
+    @Query("SELECT * FROM subject_grades WHERE grade_uuid = :id")
+    suspend fun anyGrade(id: String): SubjectGradeEntity?
+
+    @Query("SELECT * FROM work_items WHERE work_uuid = :id")
+    suspend fun anyWorkItem(id: String): WorkItemEntity?
+
+    @Query("SELECT * FROM class_times WHERE class_uuid = :id")
+    suspend fun anyClassTime(id: String): ClassTimeEntity?
+
     @Query("SELECT * FROM terms")
     suspend fun allTerms(): List<TermEntity>
 

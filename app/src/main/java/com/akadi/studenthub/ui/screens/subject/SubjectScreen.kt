@@ -13,8 +13,6 @@ import com.akadi.studenthub.ui.screens.start.CoachEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +60,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,7 +73,6 @@ import com.akadi.studenthub.grading.GradingEngine
 import com.akadi.studenthub.grading.NeededStatus
 import com.akadi.studenthub.grading.PeriodGrade
 import com.akadi.studenthub.grading.Weights
-import com.akadi.studenthub.ui.components.MetaTag
 import com.akadi.studenthub.ui.components.MorphChip
 import com.akadi.studenthub.ui.components.SectionCard
 import com.akadi.studenthub.ui.components.gradeText
@@ -108,10 +104,12 @@ fun SubjectScreen(
     modifier: Modifier = Modifier,
     /** The student's own default permutation, used until this subject has scores or its own. */
     defaultScale: GradeScale = GradeScale.DEFAULT,
+    /** Shown instead when the subject no longer exists. */
+    onGone: @Composable () -> Unit = {},
 ) {
     var currentId by rememberSaveable { mutableStateOf(startId) }
-    val subject = state.subject(currentId) ?: return
-    val term = state.termOf(subject.id) ?: return
+    val subject = state.subject(currentId) ?: return onGone()
+    val term = state.termOf(subject.id) ?: return onGone()
     val locked = term.archived
     var sheet by rememberSaveable { mutableStateOf(SheetKind.None) }
     var askDrop by rememberSaveable { mutableStateOf(false) }
@@ -140,7 +138,7 @@ fun SubjectScreen(
             if (locked) com.akadi.studenthub.ui.screens.subjects.LockedBanner()
             Hero(subject, target)
             if (subject.status != SubjectState.Dropped) {
-                GradeCards(subject, scores)
+                GradeCards(subject)
             }
             when (subject.status) {
                 SubjectState.Graded -> Breakdown(subject)
@@ -151,12 +149,6 @@ fun SubjectScreen(
             if (subject.status != SubjectState.Dropped && (scores != null || !locked)) {
                 ScoresCard(sheetNow, onOpen = if (locked) null else { { sheet = SheetKind.Scores } })
             }
-            Text(
-                "Rounded half-up to the hundredth. A planning estimate, not your official grade.",
-                Modifier.padding(horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = AkColor.Muted,
-            )
         }
     }
 
@@ -308,16 +300,19 @@ private fun TopRow(subjects: List<Subject>, subject: Subject, onBack: () -> Unit
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(subject: Subject, showWeights: Boolean) {
-    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(subject.name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MetaTag(subject.code)
-            MetaTag("${subject.units} units")
-            if (showWeights) MetaTag(weightsText(subject.weights))
-        }
+        Text(
+            listOfNotNull(
+                subject.code.ifBlank { null },
+                if (subject.units == 1) "1 unit" else "${subject.units} units",
+                weightsText(subject.weights).takeIf { showWeights },
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodyLarge,
+            color = AkColor.Muted,
+        )
     }
 }
 
@@ -418,8 +413,9 @@ private fun SettingsSheet(
             HorizontalDivider(color = AkColor.Surface)
             SettingRow("Set grade or INC") { onOpen(SheetKind.Grade) }
         }
-        SettingsCard { SettingRow("Name, code and units", onClick = onEdit) }
         SettingsCard {
+            SettingRow("Edit subject", onClick = onEdit)
+            HorizontalDivider(color = AkColor.Surface)
             if (!subject.dropped) {
                 SettingRow("Drop subject…", modifier = Modifier.coachTarget(Target.Drop), onClick = onDrop)
                 HorizontalDivider(color = AkColor.Surface)
@@ -439,7 +435,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 @Composable
 private fun SettingRow(label: String, value: String? = null, modifier: Modifier = Modifier, color: Color = AkColor.Ink, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -450,24 +446,17 @@ private fun SettingRow(label: String, value: String? = null, modifier: Modifier 
 }
 
 @Composable
-private fun GradeCards(subject: Subject, scores: ScoreSheet?) {
+private fun GradeCards(subject: Subject) {
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        GradeCard("Midterm · ${subject.weights.midterm.stripTrailingZeros().toPlainString()}%", subject.midterm, scores, ScorePeriod.Midterm, Modifier.weight(1f))
-        GradeCard("Final · ${subject.weights.final.stripTrailingZeros().toPlainString()}%", subject.final, scores, ScorePeriod.Finals, Modifier.weight(1f))
+        GradeCard("Midterm · ${subject.weights.midterm.stripTrailingZeros().toPlainString()}%", subject.midterm, Modifier.weight(1f))
+        GradeCard("Final · ${subject.weights.final.stripTrailingZeros().toPlainString()}%", subject.final, Modifier.weight(1f))
     }
 }
 
 /** View only: the grade comes from the score tracker, or from Set grade or INC in the settings. */
 @Composable
-private fun GradeCard(label: String, grade: PeriodGrade?, scores: ScoreSheet?, period: ScorePeriod, modifier: Modifier) {
+private fun GradeCard(label: String, grade: PeriodGrade?, modifier: Modifier) {
     val isInc = grade == PeriodGrade.Inc
-    val percent = scores?.term(period)?.percent
-    val source = when {
-        grade == null -> "No scores yet"
-        isInc -> "Pending"
-        percent != null && grade == PeriodGrade.Value(scores.scale.grade(percent)) -> "${percentText(percent)} from scores"
-        else -> "Set by you"
-    }
     Surface(
         modifier = modifier.fillMaxHeight().semantics(mergeDescendants = true) {}.then(if (grade == null) Modifier.dashedBorder(AkColor.Outline, 28.dp) else Modifier),
         shape = RoundedCornerShape(28.dp),
@@ -478,7 +467,6 @@ private fun GradeCard(label: String, grade: PeriodGrade?, scores: ScoreSheet?, p
         Column(Modifier.padding(vertical = 14.dp, horizontal = 10.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = quiet)
             Text(grade?.gradeText() ?: "—", style = MaterialTheme.typography.displaySmall)
-            Text(source, style = MaterialTheme.typography.labelMedium, color = quiet, textAlign = TextAlign.Center)
         }
     }
 }
@@ -548,7 +536,7 @@ private fun ScoresCard(scores: ScoreSheet, onOpen: (() -> Unit)?) {
     SectionCard(Modifier.coachTarget(Target.Scores)) {
         Text("Scores", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(
-            if (onOpen == null) "The scores recorded for this subject." else "Add your quiz, lab and exam scores. Your grades are worked out from them.",
+            "Quizzes, labs and exams",
             style = MaterialTheme.typography.bodyMedium,
         )
         if (scores.overallPercent != null) ScoreLine("Overall", scores.resultText(scores.overallPercent))

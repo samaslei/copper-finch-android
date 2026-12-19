@@ -54,7 +54,7 @@ class RoomAkadiRepository(
     override suspend fun saveWorkItem(id: String?, input: WorkInput): String {
         input.titleError()?.let { throw RecordRuleException(it) }
         val previous = id?.let { dao.workItem(it) ?: throw RecordRuleException("That item no longer exists.") }
-        val dueAt = input.dueMinutes?.let { input.dueDate.atStartOfDay(zone()).plusMinutes(it.toLong()).toInstant() }
+        val dueAt = input.dueMinutes?.let { input.dueDate.atTime(it / 60, it % 60).atZone(zone()).toInstant() }
         val now = now()
         val uuid = previous?.workUuid ?: newId()
         val dueDate = if (dueAt == null) input.dueDate else null
@@ -241,6 +241,10 @@ class RoomAkadiRepository(
     override suspend fun editSubject(id: String, change: (Subject) -> Subject) = db.withTransaction {
         val row = editable(id)
         val updated = change(row.toSubject())
+        // a grade row holds one INC, as on the server
+        if (updated.midterm == PeriodGrade.Inc && updated.final == PeriodGrade.Inc) {
+            throw RecordRuleException("This subject already has an INC. Clear or complete it first.")
+        }
         dao.upsertGrade(updated.toGradeEntity(row.grade, newId(), now()))
     }
 

@@ -49,7 +49,7 @@ class AppContainer(context: Context) {
         )
     }
     val api: AkadiApi by lazy { AkadiApi(BuildConfig.API_URL, account, UrlHttp) }
-    val sync: Sync by lazy { Sync(api, account, { spaces.current().db.dao() }, { spaces.current().syncPrefs }) }
+    val sync: Sync by lazy { Sync(api, account, { spaces.current().db }, { spaces.current().syncPrefs }) }
 }
 
 class AkadiApplication : Application() {

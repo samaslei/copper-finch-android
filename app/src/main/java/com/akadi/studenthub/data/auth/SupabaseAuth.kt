@@ -61,9 +61,9 @@ class SupabaseAuth(
     suspend fun refresh(refreshToken: String): AuthSession =
         session(call("token?grant_type=refresh_token", buildJsonObject { put("refresh_token", refreshToken) }))
 
-    /** Revokes the refresh token on the server. Best effort: the local session is cleared regardless. */
+    /** Ends this phone's session on the server, not the account's other phones. Best effort: the local session is cleared regardless. */
     suspend fun signOut(accessToken: String) {
-        runCatching { call("logout", JsonObject(emptyMap()), bearer = accessToken) }
+        runCatching { call("logout?scope=local", JsonObject(emptyMap()), bearer = accessToken) }
     }
 
     private suspend fun call(path: String, body: JsonObject, bearer: String? = null): JsonObject {
@@ -92,8 +92,9 @@ class SupabaseAuth(
         if (access == null || refresh == null || id == null) {
             throw AuthException("Sign-in failed. Try again.")
         }
-        val expiresAt = json["expires_at"]?.jsonPrimitive?.long
-            ?: (now() + (json["expires_in"]?.jsonPrimitive?.long ?: 3600))
+        // By this phone's clock, which may be off from the server's.
+        val expiresAt = json["expires_in"]?.jsonPrimitive?.long?.let { now() + it }
+            ?: json["expires_at"]?.jsonPrimitive?.long ?: (now() + 3600)
         return AuthSession(access, refresh, expiresAt, id, str(user, "email").orEmpty())
     }
 
