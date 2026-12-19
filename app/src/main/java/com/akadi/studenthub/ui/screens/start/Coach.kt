@@ -68,7 +68,9 @@ object Target {
     const val AddSubject = "subject.add"
     const val SubjectForm = "subject.form"
     const val SubjectRow = "subject.row"
-    const val Midterm = "subject.midterm"
+    const val SubjectMenu = "subject.menu"
+    const val Scores = "subject.scores"
+    const val ScoreForm = "subject.scoreform"
     const val AimFor = "subject.aim"
     const val Drop = "subject.drop"
     const val Gwa = "home.gwa"
@@ -133,21 +135,23 @@ val COACH_STEPS = listOf(
         CoachPlace.Tasks, note = "Akadi reminds you before each class.",
     ),
     CoachStep(
-        CoachEvent.GradeSet, "Enter a grade",
+        CoachEvent.GradeSet, "Enter your scores",
         listOf(
             open("subjects", "Subjects"),
             part("Open a subject", Target.SubjectRow),
-            part("Tap Midterm or Final and pick a grade", Target.Midterm),
+            part("Tap Open score tracker", Target.Scores),
+            part("Add a score, like 45 out of 50, then Done", Target.ScoreForm),
         ),
         CoachPlace.Subject,
-        note = "1.00 is best and 3.00 passes. INC stays out of your GWA until you record the completion grade.",
+        note = "Akadi works out your grade from them. Only have the grade, or an INC? Tap ⋮, then Set grade or INC.",
     ),
     CoachStep(
         CoachEvent.TargetPicked, "Plan your final",
         listOf(
             open("subjects", "Subjects"),
             part("Open Calculus II, which has only a midterm", Target.SubjectRow),
-            part("Pick a grade under Aim for", Target.AimFor),
+            part("Tap ⋮ at the top", Target.SubjectMenu),
+            part("Tap Aim for and pick a grade", Target.AimFor),
         ),
         CoachPlace.MidtermOnlySubject, note = "Akadi shows the final grade you need, or says it's out of reach.",
     ),
@@ -156,7 +160,8 @@ val COACH_STEPS = listOf(
         listOf(
             open("subjects", "Subjects"),
             part("Open a subject", Target.SubjectRow),
-            part("Scroll down and tap Drop subject", Target.Drop),
+            part("Tap ⋮ at the top", Target.SubjectMenu),
+            part("Tap Drop subject", Target.Drop),
         ),
         CoachPlace.Subject, note = "A dropped subject is left out of your GWA. Go ahead and try it: this is only the sample.",
     ),

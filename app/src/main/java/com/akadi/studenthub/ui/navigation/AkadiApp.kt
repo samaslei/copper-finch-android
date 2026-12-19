@@ -329,8 +329,7 @@ fun AkadiApp(
                             setDropped = vm::setDropped,
                             edit = { navController.navigate("subject/$it/edit") },
                             delete = { vm.deleteSubject(it) { navController.popBackStack() }; sfx(Sfx.Delete) },
-                            saveScores = vm::saveScores,
-                            useScoreGrades = { id, mid, fin -> vm.useScoreGrades(id, mid, fin); sfx(Sfx.Save) },
+                            saveScores = { id, sheet -> vm.saveScores(id, sheet); if (sheet.midterm.percent != null || sheet.finals.percent != null) coach(CoachEvent.GradeSet) },
                         ),
                         onBack = { navController.popBackStack() },
                     )

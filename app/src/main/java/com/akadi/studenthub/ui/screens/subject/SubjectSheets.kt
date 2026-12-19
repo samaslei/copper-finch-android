@@ -79,9 +79,11 @@ internal fun GradePickerSheet(
     onClear: (() -> Unit)?,
     onPick: (PeriodGrade) -> Unit,
     onDismiss: () -> Unit,
+    header: @Composable () -> Unit = {},
 ) {
     val options = if (allowInc) GRADE_OPTIONS + PeriodGrade.Inc else GRADE_OPTIONS
     AkSheet(title, onDismiss) {
+        header()
         Text("1.00 is best, 3.00 passes, 5.00 fails.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted)
         options.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

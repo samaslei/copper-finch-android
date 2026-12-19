@@ -1,5 +1,6 @@
 package com.akadi.studenthub.data
 
+import com.akadi.studenthub.grading.PeriodGrade
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.serialization.json.Json
@@ -136,6 +137,22 @@ data class ScoreSheet(
             },
         )
     }
+}
+
+/**
+ * The subject's grades after its scores went from [before] to [after]. A period with scores takes
+ * their grade, one whose last score was removed goes back to empty, and one that never had scores
+ * keeps what the student set. An INC stays until its completion grade is recorded.
+ */
+fun Subject.withScores(before: ScoreSheet?, after: ScoreSheet): Subject {
+    fun next(current: PeriodGrade?, period: ScorePeriod): PeriodGrade? {
+        fun from(sheet: ScoreSheet?) = sheet?.grade(sheet.term(period).percent)?.let { PeriodGrade.Value(it) }
+        return when (current) {
+            PeriodGrade.Inc -> current
+            else -> from(after) ?: current.takeIf { it != from(before) }
+        }
+    }
+    return copy(midterm = next(midterm, ScorePeriod.Midterm), final = next(final, ScorePeriod.Finals))
 }
 
 /** Two decimals, half-up, so 95.999… reads and grades as 96.00. */
