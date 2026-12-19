@@ -236,6 +236,10 @@ internal fun fitLines(need: List<Int>, fit: (List<Int>) -> Boolean): List<Int> {
 /** Whole days until [day], for an exam's countdown pill. */
 internal fun daysUntil(day: LocalDate, today: LocalDate) = (day.toEpochDay() - today.toEpochDay()).toInt()
 
+/** Not done and late: an assignment once its time passes, anything else once its last day does. */
+internal fun WorkItem.overdue(now: Instant, zone: ZoneId): Boolean =
+    !done && if (kind == Kind.Assignment && dueAt != null) lastDueAt(zone)!!.isBefore(now) else lastDay(zone) < now.atZone(zone).toLocalDate()
+
 /** Still to come, or not done yet: past deadlines and to-dos stay until they're ticked. */
 internal fun WorkItem.upcoming(now: Instant, zone: ZoneId): Boolean = when {
     kind == Kind.Exam -> !done && (dueAt?.plusSeconds(ASSUMED_MINUTES * 60L)?.isAfter(now) ?: (dueDay(zone) >= now.atZone(zone).toLocalDate()))

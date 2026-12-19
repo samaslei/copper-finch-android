@@ -5,8 +5,10 @@ import com.akadi.studenthub.data.WorkItem
 import com.akadi.studenthub.data.WorkType
 import com.akadi.studenthub.grading.Standing
 import com.akadi.studenthub.ui.components.gradeText
+import com.akadi.studenthub.ui.screens.schedule.overdue
+import com.akadi.studenthub.ui.screens.schedule.upcoming
 import java.math.BigDecimal
-import java.time.LocalDate
+import java.time.Instant
 import java.time.ZoneId
 
 /** What the hero card says and lists, worked out apart from how it is drawn. */
@@ -50,17 +52,33 @@ internal fun heroFacts(s: Subject): HeroFacts {
     }
 }
 
-/** The three kinds of work the Upcoming card lists. */
-internal enum class UpcomingKind(val label: String, val matches: (WorkType) -> Boolean) {
-    Exam("Next exam", { it.isEvent }),
-    Due("Next assignment", { it == WorkType.Deadline }),
-    Task("Next to-do", { it == WorkType.Task }),
+/** The rows of the Upcoming card, in order. */
+internal enum class UpcomingKind(val label: String) {
+    Overdue("Overdue"), Today("Today"), Exam("Next exam"), Due("Next assignment"), Task("Next to-do")
 }
 
-/** For each kind, the earliest open item due today or later, or null when there is none. */
-internal fun upcoming(items: List<WorkItem>, zone: ZoneId, today: LocalDate): List<Pair<UpcomingKind, WorkItem?>> {
-    val open = items.filter { !it.done && it.lastDay(zone) >= today }
-    return UpcomingKind.entries.map { kind ->
-        kind to open.filter { kind.matches(it.type) }.minByOrNull { it.dueInstant(zone) }
-    }
+/** A row's first item, and how many [more] it stands for; no item reads "None yet". */
+internal data class UpcomingRow(val kind: UpcomingKind, val item: WorkItem?, val more: Int = 0)
+
+/**
+ * What's late and what's on today, when there is any, then the next of each kind after today,
+ * so nothing is listed twice.
+ */
+internal fun upcoming(items: List<WorkItem>, zone: ZoneId, now: Instant): List<UpcomingRow> {
+    val today = now.atZone(zone).toLocalDate()
+    val open = items.filter { !it.done }.sortedBy { it.dueInstant(zone) }
+    val late = open.filter { !it.type.isEvent && it.overdue(now, zone) }
+    val onToday = open.filter { it !in late && it.covers(today, zone) && it.upcoming(now, zone) }
+    val next = open.filter { it.dueDay(zone) > today }
+    return listOf(UpcomingKind.Overdue to late, UpcomingKind.Today to onToday).filter { it.second.isNotEmpty() }
+        .map { (kind, some) -> UpcomingRow(kind, some.first(), some.size - 1) } +
+        UpcomingRow(UpcomingKind.Exam, next.firstOrNull { it.type.isEvent }) +
+        UpcomingRow(UpcomingKind.Due, next.firstOrNull { it.type == WorkType.Deadline }) +
+        UpcomingRow(UpcomingKind.Task, next.firstOrNull { it.type == WorkType.Task })
+}
+
+/** Two letters for a subject's shape: "IM" for Information Management, "DS" for DSA. */
+internal fun initials(name: String): String {
+    val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    return (if (words.size > 1) words.take(2).joinToString("") { it.take(1) } else words.firstOrNull().orEmpty().take(2)).uppercase()
 }
