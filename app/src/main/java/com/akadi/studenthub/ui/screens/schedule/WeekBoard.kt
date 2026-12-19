@@ -132,7 +132,7 @@ internal fun WeekBoard(
     val nowMinute = now.atZone(zone).toLocalTime().let { it.hour * 60 + it.minute }
     val days = boardDays(monday, classes, state.workItems, zone)
     var only by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val shows = { k: Kind -> k == Kind.Exam || only.isEmpty() || k.name in only }
+    val shows = { k: Kind -> only.isEmpty() || k.name in only }
     val perDay = days.associateWith { dayEntries(classes, state.workItems, it, zone) }
     // Only things with a time sit on the board; all-day items live in Day and Upcoming.
     val rows = Part.entries.map { part -> days.map { d -> perDay.getValue(d).filter { it.start != null && Part.of(it.start) == part } } }
@@ -399,9 +399,9 @@ private val Kind.icon: ImageVector
         Kind.Todo -> Icons.Outlined.TaskAlt
     }
 
-/** Show only: several kinds can be on (on Week, exams always show). Hidden kinds wear a closed eye. */
+/** Show only: several kinds can be on, two to a row. Hidden kinds wear a closed eye. */
 @Composable
-internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Assignment, Kind.Todo)) {
+internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Exam, Kind.Todo, Kind.Assignment)) {
     val sfx = LocalSfx.current
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Show only", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, modifier = Modifier.weight(1f).semantics { heading() })
@@ -414,15 +414,18 @@ internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds
             )
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        kinds.forEach { k ->
-            val on = k.name in only
-            val hidden = only.isNotEmpty() && !on
-            FilterButton(k, on, hidden, Modifier.weight(1f)) {
-                sfx(Sfx.Blip)
-                val next = if (on) only - k.name else only + k.name
-                onChange(if (next.size == kinds.size) emptyList() else next)
+    kinds.chunked(2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { k ->
+                val on = k.name in only
+                val hidden = only.isNotEmpty() && !on
+                FilterButton(k, on, hidden, Modifier.weight(1f)) {
+                    sfx(Sfx.Blip)
+                    val next = if (on) only - k.name else only + k.name
+                    onChange(if (next.size == kinds.size) emptyList() else next)
+                }
             }
+            if (pair.size == 1) Box(Modifier.weight(1f))
         }
     }
 }
@@ -442,25 +445,26 @@ private fun FilterButton(kind: Kind, on: Boolean, hidden: Boolean, modifier: Mod
     val face = when { hidden -> Face.Closed; opening -> Face.Opening; else -> Face.Kind }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = kind.color,
-        contentColor = kind.onColor,
-        border = if (on) BorderStroke(2.dp, kind.onColor) else null,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
+        contentColor = AkColor.Ink,
         modifier = modifier.alpha(if (hidden) 0.5f else 1f).semantics {
             stateDescription = when { on -> "Showing"; hidden -> "Hidden"; else -> "Shown" }
         },
     ) {
-        Column(Modifier.heightIn(min = 76.dp).padding(top = 12.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(34.dp).background(Color.White.copy(alpha = 0.55f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val tile = RoundedCornerShape(13.dp)
+            Box(Modifier.size(40.dp).background(kind.color, tile).then(if (on) Modifier.border(2.dp, kind.onColor, tile) else Modifier), contentAlignment = Alignment.Center) {
                 AnimatedContent(face, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.4f)) togetherWith fadeOut() }, label = "filterIcon") { f ->
                     Icon(
                         when (f) { Face.Closed -> Icons.Outlined.VisibilityOff; Face.Opening -> Icons.Outlined.Visibility; Face.Kind -> kind.icon },
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        tint = kind.onColor,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
-            Text(kind.plural, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(kind.plural, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
     }
 }

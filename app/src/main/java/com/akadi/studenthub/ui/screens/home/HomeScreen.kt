@@ -121,7 +121,7 @@ fun HomeScreen(
                 GwaTile(
                     showAll = showAll,
                     gwa = (if (showAll) all.gwa else term.gwa.gwa)?.gradeText(),
-                    note = if (showAll) "${state.terms.size} semesters · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
+                    note = if (showAll) "${state.terms.size} ${if (state.terms.size == 1) "semester" else "semesters"} · ${all.gradedUnits.toInt()} units" else "$counted of $units units counted",
                     hint = gwaHint(active),
                     onToggle = { allTerms = 1 - allTerms; coach(CoachEvent.ScopeChanged) },
                     modifier = m.coachTarget(Target.Gwa),
@@ -220,7 +220,7 @@ private fun droppedUnits(subjects: List<Subject>) = subjects.filter { it.dropped
 /** What to do to get a GWA estimate, when the term has none yet. */
 private fun gwaHint(active: List<Subject>): String =
     active.firstOrNull { it.status == SubjectState.MidtermOnly || it.status == SubjectState.Ungraded }
-        ?.let { "Add a final grade to ${it.name} to see your estimate." }
+        ?.let { "Add your final scores in ${it.name} to see your estimate." }
         ?: if (active.isEmpty()) "Add your subjects on the Subjects tab to see your estimate." else "Finish a subject's grades to see your estimate."
 
 private val WORDS = listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")

@@ -175,7 +175,7 @@ fun ScheduleScreen(
                     .onSizeChanged { filtersPx = it.height }
                     .background(Brush.verticalGradient(0f to AkColor.Bg.copy(alpha = 0f), 0.18f to AkColor.Bg))
                     .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-            ) { Filters(upcomingOnly, onChange = { upcomingOnly = it }, kinds = listOf(Kind.Exam, Kind.Assignment, Kind.Todo)) }
+            ) { Filters(upcomingOnly, onChange = { upcomingOnly = it }, kinds = listOf(Kind.Exam, Kind.Todo, Kind.Assignment)) }
         }
     }
 

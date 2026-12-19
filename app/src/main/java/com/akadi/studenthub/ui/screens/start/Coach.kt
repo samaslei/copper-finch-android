@@ -179,7 +179,7 @@ val COACH_STEPS = listOf(
             open("home", "Home"),
             part("Tap the GWA card", Target.Gwa),
         ),
-        CoachPlace.Home, note = "It switches between this term and all terms.",
+        CoachPlace.Home, note = "It switches between this semester and all semesters.",
     ),
     CoachStep(
         CoachEvent.WorkSaved, "Add something due",

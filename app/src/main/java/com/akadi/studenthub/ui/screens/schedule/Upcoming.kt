@@ -182,36 +182,34 @@ private fun KindCard(
 ) {
     val shown = if (expanded) items else items.take(2)
     val more = items.size - 2
-    Surface(shape = RoundedCornerShape(26.dp), color = kind.color, contentColor = kind.onColor, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 5.dp, end = 5.dp, bottom = 5.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(kind.plural, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
-                RollingText("$count", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = "$count open" })
-            }
-            Surface(shape = RoundedCornerShape(21.dp), color = Color.White, contentColor = AkColor.Ink, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 12.dp)) {
-                    if (items.isEmpty()) {
-                        Text(empty, style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.padding(vertical = 14.dp))
-                    }
-                    var firstOpen = true
-                    shown.forEachIndexed { i, w ->
-                        if (i > 0) HorizontalDivider(color = RowLine)
-                        row(w, firstOpen && !w.done)
-                        if (!w.done) firstOpen = false
-                    }
-                    if (more > 0 && canFold) {
-                        Text(
-                            if (expanded) "Show less" else "$more more",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = AkColor.Primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 44.dp)
-                                .clickable(role = Role.Button, onClick = onToggle)
-                                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                                .padding(top = 12.dp),
-                        )
-                    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(kind.plural, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+            RollingText("$count", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { contentDescription = "$count open" })
+        }
+        Surface(shape = RoundedCornerShape(21.dp), color = Color.White, contentColor = AkColor.Ink, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                if (items.isEmpty()) {
+                    Text(empty, style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, modifier = Modifier.padding(vertical = 14.dp))
+                }
+                var firstOpen = true
+                shown.forEachIndexed { i, w ->
+                    if (i > 0) HorizontalDivider(color = RowLine)
+                    row(w, firstOpen && !w.done)
+                    if (!w.done) firstOpen = false
+                }
+                if (more > 0 && canFold) {
+                    Text(
+                        if (expanded) "Show less" else "$more more",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = AkColor.Primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .clickable(role = Role.Button, onClick = onToggle)
+                            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                            .padding(top = 12.dp),
+                    )
                 }
             }
         }
