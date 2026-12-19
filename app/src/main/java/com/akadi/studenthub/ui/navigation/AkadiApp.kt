@@ -1,5 +1,7 @@
 package com.akadi.studenthub.ui.navigation
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.navigation.NavBackStackEntry
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineStart
@@ -112,8 +114,8 @@ private val SLIDE = tween<IntOffset>(300, easing = FastOutSlowInEasing)
 private val RISE = tween<IntOffset>(280, easing = FastOutSlowInEasing)
 
 private fun NavController.openTab(dest: Destination) {
-    // A subject page sits above the tabs; leave it first or Home stays covered.
-    if (currentDestination?.route in NO_BAR) popBackStack()
+    // Subject pages sit above the tabs; leave every one first, or they are saved with the tab and reopen on it.
+    while (currentDestination?.route in NO_BAR) if (!popBackStack()) break
     navigate(dest.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -125,6 +127,13 @@ private fun NavController.openTab(dest: Destination) {
 private fun NavController.startOver() {
     Destination.entries.forEach { clearBackStack(it.route) }
     navigate(Destination.Home.route) { popUpTo(graph.findStartDestination().id) { inclusive = true } }
+}
+
+/** For a subject page whose subject is gone, such as one deleted on another phone: back to where it was opened. */
+@Composable
+private fun NavController.LeaveIfOpen(entry: NavBackStackEntry) {
+    val top by currentBackStackEntryAsState()
+    if (top?.id == entry.id) LaunchedEffect(entry.id) { popBackStack() }
 }
 
 @Composable
@@ -139,6 +148,9 @@ fun AkadiApp(
     val uiState by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var newTerm by rememberSaveable { mutableStateOf(false) }
+    // Profile has two sides; going to its tab always lands on the account side.
+    var inSettings by rememberSaveable { mutableStateOf(false) }
+    val openTab: (Destination) -> Unit = { if (it == Destination.Profile) inSettings = false; navController.openTab(it) }
     val showBar = current?.route !in NO_BAR
     val openSubject: (String) -> Unit = { navController.navigate("subject/$it") }
     val addSubject: () -> Unit = { navController.navigate(ADD_SUBJECT_ROUTE) }
@@ -159,6 +171,16 @@ fun AkadiApp(
     }
     LaunchedEffect(userId) { if (canSync) vm.state.settledChanges(3.seconds).collect { sync.run() } }
 
+    // Another account has other subjects, so no page or tab may reopen on one of the last account's.
+    var lastUser by rememberSaveable { mutableStateOf(userId) }
+    LaunchedEffect(userId) {
+        if (userId != lastUser) {
+            lastUser = userId
+            if (navController.currentDestination?.route in NO_BAR) navController.startOver()
+            else Destination.entries.forEach { navController.clearBackStack(it.route) }
+        }
+    }
+
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val sfx = rememberSfx { settings.sound }
@@ -169,23 +191,52 @@ fun AkadiApp(
     // The guide: a welcome, then steps on a sample semester, each done when it's tried or on Next.
     val showcase = container.showcase
     val guideOn = settings.tourDone == 0
+    // Leaving the sample: back to Home on the student's own records, as the sample's screens are gone.
+    val leaveSample = { scope.launch { runCatching { navController.startOver() }; showcase.end() } }
     if (guideOn && settings.tourStep == 0) {
+        // Filling the sample takes a moment; neither button may act again until it's done.
+        var starting by remember { mutableStateOf(false) }
         CoachWelcome(
-            onStart = { scope.launch { showcase.start(); runCatching { navController.openTab(Destination.Home) }; settings.tourStep = 1 } },
-            // someone new has nothing to catch up on
-            onSkip = { if (settings.seenVersion == 0) settings.seenVersion = BuildConfig.VERSION_CODE; settings.tourDone = 1 },
+            onStart = {
+                starting = true
+                scope.launch {
+                    try {
+                        showcase.start()
+                        runCatching { navController.openTab(Destination.Home) }
+                        settings.tourStep = 1
+                    } finally {
+                        starting = false
+                    }
+                }
+            },
+            onSkip = {
+                // someone new has nothing to catch up on
+                if (settings.seenVersion == 0) settings.seenVersion = BuildConfig.VERSION_CODE
+                settings.tourDone = 1
+                // replayed from inside the guide: the sample must not stay behind as if it were theirs
+                if (showcase.running.value) leaveSample()
+            },
+            enabled = !starting,
         )
         return
     }
     // What's new: after an update, once the guide is done. A new install's guide covers it, so mark it seen.
-    LaunchedEffect(guideOn) { if (guideOn) settings.seenVersion = BuildConfig.VERSION_CODE }
+    LaunchedEffect(guideOn) { if (guideOn && settings.seenVersion == 0) settings.seenVersion = BuildConfig.VERSION_CODE }
     val news = if (guideOn) emptyList() else unseen(settings.seenVersion, BuildConfig.VERSION_CODE)
     if (news.isNotEmpty()) WhatsNewDialog(news) { settings.seenVersion = BuildConfig.VERSION_CODE }
 
     val data = (uiState as? AkadiUiState.Ready)?.data
     val stepIndex = if (guideOn) settings.tourStep - 1 else -1
-    // Leaving the sample: back to Home on the student's own records, as the sample's screens are gone.
-    val leaveSample = { scope.launch { runCatching { navController.startOver() }; showcase.end() } }
+    // "Plan your final" starts from the list: the subject left open by the step before may already be graded.
+    var ledStep by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(stepIndex) {
+        if (stepIndex != ledStep) {
+            ledStep = stepIndex
+            if (COACH_STEPS.getOrNull(stepIndex)?.event == CoachEvent.TargetPicked && navController.currentDestination?.route in NO_BAR) {
+                openTab(Destination.Subjects)
+            }
+        }
+    }
     val endGuide = { finished: Boolean ->
         settings.tourDone = 1
         settings.tourStep = 0
@@ -232,7 +283,7 @@ fun AkadiApp(
             if (showBar) {
                 InkPillBar(
                     selected = Destination.entries.firstOrNull { d -> current?.hierarchy?.any { it.route == d.route } == true },
-                    onOpen = { if (current?.hierarchy?.any { r -> r.route == it.route } != true) sfx(Sfx.Tap); navController.openTab(it) },
+                    onOpen = { if (current?.hierarchy?.any { r -> r.route == it.route } != true) sfx(Sfx.Tap); openTab(it) },
                 )
             }
         },
@@ -260,7 +311,8 @@ fun AkadiApp(
                     onAction = { navController.navigate(Destination.Home.route) { popUpTo(0) } },
                 )
                 state == null -> noTerm()
-                archiveOk && state.terms.isNotEmpty() && state.currentOrNull?.subjects?.isEmpty() != true -> content(state)
+                // a new, still empty semester doesn't hide the others
+                archiveOk && (state.terms.size > 1 || state.terms.size == 1 && state.currentOrNull?.subjects?.isEmpty() != true) -> content(state)
                 state.currentOrNull == null -> noTerm()
                 needSubjects && state.current.subjects.isEmpty() -> NoSubjectsState(state.current, onAddSubject = addSubject)
                 else -> content(state)
@@ -289,10 +341,12 @@ fun AkadiApp(
                     HomeScreen(
                         state = s,
                         onOpenSubject = openSubject,
-                        onOpenProfile = { navController.openTab(Destination.Profile) },
+                        onOpenProfile = { openTab(Destination.Profile) },
                         onStartFocus = { navController.openTab(Destination.Focus) },
                         onOpenTasks = { navController.openTab(Destination.Schedule) },
-                        layout = HomeLayout.decode(settings.homeOrder, settings.homeHidden),
+                        // the guide points at cards, so it shows them all and holds them still
+                        layout = if (guideOn) HomeLayout.DEFAULT else HomeLayout.decode(settings.homeOrder, settings.homeHidden),
+                        canEdit = !guideOn,
                         onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
                         editHintSeen = settings.homeEditSeen == 1,
                         onEditUsed = { settings.homeEditSeen = 1 },
@@ -309,6 +363,7 @@ fun AkadiApp(
                         onNewTerm = { newTerm = true },
                         onFinishTerm = { vm.finishTerm(it); sfx(Sfx.Finish); celebrate = true },
                         canFinish = !guideOn,
+                        onlyCurrent = guideOn && stepIndex > 0,
                         onSetDates = { id, start, end -> vm.setTermDates(id, start, end); coach(CoachEvent.TermChanged) },
                     )
                 }
@@ -344,17 +399,18 @@ fun AkadiApp(
                             setWeights = vm::setWeights,
                             setDropped = vm::setDropped,
                             edit = { navController.navigate("subject/$it/edit") },
-                            delete = { vm.deleteSubject(it) { navController.popBackStack() }; sfx(Sfx.Delete) },
+                            delete = { vm.deleteSubject(it) {}; sfx(Sfx.Delete) },
                             saveScores = { id, sheet -> vm.saveScores(id, sheet); if (sheet.midterm.percent != null || sheet.finals.percent != null) coach(CoachEvent.GradeSet) },
                         ),
                         onBack = { navController.popBackStack() },
+                        onGone = { navController.LeaveIfOpen(entry) },
                     )
                 }
             }
             composable(EDIT_SUBJECT_ROUTE) { entry ->
                 WithTerm(needSubjects = false, archiveOk = true) { s ->
                     val subject = s.subject(entry.arguments?.getString("id").orEmpty())
-                    if (subject != null) {
+                    if (subject == null) navController.LeaveIfOpen(entry) else {
                         AddSubjectScreen(
                             termLabel = s.termOf(subject.id)?.label.orEmpty(),
                             initial = NewSubject(subject.name, subject.code, subject.units, subject.shape, subject.weights),
@@ -444,13 +500,15 @@ fun AkadiApp(
                         navController.navigate(Destination.Home.route) { popUpTo(0) }
                     },
                     onSendFeedback = { container.api.sendFeedback(it) },
+                    inSettings = inSettings,
+                    onSettings = { inSettings = it },
                     onReplayTour = { settings.tourDone = 0; settings.tourStep = 0 },
                 )
             }
         }
         // After NavHost, so its graph is set before a tapped reminder opens a tab.
         LaunchedEffect(openRoute) {
-            Destination.entries.firstOrNull { it.route == openRoute }?.let { navController.openTab(it); onOpened() }
+            Destination.entries.firstOrNull { it.route == openRoute }?.let { openTab(it); onOpened() }
         }
 
         if (stepIndex in COACH_STEPS.indices) {
@@ -478,7 +536,7 @@ fun AkadiApp(
                             CoachPlace.Home -> navController.openTab(Destination.Home)
                             CoachPlace.Tasks -> navController.openTab(Destination.Schedule)
                             CoachPlace.Focus -> navController.openTab(Destination.Focus)
-                            CoachPlace.Profile -> navController.openTab(Destination.Profile)
+                            CoachPlace.Profile -> openTab(Destination.Profile)
                         }
                     },
                     onNext = { settings.tourStep = i + 2 },

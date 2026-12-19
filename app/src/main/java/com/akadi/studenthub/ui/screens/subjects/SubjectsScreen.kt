@@ -92,9 +92,11 @@ fun SubjectsScreen(
     modifier: Modifier = Modifier,
     /** False during the guide, so the sample semester can't be archived. */
     canFinish: Boolean = true,
+    /** True once the guide is past choosing a semester, as its later steps need the current one. */
+    onlyCurrent: Boolean = false,
 ) {
     var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
-    val term = state.terms.firstOrNull { it.id == viewingId } ?: state.currentOrNull ?: state.terms.first()
+    val term = state.terms.firstOrNull { it.id == viewingId && !onlyCurrent } ?: state.currentOrNull ?: state.terms.first()
     var sheet by rememberSaveable { mutableStateOf(TermSheet.None) }
     var showDropped by rememberSaveable { mutableStateOf(false) }
     val dropped = term.subjects.filter { it.dropped }
@@ -217,7 +219,8 @@ fun SubjectsScreen(
                     }
                 }
             }
-            TextButton(onClick = { sheet = TermSheet.None; onNewTerm() }, modifier = Modifier.heightIn(min = 48.dp)) {
+            // an empty new semester would leave the guide with nothing to point at
+            if (canFinish) TextButton(onClick = { sheet = TermSheet.None; onNewTerm() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Start a new semester", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
             }
         }

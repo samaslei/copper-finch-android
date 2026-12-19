@@ -1,11 +1,19 @@
 package com.akadi.studenthub
 
+import com.akadi.studenthub.ui.screens.start.CoachWelcome
+import com.akadi.studenthub.ui.navigation.InkPillBar
+import com.akadi.studenthub.ui.navigation.Destination
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import com.akadi.studenthub.ui.screens.schedule.ScheduleScreen
 import com.akadi.studenthub.ui.screens.schedule.ScheduleActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -47,6 +55,8 @@ class NarrowScreenTest {
                 Box(Modifier.width(360.dp)) { SubjectScreen(AkadiState(SampleData.terms), "calc2", SubjectActions(), {}) }
             }
         }
+        compose.onNodeWithContentDescription("Settings for Calculus II").performSemanticsAction(SemanticsActions.OnClick)
+        compose.text("Aim for").performSemanticsAction(SemanticsActions.OnClick)
         listOf("1.00", "2.25", "3.00").forEach { label ->
             val node = compose.onAllNodesWithText(label, useUnmergedTree = true)[0].fetchSemanticsNode()
             val layouts = mutableListOf<TextLayoutResult>()
@@ -69,6 +79,53 @@ class NarrowScreenTest {
         // The open subject is brought into view, and the first can still be scrolled to.
         compose.onNodeWithContentDescription("Subject 9").assertIsDisplayed().assertWidthIsEqualTo(48.dp)
         compose.onNodeWithContentDescription("Subject 1").performScrollTo().assertIsDisplayed()
+    }
+
+    /** The last tab once got only what the others left, down to nothing. */
+    @Test
+    fun everyTabKeepsItsRoomAt360dp() {
+        val selected = mutableStateOf(Destination.Home)
+        val scale = mutableFloatStateOf(1f)
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = scale.floatValue)) {
+                AkadiTheme { Box(Modifier.width(360.dp)) { InkPillBar(selected.value, {}) } }
+            }
+        }
+        listOf(1f, 2f).forEach { s ->
+            scale.floatValue = s
+            Destination.entries.forEach { on ->
+                selected.value = on
+                compose.waitForIdle()
+                Destination.entries.filter { it != on }.forEach {
+                    val b = compose.onNodeWithContentDescription(it.label).getBoundsInRoot()
+                    assertTrue("${it.label} is ${b.right - b.left} wide at ${s}x with ${on.label} open", b.right - b.left >= 47.5.dp)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun scheduleViewsAndTheWelcomeFitLargeText() {
+        val welcome = mutableStateOf(false)
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                AkadiTheme {
+                    Box(Modifier.size(360.dp, 640.dp)) {
+                        if (welcome.value) CoachWelcome({}, {}) else ScheduleScreen(AkadiState(SampleData.terms), ScheduleActions())
+                    }
+                }
+            }
+        }
+        listOf("Upcoming", "Day", "Week").forEach { label ->
+            val node = compose.onNode(hasText(label) and hasAnyAncestor(isSelectable()), useUnmergedTree = true).fetchSemanticsNode()
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            assertTrue("$label is cut off", layouts.first().getLineRight(0) <= node.size.width + 1)
+        }
+        welcome.value = true
+        compose.onNodeWithText("Skip, I'll explore").performScrollTo().assertIsDisplayed()
     }
 
     @Test

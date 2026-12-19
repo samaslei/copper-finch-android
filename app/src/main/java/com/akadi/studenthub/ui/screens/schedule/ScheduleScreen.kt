@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.akadi.studenthub.ui.components.rememberNow
 import androidx.compose.runtime.saveable.Saver
 import com.akadi.studenthub.ui.components.OneLineText
@@ -275,7 +278,13 @@ private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: (
             val (x, w) = spots[view] ?: (0 to 0)
             val pillX by animateDpAsState(with(density) { x.toDp() }, glide, label = "pillX")
             val pillW by animateDpAsState(with(density) { w.toDp() }, glide, label = "pillW")
-            Box(Modifier.padding(4.dp)) {
+            BoxWithConstraints(Modifier.padding(4.dp)) {
+                // Large text on a narrow phone: all three names shrink together, or Week would be pushed out.
+                val measurer = rememberTextMeasurer()
+                val label = MaterialTheme.typography.labelLarge
+                val words = View.entries.sumOf { measurer.measure(it.label, label).size.width }
+                val room = constraints.maxWidth - with(density) { (28.dp * View.entries.size).roundToPx() }
+                val fit = if (words > room) label.copy(fontSize = label.fontSize * (0.96f * room / words), letterSpacing = 0.sp) else label
                 if (w > 0) Box(Modifier.offset(x = pillX).width(pillW).height(44.dp).background(AkColor.Inverse, RoundedCornerShape(50)))
             Row {
                 View.entries.forEach { v ->
@@ -289,7 +298,7 @@ private fun Header(view: View, adding: Boolean, onView: (View) -> Unit, onAdd: (
                         modifier = Modifier.heightIn(min = 44.dp).onPlaced { spots[v] = it.positionInParent().x.toInt() to it.size.width }.semantics { role = Role.Tab; selected = on },
                     ) {
                         Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                            Text(v.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                            Text(v.label, style = fit, maxLines = 1, softWrap = false)
                         }
                     }
                 }

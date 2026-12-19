@@ -142,6 +142,9 @@ fun ProfileScreen(
     onDeleteAccount: suspend () -> Unit,
     onSendFeedback: suspend (FeedbackReport) -> Unit,
     onReplayTour: () -> Unit,
+    /** Which side shows: the account, or Settings. */
+    inSettings: Boolean,
+    onSettings: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -155,14 +158,13 @@ fun ProfileScreen(
     var editScale by rememberSaveable { mutableStateOf(false) }
     var giving by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf<LegalDoc?>(null) }
-    var inSettings by rememberSaveable { mutableStateOf(false) }
     var thanked by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val sfx = LocalSfx.current
     val coach = LocalCoach.current
     val uri = LocalUriHandler.current
 
-    BackHandler(inSettings) { inSettings = false }
+    BackHandler(inSettings) { onSettings(false) }
     // Each side keeps its own scroll, so coming back lands where you left.
     val sides = modifier.fillMaxSize()
     val inside = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp)
@@ -171,7 +173,7 @@ fun ProfileScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Profile", style = MaterialTheme.typography.displayMedium, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
             IconButton(
-                onClick = { inSettings = true },
+                onClick = { onSettings(true) },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
             ) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
         }
@@ -263,7 +265,7 @@ fun ProfileScreen(
     } else Column(sides.verticalScroll(rememberScrollState()).then(inside), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconButton(
-                onClick = { inSettings = false },
+                onClick = { onSettings(false) },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
             ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Profile") }
             Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
@@ -295,7 +297,7 @@ fun ProfileScreen(
         Group("Help and feedback") {
             val canSend = account.session != null && sync.configured
             Card {
-                LinkRow("Replay the guide", "Walk through every feature again.") { inSettings = false; onReplayTour() }
+                LinkRow("Replay the guide", "Walk through every feature again.") { onSettings(false); onReplayTour() }
                 HorizontalDivider(color = RowLine)
                 LinkRow(
                     "Send feedback or report a bug",
