@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.components
 
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Arrangement
 
 import androidx.compose.foundation.layout.Row
@@ -92,6 +93,11 @@ fun MorphChip(
         }
     }
 }
+
+/** Text that stays on one line, shrinking to fit the width it is given. */
+@Composable
+fun OneLineText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) =
+    Text(text, modifier, color, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize), style = style, maxLines = 1, softWrap = false)
 
 /** Small read-only tag such as a course code or unit count. */
 @Composable

@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import com.akadi.studenthub.ui.components.OneLineText
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
@@ -497,13 +498,14 @@ private fun FilterButton(kind: Kind, on: Boolean, hidden: Boolean, modifier: Mod
         wasHidden = hidden
     }
     val face = when { hidden -> Face.Closed; opening -> Face.Opening; else -> Face.Kind }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = kind.color,
         contentColor = kind.onColor,
         border = if (on) BorderStroke(2.dp, kind.onColor) else null,
-        modifier = modifier.height(52.dp).alpha(if (hidden) 0.5f else 1f).semantics {
+        modifier = Modifier.fillMaxWidth().height(48.dp).alpha(if (hidden) 0.5f else 1f).semantics {
             contentDescription = kind.plural
             stateDescription = when { on -> "Showing"; hidden -> "Hidden"; else -> "Shown" }
         },
@@ -517,5 +519,8 @@ private fun FilterButton(kind: Kind, on: Boolean, hidden: Boolean, modifier: Mod
                 )
             }
         }
+    }
+    // The button already says its name to a screen reader.
+    OneLineText(kind.plural, MaterialTheme.typography.titleLarge.copy(fontSize = 13.sp), Modifier.clearAndSetSemantics {}, color = AkColor.Muted)
     }
 }
