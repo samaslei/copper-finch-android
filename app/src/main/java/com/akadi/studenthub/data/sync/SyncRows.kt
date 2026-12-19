@@ -141,9 +141,12 @@ internal val GRADES = SyncTable<SubjectGradeEntity>(
             midtermGrade = midterm, finalGrade = final,
             midtermWeight = j.decimal("midterm_weight", 4), finalWeight = j.decimal("final_weight", 4),
             // The INC period is the one without a grade (the server stores INC per subject).
-            incPeriod = if (status != SubjectGradeEntity.INC) null else old?.incPeriod ?: when {
-                midterm == null -> SubjectGradeEntity.PERIOD_MIDTERM
-                else -> SubjectGradeEntity.PERIOD_FINAL
+            // A dropped subject keeps its INC: known here, or by its released grade on another phone.
+            incPeriod = when {
+                status == SubjectGradeEntity.DRP && j.str("inc_resolved_grade") == null ->
+                    old?.incPeriod?.takeIf { (if (it == SubjectGradeEntity.PERIOD_MIDTERM) midterm else final) == null }
+                status != SubjectGradeEntity.INC && status != SubjectGradeEntity.DRP -> null
+                else -> old?.incPeriod ?: if (midterm == null) SubjectGradeEntity.PERIOD_MIDTERM else SubjectGradeEntity.PERIOD_FINAL
             },
             incResolvedAt = j.time("inc_resolved_at"), incResolvedGrade = j.decimal("inc_resolved_grade", 2),
             drpAt = j.time("drp_at"),

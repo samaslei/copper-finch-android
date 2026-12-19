@@ -80,6 +80,19 @@ class MappersTest {
     }
 
     @Test
+    fun droppingKeepsAnInc() {
+        val inc = subject(g("2.00"), PeriodGrade.Inc).toGradeEntity(null, "g1", now)
+        val dropped = roundTrip(inc).copy(dropped = true).toGradeEntity(inc, "x", now)
+        assertEquals(SubjectState.Dropped, roundTrip(dropped).status)
+        val undone = roundTrip(dropped).copy(dropped = false).toGradeEntity(dropped, "x", now)
+        assertEquals(inc, undone)
+
+        val resolved = inc.copy(incResolvedGrade = "2.25", incResolvedAt = now)
+        val droppedResolved = roundTrip(resolved).copy(dropped = true).toGradeEntity(resolved, "x", now)
+        assertEquals(resolved, roundTrip(droppedResolved).copy(dropped = false).toGradeEntity(droppedResolved, "x", now))
+    }
+
+    @Test
     fun customWeightsRoundTrip() {
         val row = subject(g("1.75"), g("1.50"), weights = Weights(BigDecimal(30), BigDecimal(70))).toGradeEntity(null, "g1", now)
         assertEquals("0.3000" to "0.7000", row.midtermWeight to row.finalWeight)
