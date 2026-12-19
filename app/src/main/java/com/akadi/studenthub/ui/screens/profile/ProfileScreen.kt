@@ -145,7 +145,8 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
 ) {
     var askDelete by rememberSaveable { mutableStateOf(false) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
+    // not saved: rotating cancels the request, so a saved true would never clear
+    var deleting by remember { mutableStateOf(false) }
     var deleteError by rememberSaveable { mutableStateOf<String?>(null) }
     var askClear by rememberSaveable { mutableStateOf(false) }
     // true creates an account, false signs in to one
@@ -181,7 +182,10 @@ fun ProfileScreen(
                 Avatar((session?.email ?: "Guest").first().uppercaseChar())
                 Column {
                     Text(if (session != null) "Signed in" else "Guest", style = MaterialTheme.typography.titleLarge)
-                    Text(session?.email ?: "Everything stays on this phone.", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        session?.email ?: if (account.ended) "You were signed out. Sign in again to see your account's records." else "Everything stays on this phone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             if (session != null) {

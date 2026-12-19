@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.runtime.remember
 import com.akadi.studenthub.ui.components.shake
 import com.akadi.studenthub.ui.components.Sfx
 import com.akadi.studenthub.ui.components.LocalSfx
@@ -57,7 +58,7 @@ fun SignInSheet(account: Account, create: Boolean, onDismiss: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     var codeSent by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    var busy by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var resendIn by rememberSaveable { mutableIntStateOf(0) }
     var terms by rememberSaveable { mutableStateOf(false) }
     var records by rememberSaveable { mutableStateOf(false) }

@@ -1,5 +1,8 @@
 package com.akadi.studenthub.data.sync
 
+import kotlinx.coroutines.CancellationException
+import androidx.room.withTransaction
+import android.database.SQLException
 import kotlin.time.Duration
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +18,7 @@ import androidx.core.content.edit
 import com.akadi.studenthub.data.auth.Account
 import com.akadi.studenthub.data.auth.AuthException
 import com.akadi.studenthub.data.auth.Http
-import com.akadi.studenthub.data.local.AkadiDao
+import com.akadi.studenthub.data.local.AkadiDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -35,11 +38,11 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.time.Instant
 
-/** A sync failure; [message] is shown on Profile as is. */
 /** Emits once the value has stayed put for [quiet], skipping the first value (the records as loaded). */
 @OptIn(FlowPreview::class)
 fun <T> Flow<T>.settledChanges(quiet: Duration): Flow<T> = distinctUntilChanged().drop(1).debounce(quiet)
 
+/** A sync failure; [message] is shown on Profile as is. */
 class SyncException(message: String) : Exception(message)
 
 /** The Copper Finch API, called with the signed-in student's token. */
@@ -53,18 +56,11 @@ class AkadiApi(private val url: String, private val account: Account, private va
 
     private suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject> {
         if (!configured) throw SyncException("Sync isn't set up in this build.")
-        val token = try {
-            account.accessToken()
-        } catch (e: AuthException) {
-            throw SyncException(e.message ?: "Sign in again to sync.")
-        } ?: throw SyncException("Sign in to sync.")
-        val (status, text) = try {
-            withContext(Dispatchers.IO) {
-                http.send(method, "$url$path", mapOf("Authorization" to "Bearer $token", "Content-Type" to "application/json"), body?.toString())
-            }
-        } catch (e: IOException) {
-            throw SyncException("Couldn't reach Akadi. Your records are safe on this phone; sync will try again.")
-        }
+        val token = token()
+        var reply = send(method, path, body, token)
+        // The token looked fine here but not to the server (a wrong clock, say): get a new one, once.
+        if (reply.first == 401) reply = send(method, path, body, token(rejected = token))
+        val (status, text) = reply
         val envelope = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
         val data = envelope?.get("data") as? JsonObject ?: JsonObject(emptyMap())
         return when {
@@ -76,15 +72,29 @@ class AkadiApi(private val url: String, private val account: Account, private va
             else -> throw SyncException("Sync failed (${status}). Try again later.")
         }
     }
+
+    private suspend fun token(rejected: String? = null): String = try {
+        account.accessToken(rejected)
+    } catch (e: AuthException) {
+        throw SyncException(e.message ?: "Sign in again to sync.")
+    } ?: throw SyncException("Sign in to sync.")
+
+    private suspend fun send(method: String, path: String, body: JsonObject?, token: String): Pair<Int, String> = try {
+        withContext(Dispatchers.IO) {
+            http.send(method, "$url$path", mapOf("Authorization" to "Bearer $token", "Content-Type" to "application/json"), body?.toString())
+        }
+    } catch (e: IOException) {
+        throw SyncException("Couldn't reach Akadi. Your records are safe on this phone; sync will try again.")
+    }
 }
 
 /**
  * Pushes local changes, then pulls the server's, table by table in parent-first order.
- * It works on the signed-in account's own space ([daoOf], [prefsOf], read at the start of each
+ * It works on the signed-in account's own space ([dbOf], [prefsOf], read at the start of each
  * run). State kept between runs (in that space's prefs): whose records these are, the last push
  * time per table, and the server's pull cursor per table.
  */
-class Sync(private val api: AkadiApi, private val account: Account, private val daoOf: () -> AkadiDao, private val prefsOf: () -> SharedPreferences) {
+class Sync(private val api: AkadiApi, private val account: Account, private val dbOf: () -> AkadiDatabase, private val prefsOf: () -> SharedPreferences) {
     var running by mutableStateOf(false)
         private set
     // per user, so switching account or signing out shows that space's own status
@@ -95,28 +105,61 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
     private val waits = mutableStateMapOf<String?, Int>()
     /** Records the server can't take yet (it's older than the app); they stay on the phone and retry. */
     val waiting: Int get() = waits[account.session?.userId] ?: 0
-    private lateinit var dao: AkadiDao
+    private lateinit var db: AkadiDatabase
+    private val dao get() = db.dao()
+    /** Whose records this run is syncing. */
+    private var user: String? = null
+    /** Sync once more when this run ends: something changed, or was asked for, while it ran. */
+    private var again = false
+    private var catchUp = false
+    private var startedAt: Instant = Instant.EPOCH
     private lateinit var prefs: SharedPreferences
     val configured get() = api.configured
     private val lock = Mutex()
 
-    /** Runs one sync unless one is already running. Never throws; the outcome is in [error]. */
-    suspend fun run() {
-        if (!lock.tryLock()) return
+    /**
+     * Syncs, or if a sync is already running, has it go once more. Never throws; the outcome is in
+     * [error]. With [catchUp] it looks back over the last weeks too, for edits another phone made
+     * offline and sent late.
+     */
+    suspend fun run(catchUp: Boolean = false) {
+        if (!lock.tryLock()) {
+            again = true
+            return
+        }
         running = true
-        val user = account.session?.userId
+        this.catchUp = catchUp
         try {
-            dao = daoOf()
-            prefs = prefsOf()
-            waits[user] = syncAll()
-            errors[user] = null
-            stamps[user] = Instant.now().toString().also { prefs.edit { putString(LAST, it) } }
-        } catch (e: SyncException) {
-            errors[user] = e.message
+            do {
+                again = false
+                once()
+            } while (again)
         } finally {
             running = false
             lock.unlock()
         }
+    }
+
+    private suspend fun once() {
+        user = account.session?.userId
+        try {
+            db = dbOf()
+            prefs = prefsOf()
+            startedAt = Instant.now()
+            waits[user] = syncAll()
+            errors[user] = null
+            stamps[user] = Instant.now().toString().also { prefs.edit { putString(LAST, it) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Signing out stops a sync; that isn't a failure to show at the next sign-in.
+            if (account.session?.userId == user) errors[user] = (e as? SyncException)?.message ?: "Sync failed. Your records are safe on this phone."
+        }
+    }
+
+    /** Stops when the account changed while a request was out, so no account's records reach another's. */
+    private fun checkUser() {
+        if (account.session?.userId != user) throw SyncException("Sign in to sync.")
     }
 
     /** Forgets the shown status (after Clear all data; the spaces clear their own sync state). */
@@ -128,7 +171,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
 
     /** Returns how many records wait for a newer server. */
     private suspend fun syncAll(): Int {
-        val user = account.session?.userId ?: throw SyncException("Sign in to sync.")
+        val user = user ?: throw SyncException("Sign in to sync.")
         val owner = prefs.getString(OWNER, null)
         if (owner != null && owner != user) {
             throw SyncException("This phone has another account's records. Clear all data, then sync.")
@@ -143,17 +186,45 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
             push(CLASS_TIMES, dao.allClassTimes()),
         )
         val skipped = pushed.flatMap { it.skipped }
-        pull(TERMS, dao.allTerms(), dao::upsertTerm)
-        pull(SUBJECTS, dao.allSubjects(), dao::upsertSubject)
-        pull(GRADES, dao.allGrades(), dao::upsertGrade)
-        pull(WORK_ITEMS, dao.allWorkItems(), dao::upsertWorkItem)
-        pull(FOCUS_SESSIONS, dao.allFocusSessions(), dao::upsertFocusSession)
-        pull(CLASS_TIMES, dao.allClassTimes(), dao::upsertClassTime)
+        pull(TERMS, dao::term, dao::upsertTerm)
+        pull(SUBJECTS, dao::anySubject, dao::upsertSubject)
+        pull(GRADES, dao::anyGrade, dao::upsertGrade)
+        pull(WORK_ITEMS, dao::anyWorkItem, dao::upsertWorkItem)
+        pull(FOCUS_SESSIONS, dao::focusSession, dao::upsertFocusSession)
+        pull(CLASS_TIMES, dao::anyClassTime, dao::upsertClassTime)
+        catchUp = false
+        settleDoubles()
         if (skipped.isNotEmpty()) {
             throw SyncException("${skipped.size} record(s) couldn't be backed up. The rest synced.")
         }
         return pushed.sumOf { it.waiting }
     }
+
+    /**
+     * Two phones can each start a semester, or grade the same subject, before they meet. The server
+     * allows one current semester and one grade per subject, so it would refuse the second for good:
+     * keep the newest, and send the one that gives way first.
+     */
+    private suspend fun settleDoubles() = db.withTransaction {
+        val current = dao.allTerms().filter { it.isCurrent && it.archivedAt == null }
+        if (current.size > 1) {
+            val keep = current.maxBy { instant(it.createdAt) }
+            val now = stampAfter(current.map { it.updatedAt })
+            (current - keep).forEach { dao.upsertTerm(it.copy(isCurrent = false, updatedAt = now.toString())) }
+            dao.upsertTerm(keep.copy(updatedAt = now.plusMillis(1).toString()))
+            again = true
+        }
+        dao.allGrades().filter { it.archivedAt == null }.groupBy { it.subjectUuid }.values.filter { it.size > 1 }.forEach { rows ->
+            val keep = rows.maxBy { instant(it.updatedAt) }
+            val now = stampAfter(rows.map { it.updatedAt })
+            (rows - keep).forEach { dao.upsertGrade(it.copy(archivedAt = now.toString(), updatedAt = now.toString())) }
+            dao.upsertGrade(keep.copy(updatedAt = now.plusMillis(1).toString()))
+            again = true
+        }
+    }
+
+    /** Now, or just after the latest of [times] when a phone's clock was ahead. */
+    private fun stampAfter(times: List<String>): Instant = maxOf(Instant.now(), times.maxOf(::instant).plusMillis(1))
 
     /** Pushes rows changed since the last push; returns the uuids the server didn't take. */
     private class Pushed(val skipped: List<String> = emptyList(), val waiting: Int = 0)
@@ -161,7 +232,8 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
     private class Refusal(val uuid: String, val message: String?)
 
     private suspend fun <E : Any> push(table: SyncTable<E>, rows: List<E>): Pushed {
-        val since = prefs.getString(PUSHED + table.name, null)?.let(::instant)
+        // A mark ahead of the clock would hide new edits until the clock caught up, so it doesn't count.
+        val since = prefs.getString(PUSHED + table.name, null)?.let(::instant)?.takeIf { it <= startedAt }
         val changed = rows.filter { since == null || instant(table.updatedAt(it)) > since }
             .sortedBy { instant(table.updatedAt(it)) }
         if (changed.isEmpty()) return Pushed()
@@ -198,12 +270,14 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
             }
         }
         // anything waiting is sent again next time, in full
-        if (skipped.isEmpty() && waiting == 0) prefs.edit { putString(PUSHED + table.name, table.updatedAt(changed.last())) }
+        if (skipped.isEmpty() && waiting == 0) prefs.edit { putString(PUSHED + table.name, minOf(instant(table.updatedAt(changed.last())), startedAt).toString()) }
         return Pushed(skipped, waiting)
     }
 
-    private suspend fun <E : Any> post(table: SyncTable<E>, rows: List<JsonObject>) =
-        api.post("/api/sync/${table.name}", buildJsonObject { put("rows", JsonArray(rows)) })
+    private suspend fun <E : Any> post(table: SyncTable<E>, rows: List<JsonObject>): Pair<Int, JsonObject> {
+        checkUser()
+        return api.post("/api/sync/${table.name}", buildJsonObject { put("rows", JsonArray(rows)) }).also { checkUser() }
+    }
 
     /** Rows the server skipped (orphan, forbidden, invalid). "unchanged" rows are pulled back later. */
     private fun refusals(data: JsonObject): List<Refusal> =
@@ -211,25 +285,37 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
             .filter { it["status"]?.jsonPrimitive?.content !in setOf("applied", "unchanged") }
             .map { Refusal(it["uuid"]?.jsonPrimitive?.content.orEmpty(), it["message"]?.jsonPrimitive?.contentOrNull) }
 
-    private suspend fun <E : Any> pull(table: SyncTable<E>, local: List<E>, save: suspend (E) -> Unit) {
-        val byId = local.associateBy(table.id).toMutableMap()
+    private suspend fun <E : Any> pull(table: SyncTable<E>, find: suspend (String) -> E?, save: suspend (E) -> Unit) {
         var since = prefs.getString(SINCE + table.name, null)
         var after = prefs.getString(AFTER + table.name, null)
+        // The cursor is when a row was edited, not when it arrived, so a late one sits behind it.
+        if (catchUp && since != null) {
+            since = instant(since).minus(LOOK_BACK).toString()
+            after = null
+        }
+        var missed = false
         repeat(MAX_PAGES) {
             val query = buildString {
                 append("?limit=$BATCH")
                 since?.let { append("&since=").append(URLEncoder.encode(it, "UTF-8")) }
                 after?.let { append("&after=").append(it) }
             }
+            checkUser()
             val data = api.get("/api/sync/${table.name}$query")
+            checkUser()
             for (item in (data["items"] as? JsonArray).orEmpty()) {
                 val remote = item.jsonObject
-                val existing = byId[remote[table.key]?.jsonPrimitive?.content]
-                val incoming = runCatching { table.fromJson(remote, existing) }.getOrNull() ?: continue
-                // Local wins only when strictly newer; it will be pushed next time.
-                if (existing == null || instant(table.updatedAt(existing)) <= instant(table.updatedAt(incoming))) {
-                    runCatching { save(incoming) } // a row whose parent is missing locally is skipped
-                    byId[table.id(incoming)] = incoming
+                val id = remote[table.key]?.jsonPrimitive?.content ?: continue
+                try {
+                    // Read again here, not before the request: the student may have edited it meanwhile.
+                    db.withTransaction {
+                        val existing = find(id)
+                        val incoming = runCatching { table.fromJson(remote, existing) }.getOrNull()
+                        // Local wins only when strictly newer; it will be pushed next time.
+                        if (incoming != null && (existing == null || instant(table.updatedAt(existing)) <= instant(table.updatedAt(incoming)))) save(incoming)
+                    }
+                } catch (_: SQLException) {
+                    missed = true // its parent isn't here yet; the cursor stays, so it comes again
                 }
             }
             val page = data["page"] as? JsonObject
@@ -237,7 +323,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
             if (next != null) {
                 since = next["since"]?.jsonPrimitive?.content
                 after = next["after"]?.jsonPrimitive?.content
-                prefs.edit { putString(SINCE + table.name, since); putString(AFTER + table.name, after) }
+                if (!missed) prefs.edit { putString(SINCE + table.name, since); putString(AFTER + table.name, after) }
             }
             if ((page?.get("hasMore") as? JsonPrimitive)?.booleanOrNull != true) return
         }
@@ -246,6 +332,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
     private companion object {
         const val BATCH = 100
         const val MAX_PAGES = 50
+        val LOOK_BACK: java.time.Duration = java.time.Duration.ofDays(30)
         const val OWNER = "owner"
         const val LAST = "last_synced"
         const val PUSHED = "pushed_until."

@@ -1,5 +1,8 @@
 package com.akadi.studenthub.ui.navigation
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineStart
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.SnackbarResult
@@ -151,7 +154,7 @@ fun AkadiApp(
     val userId = account.session?.userId
     val canSync = userId != null && sync.configured
     LifecycleStartEffect(userId) {
-        if (canSync) scope.launch { sync.run() }
+        if (canSync) scope.launch { sync.run(catchUp = true) }
         onStopOrDispose {}
     }
     LaunchedEffect(userId) { if (canSync) vm.state.settledChanges(3.seconds).collect { sync.run() } }
@@ -293,7 +296,7 @@ fun AkadiApp(
                         onLayoutChange = { settings.homeOrder = it.encode().first; settings.homeHidden = it.encode().second },
                         editHintSeen = settings.homeEditSeen == 1,
                         onEditUsed = { settings.homeEditSeen = 1 },
-                        account = accountLabel(userId != null, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
+                        account = accountLabel(userId != null, ended = account.ended, failed = sync.error != null, synced = sync.configured && sync.lastSynced != null),
                     )
                 }
             }
@@ -416,10 +419,11 @@ fun AkadiApp(
             }
             composable(Destination.Profile.route) {
                 val clearPhone = {
+                    // Signed out first, so a sync that is running stops instead of writing to the emptied space.
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { account.signOut() }
                     vm.clearAll {
                         settings.reset()
                         sync.reset()
-                        scope.launch { account.signOut() }
                         navController.navigate(Destination.Home.route) { popUpTo(0) }
                     }
                 }
@@ -431,9 +435,12 @@ fun AkadiApp(
                     // only this account's space goes; the guest's records stay
                     onDeleteAccount = {
                         val id = account.session?.userId
-                        container.api.deleteAccount()
-                        runCatching { account.signOut() }
-                        container.spaces.clear(id)
+                        // Once the server has deleted it, this phone is cleared even if the screen goes away.
+                        withContext(NonCancellable) {
+                            container.api.deleteAccount()
+                            account.signOut()
+                            container.spaces.clear(id)
+                        }
                         navController.navigate(Destination.Home.route) { popUpTo(0) }
                     },
                     onSendFeedback = { container.api.sendFeedback(it) },

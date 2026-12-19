@@ -13,23 +13,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
-import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.junit.runner.RunWith
 
-/** Starts every test from a clean install: signed out, no guest database and default settings, so the tour shows. */
+/** Starts every test from a clean install: no guest database and default settings, so the tour shows. */
 class CleanDatabase : TestRule {
     override fun apply(base: Statement, description: Description) = object : Statement() {
         override fun evaluate() {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             // The app container outlives each test and keeps the database open, so clear it there.
             val container = (context.applicationContext as AkadiApplication).container
+            // Never touch a real account: these tests clear the app they run in.
+            check(container.account.session == null) { "This app is signed in. Run the tests on a copy with another applicationId." }
             container.spaces.of(null).db.clearAllTables()
             container.settings.reset()
-            // A clean install is signed out too; a build with Supabase may have a session from manual testing.
-            runBlocking { runCatching { container.account.signOut() } }
             base.evaluate()
         }
     }

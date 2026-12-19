@@ -1,5 +1,8 @@
 package com.akadi.studenthub.data.sync
 
+import kotlinx.coroutines.runBlocking
+import com.akadi.studenthub.grading.TermKey
+import com.akadi.studenthub.grading.Semester
 import com.akadi.studenthub.data.ClassInput
 import android.content.Context
 import androidx.room.Room
@@ -41,6 +44,10 @@ private class FakeApi : Http {
     var rejectUuid: String? = null
     /** Acts like the server before schema v1.0.3: no class_times table, no work_items end_date or length_minutes. */
     var oldServer = false
+    /** Like the server's unique index: one live current semester. */
+    var oneCurrentTerm = false
+    /** Runs as a pull of this table is answered, such as an edit made while it is on its way. */
+    var whilePulling: Pair<String, () -> Unit>? = null
     var pushes = 0
 
     fun rows(table: String) = tables[table].orEmpty().values
@@ -56,6 +63,10 @@ private class FakeApi : Http {
             pushes++
             val rows = Json.parseToJsonElement(body!!).jsonObject.getValue("rows").jsonArray.map { it.jsonObject }
             if (rows.any { it[key]?.jsonPrimitive?.content == rejectUuid }) return 422 to """{"data":null}"""
+            if (oneCurrentTerm && table == "terms") {
+                val inserts = rows.filter { it.str(key) !in store && it.str("is_current") == "true" }
+                if (inserts.isNotEmpty() && store.values.any { it.str("is_current") == "true" }) return 422 to """{"data":null}"""
+            }
             val results = rows.map { row ->
                 val id = row.getValue(key).jsonPrimitive.content
                 val unknown = if (oldServer && table == "work_items") row.keys.filter { it == "end_date" || it == "length_minutes" } else emptyList()
@@ -79,6 +90,7 @@ private class FakeApi : Http {
         val page = ordered.take(query.getValue("limit").toInt())
         val last = page.lastOrNull()
         val next = last?.let { """{"since":"${it.str("updated_at")}","after":"${it.str(key)}"}""" } ?: "null"
+        whilePulling?.takeIf { it.first == table }?.let { whilePulling = null; it.second() }
         return 200 to """{"data":{"items":${JsonArray(page)},"page":{"hasMore":${ordered.size > page.size},"next":$next}}}"""
     }
 
@@ -96,7 +108,7 @@ private class Phone(context: Context, name: String, api: FakeApi, user: String =
             override fun save(session: AuthSession?) = Unit
         },
     )
-    val sync = Sync(AkadiApi("https://api.test", account, api), account, { db.dao() }, { prefs })
+    val sync = Sync(AkadiApi("https://api.test", account, api), account, { db }, { prefs })
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -195,6 +207,58 @@ class SyncTest {
         b.sync.run()
         a.sync.run()
         assertEquals("Essay v2", a.db.dao().workItem(id)?.title)
+    }
+
+    @Test
+    fun anEditMadeWhileSyncingIsKept() = runTest {
+        val a = phone("a")
+        val id = a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "First", null, LocalDate.now()))
+        api.whilePulling = "work_items" to {
+            runBlocking { a.repo.saveWorkItem(id, WorkInput(WorkType.Task, "Second", null, LocalDate.now())) }
+        }
+        a.sync.run()
+        assertEquals("Second", a.db.dao().workItem(id)?.title)
+        a.sync.run()
+        assertEquals("Second", api.rows("work_items").single().getValue("title").jsonPrimitive.content)
+    }
+
+    @Test
+    fun anEditSentLateStillReachesTheOtherPhone() = runTest {
+        val a = phone("a")
+        val b = phone("b")
+        val id = a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "First", null, LocalDate.now()))
+        a.sync.run()
+        b.sync.run()
+        b.repo.saveWorkItem(id, WorkInput(WorkType.Task, "Edited offline", null, LocalDate.now())) // b hasn't synced yet
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "Later", null, LocalDate.now()))
+        a.sync.run()
+        b.sync.run()
+        a.sync.run(catchUp = true)
+        assertEquals("Edited offline", a.db.dao().workItem(id)?.title)
+    }
+
+    @Test
+    fun twoCurrentSemestersSettleOnTheNewest() = runTest {
+        api.oneCurrentTerm = true
+        val a = phone("a")
+        a.repo.createTerm(TermKey(2026, Semester.FIRST))
+        a.sync.run()
+        val b = phone("b")
+        val newest = b.repo.createTerm(TermKey(2026, Semester.SECOND))
+        b.sync.run()
+        assertNull(b.sync.error)
+        a.sync.run()
+        listOf(a, b).forEach { p -> assertEquals(listOf(newest), p.db.dao().allTerms().filter { it.isCurrent }.map { it.termUuid }) }
+        assertEquals(2, api.rows("terms").size)
+    }
+
+    @Test
+    fun aMarkFromAFastClockDoesNotHideNewEdits() = runTest {
+        val a = phone("a")
+        a.prefs.edit().putString("pushed_until.work_items", java.time.Instant.now().plusSeconds(86_400).toString()).commit()
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "New", null, LocalDate.now()))
+        a.sync.run()
+        assertEquals(1, api.rows("work_items").size)
     }
 
     @Test
