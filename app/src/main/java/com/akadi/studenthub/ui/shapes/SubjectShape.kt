@@ -10,7 +10,6 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -64,8 +63,8 @@ fun ShapeBadge(
     Box(
         modifier = modifier
             .size(size)
-            .clip(outline)
-            .background(shape.fill.copy(alpha = shape.fill.alpha * alpha)),
+            // Drawn, not clipped: Android 8 cuts a clip wrongly on the tilted focus clock.
+            .background(shape.fill.copy(alpha = shape.fill.alpha * alpha), outline),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

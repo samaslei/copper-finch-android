@@ -45,11 +45,14 @@ fun <T> Flow<T>.settledChanges(quiet: Duration): Flow<T> = distinctUntilChanged(
 /** A sync failure; [message] is shown on Profile as is. */
 class SyncException(message: String) : Exception(message)
 
+private const val UNREADABLE = "Akadi's server sent a reply the app can't read. Try again later."
+
 /** The Copper Finch API, called with the signed-in student's token. */
 class AkadiApi(private val url: String, private val account: Account, private val http: Http) {
     val configured get() = url.isNotEmpty()
 
-    suspend fun get(path: String): JsonObject = call("GET", path, null).second
+    /** Null when the server has no such path: it may be older than the app. */
+    suspend fun get(path: String): JsonObject? = call("GET", path, null).let { (status, data) -> data.takeIf { status in 200..299 } }
 
     /** Returns the status too: a push answers 207-style partial results with 200. */
     suspend fun post(path: String, body: JsonObject): Pair<Int, JsonObject> = call("POST", path, body)
@@ -62,12 +65,14 @@ class AkadiApi(private val url: String, private val account: Account, private va
         if (reply.first == 401) reply = send(method, path, body, token(rejected = token))
         val (status, text) = reply
         val envelope = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
-        val data = envelope?.get("data") as? JsonObject ?: JsonObject(emptyMap())
+        val data = envelope?.get("data") as? JsonObject
         return when {
-            status in 200..299 -> status to data
-            status == 422 -> status to data
+            // Not Akadi's answer, such as a host's own page: taking it as one would count records as backed up.
+            status in 200..299 && data == null || (status == 422 || status == 404) && envelope == null -> throw SyncException(UNREADABLE)
+            status in 200..299 -> status to data!!
+            status == 422 -> status to (data ?: JsonObject(emptyMap()))
             status == 401 -> throw SyncException("Your sign-in has expired. Sign in again to sync.")
-            status == 404 -> status to data
+            status == 404 -> status to (data ?: JsonObject(emptyMap()))
             status >= 500 -> throw SyncException("Akadi's server is having trouble. Sync will try again later.")
             else -> throw SyncException("Sync failed (${status}). Try again later.")
         }
@@ -177,6 +182,11 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
             throw SyncException("This phone has another account's records. Clear all data, then sync.")
         }
         prefs.edit { putString(OWNER, user) } // this space is this account's
+        // Up to 1.0.8 an unreadable reply could mark records as backed up, so send everything once more.
+        if (!prefs.getBoolean(RESENT, false)) prefs.edit {
+            prefs.all.keys.filter { it.startsWith(PUSHED) }.forEach(::remove)
+            putBoolean(RESENT, true)
+        }
         val pushed = listOf(
             push(TERMS, dao.allTerms()),
             push(SUBJECTS, dao.allSubjects()),
@@ -276,7 +286,11 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
 
     private suspend fun <E : Any> post(table: SyncTable<E>, rows: List<JsonObject>): Pair<Int, JsonObject> {
         checkUser()
-        return api.post("/api/sync/${table.name}", buildJsonObject { put("rows", JsonArray(rows)) }).also { checkUser() }
+        return api.post("/api/sync/${table.name}", buildJsonObject { put("rows", JsonArray(rows)) }).also { (status, data) ->
+            checkUser()
+            // one result per row, or some would pass as backed up
+            if (status in 200..299 && (data["results"] as? JsonArray)?.size != rows.size) throw SyncException(UNREADABLE)
+        }
     }
 
     /** Rows the server skipped (orphan, forbidden, invalid). "unchanged" rows are pulled back later. */
@@ -301,9 +315,9 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
                 after?.let { append("&after=").append(it) }
             }
             checkUser()
-            val data = api.get("/api/sync/${table.name}$query")
+            val data = api.get("/api/sync/${table.name}$query") ?: return
             checkUser()
-            for (item in (data["items"] as? JsonArray).orEmpty()) {
+            for (item in data["items"] as? JsonArray ?: throw SyncException(UNREADABLE)) {
                 val remote = item.jsonObject
                 val id = remote[table.key]?.jsonPrimitive?.content ?: continue
                 try {
@@ -336,6 +350,7 @@ class Sync(private val api: AkadiApi, private val account: Account, private val 
         const val OWNER = "owner"
         const val LAST = "last_synced"
         const val PUSHED = "pushed_until."
+        const val RESENT = "resent_after_008"
         const val SINCE = "since."
         const val AFTER = "after."
     }

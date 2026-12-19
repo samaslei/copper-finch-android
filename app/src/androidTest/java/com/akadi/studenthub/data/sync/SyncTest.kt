@@ -1,5 +1,8 @@
 package com.akadi.studenthub.data.sync
 
+import java.time.Instant
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlinx.coroutines.runBlocking
 import com.akadi.studenthub.grading.TermKey
 import com.akadi.studenthub.grading.Semester
@@ -49,11 +52,14 @@ private class FakeApi : Http {
     /** Runs as a pull of this table is answered, such as an edit made while it is on its way. */
     var whilePulling: Pair<String, () -> Unit>? = null
     var pushes = 0
+    /** Answers instead of the server: a dead connection, a timeout, an error page. */
+    var answer: (() -> Pair<Int, String>)? = null
 
     fun rows(table: String) = tables[table].orEmpty().values
 
     override fun send(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String> {
         assertEquals("Bearer access", headers["Authorization"])
+        answer?.let { return it() }
         val path = url.removePrefix("https://api.test")
         val table = path.removePrefix("/api/sync/").substringBefore("?")
         if (oldServer && table == "class_times") return 404 to """{"data":null}"""
@@ -269,6 +275,51 @@ class SyncTest {
         a.sync.run()
         assertTrue(a.sync.error!!.startsWith("This phone has another account's records"))
         assertEquals(0, api.pushes)
+    }
+
+    /** Whatever goes wrong, the record stays, the app says so, and the next good sync backs it up. */
+    private suspend fun failsThenRecovers(name: String, message: String, answer: () -> Pair<Int, String>) {
+        val a = phone(name)
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Task, name, null, LocalDate.now()))
+        api.answer = answer
+        a.sync.run()
+        assertEquals(name, message, a.sync.error)
+        assertNull(name, a.sync.lastSynced)
+        assertEquals(name, 1, a.db.dao().allWorkItems().size)
+        api.answer = null
+        a.sync.run()
+        assertNull(name, a.sync.error)
+        assertTrue("$name was never backed up", api.rows("work_items").any { it.getValue("title").jsonPrimitive.content == name })
+    }
+
+    @Test
+    fun offlineSlowOrRefusedKeepsTheRecordAndBacksItUpLater() = runTest {
+        val unreachable = "Couldn't reach Akadi. Your records are safe on this phone; sync will try again."
+        failsThenRecovers("offline", unreachable) { throw UnknownHostException("api.test") }
+        failsThenRecovers("slow", unreachable) { throw SocketTimeoutException("Read timed out") }
+        failsThenRecovers("server error", "Akadi's server is having trouble. Sync will try again later.") { 503 to "<html>" }
+    }
+
+    @Test
+    fun aReplyInTheWrongFormatIsNeverTakenAsABackup() = runTest {
+        val odd = "Akadi's server sent a reply the app can't read. Try again later."
+        failsThenRecovers("page", odd) { 200 to "<html>Service unavailable</html>" }
+        failsThenRecovers("empty", odd) { 200 to "" }
+        failsThenRecovers("other shape", odd) { 200 to """{"data":{}}""" }
+    }
+
+    /** 1.0.8 and older could mark a record as backed up when it wasn't; updating sends it. */
+    @Test
+    fun updatingResendsARecordWronglyMarkedAsBackedUp() = runTest {
+        val a = phone("a")
+        a.repo.saveWorkItem(null, WorkInput(WorkType.Task, "Missed", null, LocalDate.now()))
+        a.prefs.edit().putString("owner", "user-1").putString("pushed_until.work_items", Instant.now().toString()).commit()
+        a.sync.run()
+        assertNull(a.sync.error)
+        assertEquals(1, api.rows("work_items").size)
+        val sent = api.pushes
+        a.sync.run() // only once
+        assertEquals(sent, api.pushes)
     }
 
     @Test

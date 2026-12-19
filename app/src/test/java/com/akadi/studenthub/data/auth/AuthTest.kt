@@ -91,6 +91,24 @@ class AuthTest {
         assertTrue(message { auth(http).sendCode("e@x.co") }.startsWith("Couldn't reach"))
     }
 
+    /** Such as a hosting error page sent as 200, or JSON of another shape. */
+    @Test
+    fun aReplyInTheWrongFormatNeitherPassesNorCrashes() = runTest {
+        val page = "<html>Service unavailable</html>"
+        val odd = "The sign-in service sent a reply Akadi can't read. Try again later."
+        assertEquals(odd, message { auth(FakeHttp(200 to page)).sendCode("sam@example.com") })
+        assertEquals(odd, message { auth(FakeHttp(200 to page)).verify("sam@example.com", "123456") })
+        listOf("""{"user":"sam"}""", """{"access_token":{},"refresh_token":[],"user":{"id":1}}""").forEach {
+            assertEquals("Sign-in failed. Try again.", message { auth(FakeHttp(200 to it)).verify("sam@example.com", "123456") })
+        }
+        assertEquals("Sign-in failed. Try again.", message { auth(FakeHttp(418 to """{"error_code":{"a":1}}""")).sendCode("sam@example.com") })
+        // an unreadable refresh isn't a sign-out
+        val store = MemoryStore(AuthSession("a", "r", 900, USER, "e@x.co"))
+        val account = Account(auth(FakeHttp(200 to page)), store) { 1_000 }
+        message { account.accessToken() }
+        assertEquals("a", account.session?.accessToken)
+    }
+
     @Test
     fun unconfiguredBuildNeverCallsOut() = runTest {
         val http = FakeHttp()
