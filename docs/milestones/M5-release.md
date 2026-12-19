@@ -6,7 +6,7 @@ LT8 Milestone 5. Branch `release-signing`.
 
 - The release build type shrinks code and resources with R8 (`isMinifyEnabled`, `isShrinkResources`).
 - Release signing reads the upload key from `keystore.properties`, then from `AKADI_*` environment variables (see `keystore.properties.example`). With neither set, `bundleRelease` still builds, but unsigned.
-- `.gitignore` covers `keystore.properties`, `*.jks`, `*.keystore`, `*.p12` and `*.pfx`.
+- `.gitignore` covers `keystore.properties`, `*.jks`, `*.keystore`, `*.p12`, `*.pfx` and `*.pem`.
 - **Checked with a throwaway PKCS#12 key**, created outside the repository and deleted afterwards:
   - `bundleRelease` and `assembleRelease` built, and the signatures verified (`jarsigner -verify`, `apksigner verify`).
   - The minified APK installed on the API 37 emulator. Creating a semester, running a focus session and adding a deadline all worked, and the data was still there after a force-stop.
@@ -23,8 +23,8 @@ LT8 Milestone 5. Branch `release-signing`.
    $env:AKADI_KEY_PASSWORD = Read-Host "Key password"
    ```
 
-3. Check the version parts in `app/build.gradle.kts` (see Versioning in the README), and pass the candidate label: `-Pacn.label=rc`.
-4. Build the bundle: `./gradlew clean bundleRelease -Pacn.label=rc`
+3. Check the version parts in `app/build.gradle.kts` (see Versioning in the README). For a test candidate, add a label such as `-Pacn.label=rc`.
+4. Build the bundle: `./gradlew clean bundleRelease`
 5. Check the signature: `jarsigner -verify -verbose -certs app/build/outputs/bundle/release/app-release.aab`
 6. Record the checksum: `Get-FileHash app/build/outputs/bundle/release/app-release.aab -Algorithm SHA256`
 7. Fill in the record below. Upload only after the team approves.
@@ -33,10 +33,35 @@ LT8 Milestone 5. Branch `release-signing`.
 
 | Field | Value |
 | --- | --- |
+| versionName / versionCode | `ACN.01.0.008` / `10008` |
+| Source | Tag `ACN.01.0.008`, commit `18d7c2b` |
 | AAB path | `app/build/outputs/bundle/release/app-release.aab` |
-| SHA-256 | _(from step 6)_ |
-| versionName / versionCode | `ACN.01.0.003rc` / `10003` (build with `-Pacn.label=rc`) |
-| Signed by | _(certificate subject from step 5)_ |
-| Release notes | Guest mode: semesters and subjects, enter and revise midterm/final grades with INC and DRP, GWA, final-grade planner, tasks with exams and quizzes, Pomodoro and stopwatch, profile settings. |
-| Known issues | No sign-in or sync yet (specs baseline D1/D2). No account-deletion route (D3); Clear all data covers guest data. No reminders or dark theme. |
+| AAB SHA-256 | `84d0807dcac55e5c3eff21cca5168065cb99bd94ebc4772559794f99306bc62e` |
+| APK SHA-256 | `f0d9bcdec3cb244073e6164a8764901efe11a5543387ce34834344e2bf95b19d` |
+| Signed by | CN=Akadi, OU=Copper Finch |
+| Certificate SHA-256 | `0db262454b13e3f9f000a608484980da211c933c45df2e3b74ae705e505f0e9e` |
+| Release notes | `copper-finch-specs/Deployment/releases/ACN/ACN.01.0.008.md` |
+| GitHub release | [ACN.01.0.008](https://github.com/samaslei/copper-finch-android/releases/tag/ACN.01.0.008) |
+| Google Play | Not uploaded |
 | Team approval to upload | _(name, date)_ |
+
+The key is the team's own and stays outside the repository. Its passwords aren't written in any file here.
+
+**Checked:**
+- The AAB's signature, version, SDK levels and source commit.
+- The release APK updated 007 to 008 on an emulator. The records were kept and every tab opened.
+- An app built from the AAB itself was not installed.
+
+**Known issues in 008:**
+- An unreadable server reply can be taken as a finished backup, and the focus clock has flat edges on Android 8. Both are fixed after 008 (defects 5 and 6 in `M4-quality.md`) and need a new release.
+- There's no data export in the app.
+- The focus chime only plays while the Focus screen is open.
+
+**Still open:**
+- `upload_certificate.pem` hasn't been exported from the key yet. The key holder runs this and types the password when asked:
+
+  ```powershell
+  keytool -exportcert -rfc -keystore C:\secure\release-key.p12 -storetype PKCS12 -alias <alias> -file C:\secure\upload_certificate.pem
+  ```
+
+- The team decides whether and when to upload to Google Play.
