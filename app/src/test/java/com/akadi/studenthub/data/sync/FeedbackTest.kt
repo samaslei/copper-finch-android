@@ -20,10 +20,10 @@ class FeedbackTest {
     private fun report(title: String = "Timer", message: String = "It stopped.", email: String = "") =
         FeedbackReport("0b6c6a2e-5d6b-4a53-9f43-8b4b5f0f6f00", bug = true, title, message, email)
 
-    private fun api(reply: () -> Pair<Int, String>): Pair<AkadiApi, MutableList<String>> {
+    private fun api(path: String = "/api/feedback", reply: () -> Pair<Int, String>): Pair<AkadiApi, MutableList<String>> {
         val bodies = mutableListOf<String>()
         val http = Http { _, url, headers, body ->
-            assertEquals("https://api.test/api/feedback", url)
+            assertEquals("https://api.test$path", url)
             assertEquals("Bearer access", headers["Authorization"])
             bodies += body!!
             reply()
@@ -70,6 +70,19 @@ class FeedbackTest {
         assertEquals("It stopped.", sent.getValue("message").jsonPrimitive.content)
         assertEquals("0b6c6a2e-5d6b-4a53-9f43-8b4b5f0f6f00", sent.getValue("report_uuid").jsonPrimitive.content)
         assertFalse("contact_email" in sent)
+    }
+
+    /** A page from the host isn't Akadi's answer, so nothing counts as sent or deleted. */
+    @Test
+    fun aReplyInTheWrongFormatIsNotASuccess() = runTest {
+        val page = "<html>Not here</html>"
+        assertEquals("Your report wasn't sent. Check your connection and try again.", failure { api { 200 to page }.first.sendFeedback(report()) })
+        val delete = "/api/account/delete"
+        listOf(200, 404).forEach { status ->
+            assertEquals("Akadi's server sent a reply the app can't read. Try again later.", failure { api(delete) { status to page }.first.deleteAccount() })
+        }
+        api(delete) { 200 to """{"data":{"deleted":true}}""" }.first.deleteAccount()
+        api(delete) { 404 to """{"data":null}""" }.first.deleteAccount() // already gone
     }
 
     @Test
