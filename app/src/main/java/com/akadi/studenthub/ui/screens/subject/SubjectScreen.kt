@@ -1,5 +1,10 @@
 package com.akadi.studenthub.ui.screens.subject
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.semantics.Role
+import com.akadi.studenthub.data.GradeScale
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import com.akadi.studenthub.ui.components.RollingText
@@ -25,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import com.akadi.studenthub.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,10 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.akadi.studenthub.ui.components.TextButton
@@ -96,7 +97,7 @@ data class SubjectActions(
     val saveScores: (String, ScoreSheet) -> Unit = { _, _ -> },
 )
 
-private enum class SheetKind { None, Grade, AimFor, Completion, Weights, Scores, Permutation }
+private enum class SheetKind { None, Grade, AimFor, Completion, Weights, Scores, Permutation, Settings }
 
 @Composable
 fun SubjectScreen(
@@ -105,6 +106,8 @@ fun SubjectScreen(
     actions: SubjectActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The student's own default permutation, used until this subject has scores or its own. */
+    defaultScale: GradeScale = GradeScale.DEFAULT,
 ) {
     var currentId by rememberSaveable { mutableStateOf(startId) }
     val subject = state.subject(currentId) ?: return
@@ -119,17 +122,11 @@ fun SubjectScreen(
     var targetText by rememberSaveable(subject.id) { mutableStateOf(defaultTarget.gradeText()) }
     val target = BigDecimal(targetText)
     val scores = state.scores[subject.id]
+    val sheetNow = scores ?: ScoreSheet(scale = defaultScale)
 
     Column(modifier.fillMaxSize()) {
         TopRow(term.subjects, subject, onBack, onPick = { currentId = it; sheet = SheetKind.None }) {
-            if (!locked) SubjectMenu(
-                subject,
-                target,
-                onOpen = { sheet = it },
-                onEdit = { actions.edit(subject.id) },
-                onDrop = { askDrop = true; coach(CoachEvent.DropAsked) },
-                onDelete = { askDelete = true },
-            )
+            if (!locked) SettingsButton(subject) { sheet = SheetKind.Settings }
         }
         Column(
             Modifier
@@ -138,7 +135,7 @@ fun SubjectScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // The weights tag only shows when the menu doesn't have them.
+            // The weights tag only shows when the settings don't have them.
             Header(subject, showWeights = locked || subject.status == SubjectState.Dropped)
             if (locked) com.akadi.studenthub.ui.screens.subjects.LockedBanner()
             Hero(subject, target)
@@ -152,7 +149,7 @@ fun SubjectScreen(
                 SubjectState.Ungraded, SubjectState.MidtermOnly -> Unit
             }
             if (subject.status != SubjectState.Dropped && (scores != null || !locked)) {
-                ScoresCard(scores ?: ScoreSheet(), onOpen = if (locked) null else { { sheet = SheetKind.Scores } })
+                ScoresCard(sheetNow, onOpen = if (locked) null else { { sheet = SheetKind.Scores } })
             }
             Text(
                 "Rounded half-up to the hundredth. A planning estimate, not your official grade.",
@@ -164,6 +161,16 @@ fun SubjectScreen(
     }
 
     when (sheet) {
+        SheetKind.Settings -> SettingsSheet(
+            subject,
+            target,
+            ownScale = sheetNow.scale != defaultScale,
+            onOpen = { sheet = it },
+            onEdit = { sheet = SheetKind.None; actions.edit(subject.id) },
+            onDrop = { sheet = SheetKind.None; askDrop = true; coach(CoachEvent.DropAsked) },
+            onDelete = { sheet = SheetKind.None; askDelete = true },
+            onDismiss = { sheet = SheetKind.None },
+        )
         SheetKind.Grade -> {
             var midterm by rememberSaveable(subject.id) { mutableStateOf(subject.midterm == null || subject.final != null) }
             val set = if (midterm) actions.setMidterm else actions.setFinal
@@ -174,7 +181,7 @@ fun SubjectScreen(
                 allowInc = true,
                 onClear = current?.let { { set(subject.id, null); sheet = SheetKind.None } },
                 onPick = { set(subject.id, it); sheet = SheetKind.None },
-                onDismiss = { sheet = SheetKind.None },
+                onDismiss = { sheet = SheetKind.Settings },
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MorphChip("Midterm", selected = midterm, onClick = { midterm = true }, modifier = Modifier.weight(1f))
@@ -190,7 +197,7 @@ fun SubjectScreen(
         SheetKind.AimFor -> AimForSheet(
             subject, target,
             onTarget = { targetText = it.gradeText(); coach(CoachEvent.TargetPicked); sheet = SheetKind.None },
-            onDismiss = { sheet = SheetKind.None },
+            onDismiss = { sheet = SheetKind.Settings },
         )
         SheetKind.Completion -> GradePickerSheet(
             title = "Completion grade",
@@ -204,19 +211,20 @@ fun SubjectScreen(
             subjectName = subject.name,
             weights = subject.weights,
             onChange = { actions.setWeights(subject.id, it) },
-            onDismiss = { sheet = SheetKind.None },
+            onDismiss = { sheet = SheetKind.Settings },
         )
         SheetKind.Scores -> ScoreTrackerSheet(
             subjectName = subject.name,
-            sheet = scores ?: ScoreSheet(),
+            sheet = sheetNow,
+            defaultScale = defaultScale,
             onChange = { actions.saveScores(subject.id, it) },
             onDismiss = { sheet = SheetKind.None },
         )
         SheetKind.Permutation -> ScaleDialog(
-            scale = (scores ?: ScoreSheet()).scale,
-            note = "The percent you need for each grade in ${subject.name}.",
-            onSave = { actions.saveScores(subject.id, (scores ?: ScoreSheet()).copy(scale = it)); sheet = SheetKind.None },
-            onDismiss = { sheet = SheetKind.None },
+            scale = sheetNow.scale,
+            note = "For ${subject.name} only. New subjects start from your default in Profile.",
+            onSave = { actions.saveScores(subject.id, sheetNow.copy(scale = it)); sheet = SheetKind.Settings },
+            onDismiss = { sheet = SheetKind.Settings },
         )
         SheetKind.None -> Unit
     }
@@ -373,44 +381,71 @@ private fun Hero(subject: Subject, target: BigDecimal) {
     }
 }
 
-/** Everything that changes the subject but isn't needed on most visits. */
 @Composable
-private fun SubjectMenu(subject: Subject, target: BigDecimal, onOpen: (SheetKind) -> Unit, onEdit: () -> Unit, onDrop: () -> Unit, onDelete: () -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    @Composable
-    fun Item(label: String, value: String? = null, color: Color = AkColor.Ink, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) =
-        DropdownMenuItem(
-            text = { Text(label, style = MaterialTheme.typography.labelLarge) },
-            trailingIcon = value?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },
-            onClick = { open = false; onClick() },
-            enabled = enabled,
-            modifier = modifier,
-            colors = MenuDefaults.itemColors(textColor = color, trailingIconColor = AkColor.Muted),
-        )
-    Box(Modifier.padding(start = 8.dp)) {
-        IconButton(
-            onClick = { open = true },
-            modifier = Modifier.coachTarget(Target.SubjectMenu),
-            colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
-        ) { Icon(Icons.Outlined.MoreVert, contentDescription = "More for ${subject.name}") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(20.dp), containerColor = AkColor.Bg) {
-            if (!subject.dropped) {
-                val canAim = subject.status == SubjectState.MidtermOnly
-                val aim = when {
-                    canAim -> target.gradeText()
-                    subject.status == SubjectState.Ungraded -> "Needs a midterm"
-                    else -> null
-                }
-                Item("Aim for", aim, enabled = canAim, modifier = Modifier.coachTarget(Target.AimFor)) { onOpen(SheetKind.AimFor) }
-                Item("Weights", weightsText(subject.weights)) { onOpen(SheetKind.Weights) }
-                Item("Edit permutation") { onOpen(SheetKind.Permutation) }
-                Item("Set grade or INC") { onOpen(SheetKind.Grade) }
+private fun SettingsButton(subject: Subject, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.padding(start = 8.dp).coachTarget(Target.SubjectMenu),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = AkColor.Surface, contentColor = AkColor.Ink),
+    ) { Icon(Icons.Outlined.Settings, contentDescription = "Settings for ${subject.name}") }
+}
+
+/** Everything that changes the subject but isn't needed on most visits. Each row opens its own editor. */
+@Composable
+private fun SettingsSheet(
+    subject: Subject,
+    target: BigDecimal,
+    ownScale: Boolean,
+    onOpen: (SheetKind) -> Unit,
+    onEdit: () -> Unit,
+    onDrop: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AkSheet("${subject.name} settings", onDismiss) {
+        if (!subject.dropped) SettingsCard {
+            val canAim = subject.status == SubjectState.MidtermOnly
+            val aim = when {
+                canAim -> target.gradeText()
+                subject.status == SubjectState.Ungraded -> "Needs a midterm"
+                else -> "Already graded"
             }
-            Item("Edit subject", onClick = onEdit)
-            HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = AkColor.Outline)
-            if (!subject.dropped) Item("Drop subject…", color = AkColor.Muted, modifier = Modifier.coachTarget(Target.Drop), onClick = onDrop)
-            Item("Delete subject…", color = AkColor.Error, onClick = onDelete)
+            SettingRow("Aim for", aim, enabled = canAim, modifier = Modifier.coachTarget(Target.AimFor)) { onOpen(SheetKind.AimFor) }
+            HorizontalDivider(color = AkColor.Surface)
+            SettingRow("Weights", weightsText(subject.weights)) { onOpen(SheetKind.Weights) }
+            HorizontalDivider(color = AkColor.Surface)
+            SettingRow("Permutation", if (ownScale) "Its own" else "Default") { onOpen(SheetKind.Permutation) }
+            HorizontalDivider(color = AkColor.Surface)
+            SettingRow("Set grade or INC") { onOpen(SheetKind.Grade) }
         }
+        SettingsCard { SettingRow("Name, code and units", onClick = onEdit) }
+        SettingsCard {
+            if (!subject.dropped) {
+                SettingRow("Drop subject…", modifier = Modifier.coachTarget(Target.Drop), onClick = onDrop)
+                HorizontalDivider(color = AkColor.Surface)
+            }
+            SettingRow("Delete subject…", color = AkColor.Error, onClick = onDelete)
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color.White, contentColor = AkColor.Ink) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, value: String? = null, modifier: Modifier = Modifier, color: Color = AkColor.Ink, enabled: Boolean = true, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) color else AkColor.Muted, modifier = Modifier.weight(1f))
+        if (value != null) Text(value, style = MaterialTheme.typography.titleSmall, color = AkColor.Muted)
+        if (enabled) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = AkColor.Muted)
     }
 }
 
@@ -422,7 +457,7 @@ private fun GradeCards(subject: Subject, scores: ScoreSheet?) {
     }
 }
 
-/** View only: the grade comes from the score tracker, or from Set grade or INC in the menu. */
+/** View only: the grade comes from the score tracker, or from Set grade or INC in the settings. */
 @Composable
 private fun GradeCard(label: String, grade: PeriodGrade?, scores: ScoreSheet?, period: ScorePeriod, modifier: Modifier) {
     val isInc = grade == PeriodGrade.Inc

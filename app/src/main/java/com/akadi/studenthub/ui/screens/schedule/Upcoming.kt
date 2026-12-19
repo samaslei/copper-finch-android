@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.ui.platform.LocalDensity
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import kotlinx.coroutines.launch
@@ -104,7 +105,7 @@ private fun span(w: WorkItem, zone: ZoneId, today: LocalDate, word: (LocalDate) 
     return when {
         last == first -> word(first)
         // "until today", "until tomorrow"; a weekday or date keeps its capital ("Until Wed")
-        first < today -> "Until " + word(last).let { if (last <= today.plusDays(1)) it.replaceFirstChar(Char::lowercase) else it }
+        first < today -> "Until " + word(last).let { if (last == today || last == today.plusDays(1)) it.replaceFirstChar(Char::lowercase) else it }
         else -> "${word(first)}–${word(last)}"
     }
 }
@@ -284,6 +285,17 @@ private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now
     // An assignment is late the moment its due time passes (on its last day, if it runs over several);
     // a to-do's time is only a plan, so it is late from the day after its last.
     val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.lastDueAt(zone)!!.isBefore(now) else w.lastDay(zone) < today
+    // beside the title the date would squeeze it with large text, so it goes under it
+    val below = LocalDensity.current.fontScale >= 1.2f
+    val due = @Composable {
+        Text(
+            if (overdue) "Overdue · ${whenText(w, zone, today)}" else whenText(w, zone, today),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (overdue || (!w.done && day <= today.plusDays(1))) AkColor.Primary else AkColor.Muted,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onOpen),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -301,13 +313,8 @@ private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now
                 if (subject != null) ShapeBadge(subject.shape, 12.dp)
                 Text(subject?.short ?: "No subject", style = MaterialTheme.typography.bodySmall, color = AkColor.Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (below) due()
         }
-        Text(
-            if (overdue) "Overdue · ${whenText(w, zone, today)}" else whenText(w, zone, today),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (overdue || (!w.done && day <= today.plusDays(1))) AkColor.Primary else AkColor.Muted,
-            modifier = Modifier.padding(end = 4.dp),
-        )
+        if (!below) due()
     }
 }

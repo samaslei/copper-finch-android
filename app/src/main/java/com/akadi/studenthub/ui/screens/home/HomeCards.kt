@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.home
 
+import com.akadi.studenthub.ui.shapes.withText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,7 +163,7 @@ private fun SubjectStrip(subjects: List<Subject>, selectedId: String, onSelect: 
             val outline = s.shape.toComposeShape()
             // The ring and the press ripple follow the subject's own shape.
             Box(
-                Modifier.size(52.dp)
+                Modifier.size(52.dp.withText())
                     .clip(outline)
                     .border(2.dp, if (on) AkColor.OnPrimary else Color.Transparent, outline)
                     .selectable(selected = on, role = Role.Tab) { onSelect(s.id) }
@@ -170,7 +171,7 @@ private fun SubjectStrip(subjects: List<Subject>, selectedId: String, onSelect: 
                 contentAlignment = Alignment.Center,
             ) {
                 // The subject's light tint: several full fills (copper, teal, brown) vanish on this band.
-                Box(Modifier.size(42.dp).clip(outline).background(s.shape.soft), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp.withText()).clip(outline).background(s.shape.soft), contentAlignment = Alignment.Center) {
                     Text(badge, style = MaterialTheme.typography.labelMedium, color = s.shape.onSoft)
                 }
             }

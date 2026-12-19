@@ -26,6 +26,12 @@ val RELEASES = listOf(
             "Every guide step has a Next button.",
             "Fixed: the fields in the add sheet overlapped.",
             "A new Akadi logo and app icon.",
+            "Profile shows how far through the semester you are. Add its dates to start.",
+            "Your midterm and final grades now come straight from your scores. Aim for, Weights, Set grade or INC, Drop and more are behind the settings button on each subject.",
+            "Edit permutation: set the percent you need for each grade, per subject or as your default.",
+            "Week: swipe between weeks, scroll to the weekend, and open a month to jump to any week.",
+            "Sign in and Create account are now separate, and you can turn off haptic feedback.",
+            "The Terms and Privacy Policy now name Team Copper Finch and its new email.",
         ),
     ),
     Release(

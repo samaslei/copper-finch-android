@@ -2,6 +2,7 @@ package com.akadi.studenthub.data
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.edit
 import com.akadi.studenthub.grading.Weights
 import java.math.BigDecimal
@@ -28,6 +29,22 @@ class Settings(private val prefs: SharedPreferences) {
 
     /** 1 plays the app's short sounds; they're still skipped when the phone is on silent or vibrate. */
     var sound by pref("sound", 1)
+
+    /** 1 lets the app's taps and confirmations vibrate; the phone's own touch feedback setting still applies. */
+    var haptics by pref("haptics", 1)
+
+    private val savedScale = mutableStateOf(
+        prefs.getString("default_scale", null)?.let { runCatching { ScoreSheet.fromJson(it).scale }.getOrNull() } ?: GradeScale.DEFAULT,
+    ).also { s -> all += { s.value = GradeScale.DEFAULT } }
+
+    /** The permutation (percent to grade) subjects use until they have their own. */
+    var scale: GradeScale
+        get() = savedScale.value
+        set(value) {
+            savedScale.value = value
+            // kept in a score sheet's JSON, which already knows how to write a scale
+            prefs.edit { putString("default_scale", ScoreSheet(scale = value).toJson()) }
+        }
 
     /** 0 Default, 1 Large, 2 Largest; scales all text on top of the phone's font size. */
     var textSize by pref("text_size", 0)

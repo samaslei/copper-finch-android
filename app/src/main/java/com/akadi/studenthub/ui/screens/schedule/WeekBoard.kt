@@ -1,5 +1,6 @@
 package com.akadi.studenthub.ui.screens.schedule
 
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
@@ -188,7 +189,7 @@ internal fun WeekBoard(
     val lane = Modifier.horizontalScroll(sideways).slideInFrom(weekIndex)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         BoxWithConstraints {
-        val dayWidth = (maxWidth - LabelWidth - Gap * 6) / DaysInView
+        val dayWidth = (maxWidth - LabelWidth - Gap * 6) / DaysInView * density.fontScale.coerceIn(1f, 1.6f)
         Column(Modifier.onGloballyPositioned { if (!pushedDown || top.isNaN()) top = it.positionInRoot().y + scroll.value }.nestedScroll(swipe), verticalArrangement = Arrangement.spacedBy(Gap)) {
             Row(Modifier.onSizeChanged { headerPx = it.height }, horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 Box(Modifier.width(LabelWidth))
@@ -252,7 +253,7 @@ internal fun WeekBoard(
     }
 }
 
-/** Five days and a sliver of the next. */
+/** Five days and a sliver of the next; fewer, wider ones with large text. */
 private const val DaysInView = 5.12f
 
 /**
@@ -459,7 +460,8 @@ private val Kind.icon: ImageVector
 @Composable
 internal fun Filters(only: List<String>, onChange: (List<String>) -> Unit, kinds: List<Kind> = listOf(Kind.Class, Kind.Exam, Kind.Todo, Kind.Assignment)) {
     val sfx = LocalSfx.current
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    // as tall as Show all, so the board above keeps its size when that appears
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Show only", style = MaterialTheme.typography.labelLarge, color = AkColor.Muted, modifier = Modifier.weight(1f).semantics { heading() })
         if (only.isNotEmpty()) {
             Text(
@@ -520,7 +522,14 @@ private fun FilterButton(kind: Kind, on: Boolean, hidden: Boolean, modifier: Mod
                     )
                 }
             }
-            Text(kind.plural, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            // shrinks to stay on one line with large text; "Assignments" is the longest
+            Text(
+                kind.plural,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
+            )
         }
     }
 }

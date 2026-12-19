@@ -1,5 +1,17 @@
 package com.akadi.studenthub.ui.screens.profile
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import com.akadi.studenthub.data.GradeScale
+import com.akadi.studenthub.data.Term
+import com.akadi.studenthub.data.termProgress
+import com.akadi.studenthub.ui.screens.subject.ScaleDialog
+import com.akadi.studenthub.ui.screens.subjects.TermDatesSheet
+import java.time.LocalDate
 import com.akadi.studenthub.ui.screens.start.Target
 import com.akadi.studenthub.ui.screens.start.coachTarget
 import kotlinx.coroutines.delay
@@ -118,6 +130,9 @@ fun ProfileScreen(
     settings: Settings,
     account: Account,
     sync: Sync,
+    /** The semester being worked on; null before the first one. */
+    term: Term?,
+    onSetDates: (String, LocalDate?, LocalDate?) -> Unit,
     onClearAll: () -> Unit,
     onDeleteAccount: suspend () -> Unit,
     onSendFeedback: suspend (FeedbackReport) -> Unit,
@@ -128,7 +143,10 @@ fun ProfileScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var deleteError by rememberSaveable { mutableStateOf<String?>(null) }
     var askClear by rememberSaveable { mutableStateOf(false) }
-    var signingIn by rememberSaveable { mutableStateOf(false) }
+    // true creates an account, false signs in to one
+    var signing by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var dating by rememberSaveable { mutableStateOf(false) }
+    var editScale by rememberSaveable { mutableStateOf(false) }
     var giving by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf<LegalDoc?>(null) }
     var thanked by rememberSaveable { mutableStateOf(false) }
@@ -139,7 +157,7 @@ fun ProfileScreen(
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Profile", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
 
@@ -187,16 +205,28 @@ fun ProfileScreen(
                     ) { Text("Sign out", style = MaterialTheme.typography.labelLarge) }
                 }
             } else if (account.configured) {
-                Button(
-                    onClick = { signingIn = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
-                ) { Text("Sign in with email", style = MaterialTheme.typography.labelLarge) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { signing = false },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary, contentColor = AkColor.OnPrimary),
+                    ) { Text("Sign in", style = MaterialTheme.typography.labelLarge) }
+                    OutlinedButton(
+                        onClick = { signing = true },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.5.dp, AkColor.Primary),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AkColor.Primary),
+                    ) { Text("Create account", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+                }
             } else {
                 Text("Sign-in isn't set up in this build.", style = MaterialTheme.typography.bodyMedium)
             }
         }
+
+        if (term != null) Semester(term, onDates = { dating = true })
 
         Group("Grading") {
             Card {
@@ -211,12 +241,17 @@ fun ProfileScreen(
                 note = "Midterm / final for new subjects. Each subject can still change its own.",
                 color = Color.White,
             ) }
+            Card {
+                LinkRow("Default permutation", if (settings.scale == GradeScale.DEFAULT) "The percent you need for each grade, for new subjects." else "Your own percents, for new subjects.") { editScale = true }
+            }
         }
 
-        Group("Sound") {
+        Group("Sound and touch") {
             Card {
                 val on = settings.sound == 1
                 SwitchRow("Sounds", "Short sounds for ticks, grades and focus. Off when your phone is on silent.", on) { settings.sound = if (it) 1 else 0 }
+                HorizontalDivider(color = RowLine)
+                SwitchRow("Haptic feedback", "Small vibrations when you tap, tick and save.", settings.haptics == 1) { settings.haptics = if (it) 1 else 0 }
             }
         }
 
@@ -235,9 +270,10 @@ fun ProfileScreen(
         }
 
         Group("Help and feedback") {
-            Card { LinkRow("Replay the guide", "Walk through every feature again.", onReplayTour) }
             val canSend = account.session != null && sync.configured
             Card {
+                LinkRow("Replay the guide", "Walk through every feature again.", onReplayTour)
+                HorizontalDivider(color = RowLine)
                 LinkRow(
                     "Send feedback or report a bug",
                     when {
@@ -262,6 +298,7 @@ fun ProfileScreen(
                         "shared, sold or tracked. Clearing data removes the records from this phone and signs you out; " +
                         "deleting your account also removes the backup.",
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 CardActions {
                     CardTextButton("Privacy Policy") { reading = LegalDoc.Privacy }
@@ -307,14 +344,22 @@ fun ProfileScreen(
         }
 
         Text(
-            "Akadi: Student Hub · ${BuildConfig.VERSION_NAME}\nGrades shown are planning estimates, not your official record.",
+            "Akadi: Student Hub · ${BuildConfig.VERSION_NAME}\nMade by Team Copper Finch · akadii.team@gmail.com\nGrades shown are planning estimates, not your official record.",
             style = MaterialTheme.typography.bodySmall,
             color = AkColor.Muted,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
 
-    if (signingIn) SignInSheet(account, onDismiss = { signingIn = false })
+    signing?.let { create -> SignInSheet(account, create, onDismiss = { signing = null }) }
+    if (dating && term != null) TermDatesSheet(term, onSave = { start, end -> dating = false; onSetDates(term.id, start, end) }, onDismiss = { dating = false })
+    if (editScale) ScaleDialog(
+        settings.scale,
+        note = "For new subjects, and ones without scores yet. Each subject can still have its own.",
+        onSave = { settings.scale = it; editScale = false },
+        onDismiss = { editScale = false },
+        onReset = if (settings.scale == GradeScale.DEFAULT) null else { { settings.scale = GradeScale.DEFAULT; editScale = false } },
+    )
 
     if (askDelete) {
         AlertDialog(
@@ -371,12 +416,57 @@ fun ProfileScreen(
     }
 }
 
+private val RowLine = Color(0xFFF1E4DE)
+
+/** The semester at a glance: which one, its subjects, and how far through its dates today is. */
+@Composable
+private fun Semester(term: Term, onDates: () -> Unit) {
+    val taking = term.subjects.filter { !it.dropped }
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Fact("Current semester", term.label.substringBeforeLast(' '), term.label.substringAfterLast(' '), Modifier.weight(1f))
+        Fact("Subjects", "${taking.size}", "${taking.sumOf { it.units }} units", Modifier.weight(1f))
+    }
+    val progress = termProgress(term.startsOn, term.endsOn, LocalDate.now())
+    Surface(
+        onClick = onDates,
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = if (progress == null) "Semester progress. Add semester dates" else "Semester progress: ${progress.percent} percent. ${progress.note}. Change dates"
+        },
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Semester progress", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (progress != null) Text("${progress.percent}%", style = MaterialTheme.typography.titleMedium, color = AkColor.Tertiary)
+            }
+            val filled = (progress?.percent ?: 0) / 100f
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(AkColor.TertiaryContainer)) {
+                if (filled > 0f) Box(Modifier.fillMaxWidth(filled).fillMaxHeight().background(AkColor.Tertiary, RoundedCornerShape(50)))
+            }
+            if (progress != null) Text(progress.note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+            else Text("Add semester dates", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
+        }
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String, note: String, modifier: Modifier) {
+    Surface(shape = RoundedCornerShape(24.dp), color = AkColor.TertiaryContainer, contentColor = AkColor.OnTertiaryContainer, modifier = modifier.fillMaxHeight().semantics(mergeDescendants = true) {}) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.headlineSmall)
+            Text(note, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 /** A soft panel with its heading inside and white rows under it, as in the redesign. */
 @Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = AkColor.SurfaceLow, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() })
+        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp).semantics { heading() })
             content()
         }
     }
@@ -386,7 +476,7 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(20.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), content = content)
     }
 }
 
@@ -411,10 +501,10 @@ private fun Avatar(initial: Char) {
 @Composable
 private fun SwitchRow(title: String, note: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp, top = 6.dp, bottom = 6.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(note, style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
         }
@@ -442,7 +532,7 @@ private fun LinkRow(title: String, note: String, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -456,7 +546,7 @@ private fun LinkRow(title: String, note: String, onClick: (() -> Unit)?) {
 
 @Composable
 private fun Row2(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
         Text(value, style = MaterialTheme.typography.titleSmall)
     }

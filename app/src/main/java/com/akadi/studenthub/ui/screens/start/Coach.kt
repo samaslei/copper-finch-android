@@ -114,7 +114,7 @@ val COACH_STEPS = listOf(
             part("Tap the semester next to the title", Target.TermChip),
             part("Switch semesters, start a new one, or add its dates", Target.TermDates),
         ),
-        CoachPlace.Subjects, note = "Dates are optional. They let Akadi stop class reminders when the semester ends.",
+        CoachPlace.Subjects, note = "Dates are optional. They show your semester progress on Profile, and stop class reminders when it ends.",
     ),
     CoachStep(
         CoachEvent.SubjectAdded, "Add a subject",
@@ -139,18 +139,18 @@ val COACH_STEPS = listOf(
         listOf(
             open("subjects", "Subjects"),
             part("Open a subject", Target.SubjectRow),
-            part("Tap Open score tracker", Target.Scores),
+            part("Scroll down and tap Open score tracker", Target.Scores),
             part("Add a score, like 45 out of 50, then Done", Target.ScoreForm),
         ),
         CoachPlace.Subject,
-        note = "Akadi works out your grade from them. Only have the grade, or an INC? Tap ⋮, then Set grade or INC.",
+        note = "Akadi works out your grade from them. Only have the grade, or an INC? Use Set grade or INC in the subject's settings.",
     ),
     CoachStep(
         CoachEvent.TargetPicked, "Plan your final",
         listOf(
             open("subjects", "Subjects"),
             part("Open Calculus II, which has only a midterm", Target.SubjectRow),
-            part("Tap ⋮ at the top", Target.SubjectMenu),
+            part("Tap the settings button at the top", Target.SubjectMenu),
             part("Tap Aim for and pick a grade", Target.AimFor),
         ),
         CoachPlace.MidtermOnlySubject, note = "Akadi shows the final grade you need, or says it's out of reach.",
@@ -160,7 +160,7 @@ val COACH_STEPS = listOf(
         listOf(
             open("subjects", "Subjects"),
             part("Open a subject", Target.SubjectRow),
-            part("Tap ⋮ at the top", Target.SubjectMenu),
+            part("Tap the settings button at the top", Target.SubjectMenu),
             part("Tap Drop subject", Target.Drop),
         ),
         CoachPlace.Subject, note = "A dropped subject is left out of your GWA. Go ahead and try it: this is only the sample.",
@@ -340,7 +340,7 @@ private fun CheckRow(i: Int, text: String, done: Boolean, now: Boolean) {
  * action: the NPC's deceptive-design advisory forbids making refusal harder to find.
  */
 @Composable
-fun CoachAccount(configured: Boolean, onCreate: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
+fun CoachAccount(configured: Boolean, onCreate: () -> Unit, onSignIn: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
@@ -367,14 +367,17 @@ fun CoachAccount(configured: Boolean, onCreate: () -> Unit, onNotNow: () -> Unit
                 colors = ButtonDefaults.buttonColors(containerColor = AkColor.Primary),
             ) { Text("Create my account", style = MaterialTheme.typography.labelLarge) }
             Spacer(Modifier.size(12.dp))
+            OutlinedButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("I already have one", style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.size(12.dp))
         } else {
             Text("Accounts aren't set up in this build yet.", style = MaterialTheme.typography.bodyMedium, color = AkColor.Muted, textAlign = TextAlign.Center)
             Spacer(Modifier.size(12.dp))
         }
-        OutlinedButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(if (configured) "Not now" else "Finish", style = MaterialTheme.typography.labelLarge)
+        TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(if (configured) "Not now" else "Finish", style = MaterialTheme.typography.labelLarge, color = AkColor.Primary)
         }
-        Spacer(Modifier.size(12.dp))
-        Text("You can create one later in Profile.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
+        Text("You can do this later in Profile.", style = MaterialTheme.typography.bodySmall, color = AkColor.Muted)
     }
 }
