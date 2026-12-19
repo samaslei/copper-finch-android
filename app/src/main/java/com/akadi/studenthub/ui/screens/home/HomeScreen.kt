@@ -175,7 +175,7 @@ fun HomeScreen(
             }
         } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.akadi_wordmark), contentDescription = "Akadi", modifier = Modifier.padding(start = 4.dp).height(40.dp).aspectRatio(724f / 140f))
+            Image(painterResource(R.drawable.akadi_wordmark), contentDescription = "Akadi", modifier = Modifier.padding(start = 4.dp).height(40.dp).aspectRatio(361.1f / 141.5f))
             Surface(onClick = onOpenProfile, shape = RoundedCornerShape(50), color = AkColor.PrimaryContainer, contentColor = AkColor.OnPrimaryContainer) {
                 Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text(account, style = MaterialTheme.typography.labelLarge)
