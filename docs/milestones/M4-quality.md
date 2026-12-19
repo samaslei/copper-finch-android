@@ -1,8 +1,55 @@
 # M4 — Quality control
 
-LT8 Milestone 4. Branch `m4-quality`, run on 2026-12-10 against the debug build, on the API 37 Pixel 7 emulator (`Akadi_Pixel_7`).
+LT8 Milestone 4. There were two rounds: 2026-12-10, before the app had network code, and 2026-12-19, on `ACN.01.0.008` plus the fixes found in that round.
 
-## Checks
+## Round 2: 2026-12-19
+
+### Results
+
+| Check | How | Result |
+| --- | --- | --- |
+| Unit tests | `testDebugUnitTest` | 161 passed |
+| Lint | `lintDebug` | No errors, 19 warnings |
+| On-device tests, minimum API | Android 8.0 (API 26) emulator, 360dp wide | 53 passed |
+| On-device tests, target API | Android 17 (API 37) Pixel 7 emulator | 53 passed |
+| Manual run, minimum API | Every tab on API 26 | **Defect 6** found and fixed, no crash |
+| Large screen | API 26 emulator set to 800 × 1280dp, then landscape | Every tab opens in portrait; Home and Schedule checked in landscape. No crash, but content stretches to the full width |
+| No network | Emulator with no connection, sign-in | "Couldn't reach the sign-in service. Check your connection and try again." The email stays in the field |
+| Offline, slow and refused sync | `offlineSlowOrRefusedKeepsTheRecordAndBacksItUpLater` (fake server) | The record stays on the phone, the reason shows, and the next sync sends it |
+| Unauthorized | `FeedbackTest` (fake server answers 401) | The sign-in is refreshed once, then the student is asked to sign in again |
+| Malformed replies | Wrong-format tests in `SyncTest`, `AuthTest` and `FeedbackTest` | **Defect 5** found and fixed |
+| Denied permission | Notifications refused on API 37 | The class is still saved, nothing crashes, and the app doesn't ask again |
+| Lifecycle | `SheetStateTest` | Sheets keep their record and typed text through rotation |
+| Upgrade | `MigrationTest`, and the release build of 007 updated to 008 | Records kept |
+
+### Defects
+
+5. **An unreadable reply counted as a finished backup.**
+   - Symptom: if something other than Akadi's server answered with a success code, such as a host's own page, the app showed the records as backed up, or a feedback report as sent. The same kind of reply passed as success during sign-in.
+   - Evidence before: the three wrong-format tests failed on 008. After: all pass on both emulators.
+   - Root cause: a success reply without readable content was treated as empty instead of as an error.
+   - Fix: `AkadiApi` and `SupabaseAuth` refuse a reply they can't read, and a backup must report one result for each record sent.
+   - Records already marked by mistake are sent once more after the update (`updatingResendsARecordWronglyMarkedAsBackedUp`).
+   - This was found by testing. No student has reported it.
+6. **The focus clock had flat edges on Android 8.**
+   - Evidence before: two sides of the circle were cut off on API 26. After: the circle is whole.
+   - Root cause: Android 8 clips wrongly when the clipped layer is tilted.
+   - Fix: `ShapeBadge` draws its shape instead of clipping to it.
+   - Checked by eye on API 26. There's no automatic test for it.
+
+### Remaining risks
+
+- The checks ran on emulators. A physical device run still has to be recorded by the team.
+- Real sign-in and sync on two phones still need a manual check.
+- Someone who refuses notifications isn't told that class reminders won't show.
+- On a 411dp phone, the Assignment tab in the add sheet shortens to "Assig…" while Class is selected. Screen readers still get the full name.
+- Wide screens have no maximum content width.
+
+## Round 1: 2026-12-10
+
+Branch `m4-quality`, against the debug build, on the API 37 Pixel 7 emulator (`Akadi_Pixel_7`).
+
+### Checks
 
 | Check | How | Result |
 | --- | --- | --- |
@@ -16,11 +63,9 @@ LT8 Milestone 4. Branch `m4-quality`, run on 2026-12-10 against the debug build,
 | Upgrade without data loss | `MigrationTest`: version 1 database with a term, migrated to 3 and validated | Pass |
 | Release build (R8) | Signed with a throwaway key, installed, core flows run | Pass, see `M5-release.md` |
 
-**Not applicable yet:** there's no network code, so the no-network, timeout, error-envelope and malformed-JSON checks wait for sync (specs baseline D1/D2).
+**Not run in this round:** network checks, because there was no network code yet; API 26; a large screen. Round 2 covers them.
 
-**Not run:** API 26 emulator (no system image installed; it's about a 1 GB SDK download), tablet profile and a physical device.
-
-## Defects
+### Defects in round 1
 
 Each defect was fixed at its root in shared code, with a regression test in `NarrowScreenTest`. Each test failed before its fix and passes after.
 
@@ -40,7 +85,7 @@ Each defect was fixed at its root in shared code, with a regression test in `Nar
    - Fix: one shared `AkFab` sets its label as the button's description and replaces the three copies.
    - Test: the large-text test above opens the sheet through the FAB's accessible label.
 
-## Known issues kept
+### Known issues kept in round 1
 
 - In landscape and on wide screens, content stretches to the full width, with no maximum width.
-- Notifications, Wake Lock and the focus intervals table are not built (all optional in spec v1.1).
+- Wake Lock and the focus intervals table are not built (optional in spec v1.1). Class reminders were added later.
