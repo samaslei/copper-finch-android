@@ -44,7 +44,7 @@ class HomeFactsTest {
     }
 
     @Test
-    fun upcomingTakesTheEarliestOpenItemOfEachKind() {
+    fun upcomingTakesTheEarliestOpenItemOfEachKindAfterToday() {
         val today = LocalDate.of(2026, 12, 16)
         fun item(id: String, type: WorkType, days: Long, done: Boolean = false) =
             WorkItem(id, type, id, dueDate = today.plusDays(days), completedAt = if (done) java.time.Instant.EPOCH else null)
@@ -53,9 +53,31 @@ class HomeFactsTest {
                 item("later quiz", WorkType.Quiz, 9), item("exam", WorkType.Exam, 5), item("past exam", WorkType.Exam, -1),
                 item("done lab", WorkType.Deadline, 1, done = true), item("lab", WorkType.Deadline, 2),
             ),
-            ZoneOffset.UTC, today,
+            ZoneOffset.UTC, today.atTime(9, 0).toInstant(ZoneOffset.UTC),
         )
-        assertEquals(listOf("exam", "lab", null), rows.map { it.second?.id })
-        assertEquals(UpcomingKind.entries, rows.map { it.first })
+        assertEquals(listOf("exam", "lab", null), rows.map { it.item?.id })
+        assertEquals(listOf(UpcomingKind.Exam, UpcomingKind.Due, UpcomingKind.Task), rows.map { it.kind })
+    }
+
+    @Test
+    fun lateAndTodayLeadWithoutRepeating() {
+        val today = LocalDate.of(2026, 12, 16)
+        fun at(hour: Int) = today.atTime(hour, 0).toInstant(ZoneOffset.UTC)
+        val rows = upcoming(
+            listOf(
+                WorkItem("due at 8", WorkType.Deadline, "a", dueAt = at(8)), WorkItem("old", WorkType.Task, "b", dueDate = today.minusDays(2)),
+                WorkItem("due at 10", WorkType.Deadline, "c", dueAt = at(10)), WorkItem("tomorrow", WorkType.Task, "d", dueDate = today.plusDays(1)),
+            ),
+            ZoneOffset.UTC, at(9),
+        )
+        assertEquals(listOf("old" to 1, "due at 10" to 0, null to 0, null to 0, "tomorrow" to 0), rows.map { it.item?.id to it.more })
+    }
+
+    @Test
+    fun initialsAreTwoLetters() {
+        assertEquals("IM", initials("Information Management"))
+        assertEquals("DS", initials("DSA"))
+        assertEquals("C1", initials("Calculus 1"))
+        assertEquals("", initials(""))
     }
 }

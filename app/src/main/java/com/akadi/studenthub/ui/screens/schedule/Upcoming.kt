@@ -288,7 +288,7 @@ private fun DueRow(w: WorkItem, subject: com.akadi.studenthub.data.Subject?, now
     val day = w.dueDay(zone)
     // An assignment is late the moment its due time passes (on its last day, if it runs over several);
     // a to-do's time is only a plan, so it is late from the day after its last.
-    val overdue = !w.done && if (w.kind == Kind.Assignment && w.dueAt != null) w.lastDueAt(zone)!!.isBefore(now) else w.lastDay(zone) < today
+    val overdue = w.overdue(now, zone)
     // beside the title the date would squeeze it with large text, so it goes under it
     val below = LocalDensity.current.fontScale >= 1.2f
     val due = @Composable {
