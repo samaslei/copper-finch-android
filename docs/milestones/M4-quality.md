@@ -21,6 +21,7 @@ LT8 Milestone 4. There were two rounds: 2026-12-10, before the app had network c
 | Denied permission | Notifications refused on API 37 | The class is still saved, nothing crashes, and the app doesn't ask again |
 | Lifecycle | `SheetStateTest` | Sheets keep their record and typed text through rotation |
 | Upgrade | `MigrationTest`, and the release build of 007 updated to 008 | Records kept |
+| Physical devices | Two team members used the latest published build, `ACN.01.0.008`, on their own phones (reported 2026-12-20) | Redmi Note 14 4G: works well. Samsung Galaxy A25: works fine. No problems reported |
 
 ### Defects
 
@@ -39,7 +40,7 @@ LT8 Milestone 4. There were two rounds: 2026-12-10, before the app had network c
 
 ### Remaining risks
 
-- The checks ran on emulators. A physical device run still has to be recorded by the team.
+- The physical device runs were general use, not a step-by-step script. Their Android versions weren't noted.
 - Real sign-in and sync on two phones still need a manual check.
 - Someone who refuses notifications isn't told that class reminders won't show.
 - On a 411dp phone, the Assignment tab in the add sheet shortens to "Assig…" while Class is selected. Screen readers still get the full name.
