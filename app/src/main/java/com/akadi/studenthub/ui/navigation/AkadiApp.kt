@@ -113,19 +113,24 @@ private val NO_BAR = setOf(SUBJECT_ROUTE, ADD_SUBJECT_ROUTE, EDIT_SUBJECT_ROUTE)
 private val SLIDE = tween<IntOffset>(300, easing = FastOutSlowInEasing)
 private val RISE = tween<IntOffset>(280, easing = FastOutSlowInEasing)
 
-private fun NavController.openTab(dest: Destination) {
+internal fun NavController.openTab(dest: Destination) {
     // Subject pages sit above the tabs; leave every one first, or they are saved with the tab and reopen on it.
     while (currentDestination?.route in NO_BAR) if (!popBackStack()) break
     navigate(dest.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        // Home is always at the bottom and has no saved screens; restoring could bring back the tab just left.
+        restoreState = dest != Destination.Home
     }
 }
 
+/** Drops every tab's saved screens. Not Home's: clearing it makes the next tap on Home reopen the tab just left. */
+internal fun NavController.forgetTabs() =
+    Destination.entries.filter { it != Destination.Home }.forEach { clearBackStack(it.route) }
+
 /** Home with nothing behind it and no tab's saved screens, so none can reopen on a subject that is gone. */
-private fun NavController.startOver() {
-    Destination.entries.forEach { clearBackStack(it.route) }
+internal fun NavController.startOver() {
+    forgetTabs()
     navigate(Destination.Home.route) { popUpTo(graph.findStartDestination().id) { inclusive = true } }
 }
 
@@ -177,7 +182,7 @@ fun AkadiApp(
         if (userId != lastUser) {
             lastUser = userId
             if (navController.currentDestination?.route in NO_BAR) navController.startOver()
-            else Destination.entries.forEach { navController.clearBackStack(it.route) }
+            else navController.forgetTabs()
         }
     }
 
