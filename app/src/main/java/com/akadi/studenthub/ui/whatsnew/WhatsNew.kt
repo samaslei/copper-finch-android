@@ -20,6 +20,10 @@ data class Release(val code: Int, val name: String, val notes: List<String>)
 /** Newest first. When you bump the version in app/build.gradle.kts, add its entry here in plain words. */
 val RELEASES = listOf(
     Release(
+        10_010, "ACN.01.0.010",
+        listOf("Fixed: after signing in or out, the Home button could open Profile."),
+    ),
+    Release(
         10_009, "ACN.01.0.009",
         listOf(
             "Fixed: Akadi could say your records were backed up when the server hadn't taken them. Your phone sends them once more to be sure.",
